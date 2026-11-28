@@ -637,6 +637,35 @@ Menu Lịch hẹn (/admin/bookings) cho ADMIN + RECEPTIONIST: danh sách lọc/t
 
 ---
 
+### B — Dropdown Chuyên khoa tự mở khi chọn gợi ý SĐT (`fix-booking-autofill`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-28).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 11p | 0p | 11p |
+| **Cộng** | 11p | 0p | 11p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/fix-booking-autofill-ba-spec.md |
+| Tech Design | ⬜ | docs/design/fix-booking-autofill-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-fix-booking-autofill.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/fix-booking-autofill-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/fix-booking-autofill-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/fix-booking-autofill-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
 ### full — Nối form đặt lịch trang chủ vào backend (`web-booking`)
 
 **Phase**: `idle` ✅ ĐÓNG (2026-11-28).
