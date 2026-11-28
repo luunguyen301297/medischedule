@@ -18,6 +18,8 @@ export default function TopDoctors({ doctors, booker }: { doctors: PublicDoctor[
     const el = track.current
     if (!el) return
     const measure = () => {
+      // Dải đang ẩn / chưa có kích thước: clientWidth = 0 → phép chia ra Infinity, bỏ qua lần đo này
+      if (el.clientWidth === 0) return
       const n = Math.max(1, Math.ceil(el.scrollWidth / el.clientWidth - 0.01))
       setPages(n)
       setPage(Math.min(n - 1, Math.round(el.scrollLeft / el.clientWidth)))

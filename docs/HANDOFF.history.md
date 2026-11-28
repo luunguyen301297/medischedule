@@ -574,3 +574,33 @@ Menu Lịch hẹn (/admin/bookings) cho ADMIN + RECEPTIONIST: danh sách lọc/t
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### A — Sửa crash TopDoctors khi clientWidth=0 (`fix-topdoctors-range`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-28).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 1p | 0p | 1p |
+| code-review | 0p | 0p | 0p |
+| **Cộng** | 1p | 0p | 1p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/fix-topdoctors-range-ba-spec.md |
+| Tech Design | ⬜ | docs/design/fix-topdoctors-range-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-fix-topdoctors-range.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/fix-topdoctors-range-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/fix-topdoctors-range-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/fix-topdoctors-range-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
