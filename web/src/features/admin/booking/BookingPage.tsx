@@ -1,9 +1,9 @@
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, DatePicker, Empty, Form, Input, Modal, Select, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs, { type Dayjs } from 'dayjs'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
 import BookingCreateDialog from './BookingCreateDialog'
 import {
@@ -40,7 +40,6 @@ export default function BookingPage() {
   const [doctorUserId, setDoctorUserId] = useState<number>()
   const [status, setStatus] = useState<AppointmentStatus>()
   const [q, setQ] = useState('')
-  const [page, setPage] = useState(0)
   const [creating, setCreating] = useState(false)
   const [cancelling, setCancelling] = useState<AppointmentRow | null>(null)
   const [cancelForm] = Form.useForm<{ reason: string }>()
@@ -51,14 +50,31 @@ export default function BookingPage() {
     doctorUserId,
     status,
     q,
-    page,
-    size: PAGE_SIZE,
   }
-  const list = useQuery({
+  // Cuộn vô hạn: tải trang kế khi phần tử canh cuối bảng lọt vào vùng cuộn
+  const list = useInfiniteQuery({
     queryKey: ['reception', 'appointments', filter],
-    queryFn: () => receptionApi.list(filter),
+    queryFn: ({ pageParam }) => receptionApi.list({ ...filter, page: pageParam, size: PAGE_SIZE }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.page.number + 1 < last.page.totalPages ? last.page.number + 1 : undefined),
     placeholderData: keepPreviousData,
   })
+  const rows = list.data?.pages.flatMap((p) => p.content) ?? []
+  const total = list.data?.pages[0]?.page.totalElements ?? 0
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const sentinel = useRef<HTMLDivElement>(null)
+  const { hasNextPage, isFetchingNextPage, fetchNextPage, isPlaceholderData } = list
+  useEffect(() => {
+    const el = sentinel.current
+    // Đang hiện dữ liệu cũ của bộ lọc trước: chưa tải trang kế
+    if (!el || !hasNextPage || isPlaceholderData) return
+    const io = new IntersectionObserver(
+      (es) => { if (es[0].isIntersecting && !isFetchingNextPage) fetchNextPage() },
+      { root: scrollRef.current, rootMargin: '200px' },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage, isPlaceholderData, rows.length])
   const doctors = useQuery({ queryKey: ['reception', 'doctors'], queryFn: receptionApi.doctors, staleTime: 60_000 })
 
   const cancel = useMutation({
@@ -71,22 +87,21 @@ export default function BookingPage() {
     onError: (e) => message.error(errorMessage(e)),
   })
 
-  // Đổi bộ lọc thì về trang đầu
+  // Đổi bộ lọc thì cuộn về đầu danh sách
   const refilter = <T,>(set: (v: T) => void) => (v: T) => {
     set(v)
-    setPage(0)
+    scrollRef.current?.scrollTo({ top: 0 })
   }
 
   const columns: ColumnsType<AppointmentRow> = [
     {
       title: 'Giờ hẹn',
       key: 'time',
-      width: 120,
       render: (_, a) => (
-        <div>
+        <div className="booking-nowrap">
           <b>{timeText(a)}</b>
           {range[0].format('YYYY-MM-DD') !== range[1].format('YYYY-MM-DD') && (
-            <div className="booking-sub">{dayjs(a.visitDate).format('DD/MM/YYYY')}</div>
+            <div className="appt-sub">{dayjs(a.visitDate).format('DD/MM/YYYY')}</div>
           )}
         </div>
       ),
@@ -98,7 +113,7 @@ export default function BookingPage() {
       render: (_, a) => (
         <div>
           <b>{a.patientName}</b>
-          <div className="booking-sub">{a.phone} · {a.patientCode}</div>
+          <div className="appt-sub">{a.phone} · {a.patientCode}</div>
         </div>
       ),
     },
@@ -107,8 +122,8 @@ export default function BookingPage() {
       key: 'doctor',
       render: (_, a) => (
         <div>
-          {a.doctorName ?? <span className="booking-sub">Chờ xếp bác sĩ</span>}
-          <div className="booking-sub">
+          {a.doctorName ?? <span className="appt-sub">Chờ xếp bác sĩ</span>}
+          <div className="appt-sub">
             {[a.specialtyName, a.roomName, a.designated ? 'Chỉ định' : null].filter(Boolean).join(' · ')}
           </div>
         </div>
@@ -120,7 +135,7 @@ export default function BookingPage() {
       render: (_, a) => (
         <div>
           {CHANNEL_LABEL[a.channel]}
-          {a.createdByName && <div className="booking-sub">{a.createdByName}</div>}
+          {a.createdByName && <div className="appt-sub">{a.createdByName}</div>}
         </div>
       ),
     },
@@ -131,11 +146,15 @@ export default function BookingPage() {
       render: (_, a) => (
         <div>
           <Tag color={STATUS_TAG[a.status]}>{STATUS_LABEL[a.status]}</Tag>
-          {a.cancelReason && <div className="booking-sub">{a.cancelReason}</div>}
+          {a.cancelReason && <div className="appt-sub">{a.cancelReason}</div>}
         </div>
       ),
     },
-    { title: 'Đặt lúc', dataIndex: 'createdAt', width: 150, render: (v: string) => dayjs(v).format('HH:mm DD/MM/YYYY') },
+    {
+      title: 'Đặt lúc',
+      dataIndex: 'createdAt',
+      render: (v: string) => <span className="booking-nowrap">{dayjs(v).format('HH:mm DD/MM/YYYY')}</span>,
+    },
     {
       title: '',
       key: 'actions',
@@ -158,7 +177,6 @@ export default function BookingPage() {
     },
   ]
 
-  const data = list.data
   return (
     <div className="admin-page">
       <div className="admin-head">
@@ -206,13 +224,17 @@ export default function BookingPage() {
         <Button icon={<ReloadOutlined />} onClick={() => list.refetch()}>Tải lại</Button>
       </div>
 
-      <div className="admin-scroll">
+      <div className="admin-scroll" ref={scrollRef}>
         <Table
           rowKey="id"
+          size="small"
+          className="booking-table"
           columns={columns}
-          dataSource={data?.content}
-          loading={list.isFetching}
+          dataSource={rows}
+          loading={list.isFetching && !isFetchingNextPage}
           scroll={{ x: 'max-content' }}
+          sticky={{ getContainer: () => scrollRef.current ?? window }}
+          pagination={false}
           locale={{
             emptyText: (
               <Empty description={list.isError ? errorMessage(list.error) : 'Không có lịch hẹn'}>
@@ -224,15 +246,12 @@ export default function BookingPage() {
               </Empty>
             ),
           }}
-          pagination={{
-            current: page + 1,
-            pageSize: PAGE_SIZE,
-            total: data?.page.totalElements ?? 0,
-            showSizeChanger: false,
-            showTotal: (t) => `${t} lịch hẹn`,
-            onChange: (p) => setPage(p - 1),
-          }}
         />
+        <div ref={sentinel} className="booking-more" aria-live="polite">
+          {rows.length > 0 && (isFetchingNextPage
+            ? 'Đang tải thêm…'
+            : hasNextPage ? `${rows.length} / ${total} lịch hẹn` : `${total} lịch hẹn`)}
+        </div>
       </div>
 
       <BookingCreateDialog open={creating} onClose={() => setCreating(false)} />

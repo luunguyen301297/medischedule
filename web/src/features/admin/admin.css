@@ -101,8 +101,11 @@
 }
 
 /* ================= Lịch hẹn (/admin/bookings) ================= */
-.booking-sub { color: var(--ms-ink-soft); font-size: 13px; }
+.appt-sub { color: var(--ms-ink-soft); font-size: 13px; }
 .booking-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.5px; }
+.booking-nowrap { white-space: nowrap; }
+.booking-table .ant-table.ant-table-small .ant-table-tbody > tr > td { padding-block: 6px; }
+.booking-more { padding: 12px 0 4px; text-align: center; color: var(--ms-ink-soft); font-size: 13px; }
 
 /* Dialog đặt hộ: chiều cao cố định, căn giữa; đầu + chân đứng yên, chỉ thân cuộn */
 .booking-modal .ant-modal-content { height: min(760px, calc(100vh - 48px)); display: flex; flex-direction: column; padding: 0; }
