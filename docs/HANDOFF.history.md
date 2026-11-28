@@ -634,3 +634,39 @@ Menu Lịch hẹn (/admin/bookings) cho ADMIN + RECEPTIONIST: danh sách lọc/t
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### full — Nối form đặt lịch trang chủ vào backend (`web-booking`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-28).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 4p | 0p | 4p |
+| design | 1p | 0p | 1p |
+| tl-review | 0p | 0p | 0p |
+| dev | 6p | 0p | 6p |
+| code-review | 1p | 0p | 1p |
+| qa-plan | 8p | 0p | 8p |
+| **Cộng** | 22p | 0p | 22p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/web-booking-ba-spec.md |
+| Tech Design | ✅ | docs/design/web-booking-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | docs/reviews/design-review-web-booking.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | — | không cần (TL không set needs_api_detail) |
+| DB Migration | ✅ | backend/src/main/resources/db/migration/V21__appointment_web_channel_symptoms.sql |
+| UX Spec | — | không làm |
+| Test cases | ✅ | docs/tests/web-booking-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+- Solo. Code review (subagent) LGTM vòng 2 (vòng 1: thiếu unit test). QA: 53 test xanh trên DB `qa_web_booking` (WebBookingIntegrationTest 15 mới). Kiểm tay UI T1–T6 chưa làm. Nhánh `claude/web-booking-1e8a7c`, PR vào `main`.
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)

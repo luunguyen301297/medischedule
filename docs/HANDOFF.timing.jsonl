@@ -17,3 +17,4 @@
 {"task": "admin-booking", "flow": "Full", "closed": "2026-11-28T14:19:17+07:00", "phases": {"ba": {"wall": 522, "wait": 0}, "design": {"wall": 106, "wait": 0}, "tl-review": {"wall": 21, "wait": 0}, "dev": {"wall": 571, "wait": 0}, "code-review": {"wall": 408, "wait": 0}, "qa-run": {"wall": 8642, "wait": 0}}}
 {"task": "fix-topdoctors-range", "flow": "A", "closed": "2026-11-28T19:30:29+07:00", "phases": {"dev": {"wall": 81, "wait": 0}, "code-review": {"wall": 0, "wait": 0}}}
 {"task": "bookings-list-scroll", "flow": "B", "closed": "2026-11-28T19:43:11+07:00", "phases": {"dev": {"wall": 254, "wait": 0}, "code-review": {"wall": 49, "wait": 0}}}
+{"task": "web-booking", "flow": "full", "closed": "2026-11-28T20:02:10+07:00", "phases": {"ba": {"wall": 253, "wait": 0}, "design": {"wall": 87, "wait": 0}, "tl-review": {"wall": 20, "wait": 0}, "dev": {"wall": 417, "wait": 0}, "code-review": {"wall": 69, "wait": 0}, "qa-plan": {"wall": 509, "wait": 0}}}

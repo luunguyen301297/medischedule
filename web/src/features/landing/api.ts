@@ -158,10 +158,27 @@ export interface BookingShift { id: number; name: string; startTime: string; end
 /** Bác sĩ được phân vào ca; specialtyId null = chưa gán khoa. */
 export interface BookingDoctor { userId: number; fullName: string; specialtyId: number | null; specialtyName: string | null }
 
+/** Lịch đặt từ form trang chủ; doctorUserId có = hệ thống tự xếp giờ trống sớm nhất. */
+export interface WebBookingBody {
+  date: string; workShiftId: number; specialtyId?: number; doctorUserId?: number; symptoms?: string
+}
+/** Kết quả đặt lịch; startAt (ISO có offset) null = phòng khám xếp bác sĩ và giờ sau. */
+export interface WebBookingResult {
+  bookingCode: string; visitDate: string; workShiftName: string | null; workShiftStart: string | null
+  workShiftEnd: string | null; startAt: string | null; doctorName: string | null; specialtyName: string | null
+  patientName: string; phone: string
+}
+
 export const bookingApi = {
   shifts: () => http.get<BookingShift[]>('/public/booking/shifts').then((r) => r.data),
   doctors: (date: string, shiftId: number, specialtyId?: number) =>
     http.get<BookingDoctor[]>('/public/booking/doctors', { params: { date, shiftId, specialtyId } }).then((r) => r.data),
+  /** Khách chưa đăng nhập */
+  guest: (body: WebBookingBody & { fullName: string; phone: string }) =>
+    http.post<WebBookingResult>('/public/bookings', body).then((r) => r.data),
+  /** Bệnh nhân đã đăng nhập; other có = đặt cho người khác, không có = cho mình (họ tên, SĐT lấy từ tài khoản) */
+  patient: (body: WebBookingBody & { other?: { fullName: string; phone: string } }) =>
+    http.post<WebBookingResult>('/bookings', body).then((r) => r.data),
 }
 
 /** Yêu cầu đặt đích danh bác sĩ (ngày + buổi), chờ nhân sự xếp ca. */

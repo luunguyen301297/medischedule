@@ -2,7 +2,7 @@ import { http } from '@/shared/api/http'
 import type { Page } from '../staff/api'
 
 export type AppointmentStatus = 'BOOKED' | 'CHECKED_IN' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED' | 'NO_SHOW'
-export type AppointmentChannel = 'APP' | 'GUEST' | 'AI' | 'WALK_IN' | 'STAFF'
+export type AppointmentChannel = 'APP' | 'GUEST' | 'WEB' | 'AI' | 'WALK_IN' | 'STAFF'
 
 export const STATUS_LABEL: Record<AppointmentStatus, string> = {
   BOOKED: 'Đã đặt',
@@ -15,7 +15,8 @@ export const STATUS_LABEL: Record<AppointmentStatus, string> = {
 
 export const CHANNEL_LABEL: Record<AppointmentChannel, string> = {
   APP: 'App',
-  GUEST: 'Web',
+  GUEST: 'Web – khách',
+  WEB: 'Web – tài khoản',
   AI: 'Trợ lý AI',
   WALK_IN: 'Tại quầy',
   STAFF: 'Nhân viên đặt',
