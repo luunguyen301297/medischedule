@@ -19,3 +19,4 @@
 {"task": "bookings-list-scroll", "flow": "B", "closed": "2026-11-28T19:43:11+07:00", "phases": {"dev": {"wall": 254, "wait": 0}, "code-review": {"wall": 49, "wait": 0}}}
 {"task": "web-booking", "flow": "full", "closed": "2026-11-28T20:02:10+07:00", "phases": {"ba": {"wall": 253, "wait": 0}, "design": {"wall": 87, "wait": 0}, "tl-review": {"wall": 20, "wait": 0}, "dev": {"wall": 417, "wait": 0}, "code-review": {"wall": 69, "wait": 0}, "qa-plan": {"wall": 509, "wait": 0}}}
 {"task": "fix-booking-autofill", "flow": "B", "closed": "2026-11-28T20:15:40+07:00", "phases": {"dev": {"wall": 671, "wait": 0}}}
+{"task": "admin-sidebar-color", "flow": "B", "closed": "2026-11-28T20:22:47+07:00", "phases": {"dev": {"wall": 290, "wait": 0}}}

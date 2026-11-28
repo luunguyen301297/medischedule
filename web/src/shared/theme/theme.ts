@@ -14,6 +14,12 @@ export const palette = {
   primaryTint: '#e9f6f9',    // đậm hơn primarySoft: mục đang chọn, hover, đầu bảng trong khu quản trị
   brand: '#0e7490',          // nền panel giới thiệu
   brandInk: '#e0f7fa',       // chữ phụ trên nền brand
+  // Sidebar khu quản trị: xanh teal đậm (pha xanh lá so với màu chủ đạo), chữ trắng
+  side: '#134e4a',           // teal-900, chữ trắng đạt 9.6:1
+  sideHover: '#115e59',      // teal-800
+  sideSelected: '#0f766e',   // teal-700, chữ trắng đạt 5.5:1
+  onPrimary: '#ffffff',      // chữ / icon trên nền màu chủ đạo
+  onPrimaryLine: 'rgba(255, 255, 255, 0.24)', // đường kẻ, viền nút trên nền màu chủ đạo
   // Điểm nhấn dùng chung màu chủ đạo: cả trang chỉ một màu xanh lam cho nút, nhãn, dấu tích
   accent: '#0e7490',
   accentHover: '#155e75',
@@ -60,7 +66,20 @@ export const antTheme: ThemeConfig = {
     Button: { primaryShadow: 'none', defaultShadow: 'none', dangerShadow: 'none', fontWeight: 600 },
     Input: { activeShadow: 'none', errorActiveShadow: 'none', warningActiveShadow: 'none' },
     Select: { optionSelectedBg: palette.primaryTint },
-    Menu: { itemSelectedBg: palette.primaryTint, itemSelectedColor: palette.primary, itemBorderRadius: 8 },
+    Menu: {
+      itemSelectedBg: palette.primaryTint,
+      itemSelectedColor: palette.primary,
+      itemBorderRadius: 8,
+      // Menu theme="dark" = sidebar khu quản trị: nền teal đậm, chữ trắng
+      darkItemBg: palette.side,
+      darkSubMenuItemBg: palette.side,
+      darkPopupBg: palette.side,
+      darkItemColor: palette.onPrimary,
+      darkItemHoverColor: palette.onPrimary,
+      darkItemHoverBg: palette.sideHover,
+      darkItemSelectedBg: palette.sideSelected,
+      darkItemSelectedColor: palette.onPrimary,
+    },
     Layout: { headerBg: palette.surface, siderBg: palette.surface, bodyBg: palette.surface },
     Table: { headerBg: palette.surface, headerSplitColor: 'transparent' },
     Tabs: { inkBarColor: palette.primary, itemSelectedColor: palette.primary },

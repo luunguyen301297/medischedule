@@ -699,3 +699,32 @@ Menu Lịch hẹn (/admin/bookings) cho ADMIN + RECEPTIONIST: danh sách lọc/t
 - Solo. Code review (subagent) LGTM vòng 2 (vòng 1: thiếu unit test). QA: 53 test xanh trên DB `qa_web_booking` (WebBookingIntegrationTest 15 mới). Kiểm tay UI T1–T6 chưa làm. Nhánh `claude/web-booking-1e8a7c`, PR vào `main`.
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### B — Sidebar admin nền màu chủ đạo, chữ trắng (`admin-sidebar-color`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-28).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 4p | 0p | 4p |
+| **Cộng** | 4p | 0p | 4p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/admin-sidebar-color-ba-spec.md |
+| Tech Design | ⬜ | docs/design/admin-sidebar-color-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-admin-sidebar-color.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/admin-sidebar-color-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/admin-sidebar-color-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/admin-sidebar-color-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
