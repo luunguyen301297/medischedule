@@ -1,0 +1,36 @@
+/* Màn Lễ tân (/admin/reception) — chỉ dùng biến --ms-*, không box-shadow. */
+
+.rcp-tab-label { display: inline-flex; align-items: center; gap: 6px; }
+.rcp-count-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--ms-primary); color: var(--ms-surface); font-size: 12px; font-weight: 600; line-height: 1; }
+
+.rcp-stt { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 26px; padding: 0 8px; border-radius: 6px; background: var(--ms-primary-tint); border: 1px solid var(--ms-primary); color: var(--ms-primary); font-weight: 700; font-size: 13px; }
+.rcp-patient-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rcp-allergy-tag { margin-inline-end: 0; font-weight: 600; }
+.rcp-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+.rcp-form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
+.rcp-form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.rcp-alert-gap { margin-bottom: 12px; }
+.rcp-summary-box { padding: 10px 14px; border: 1px solid var(--ms-border); border-radius: 8px; background: var(--ms-primary-tint); margin-bottom: 12px; font-size: 13.5px; display: grid; gap: 2px; }
+
+/* Bảng Hàng đợi phòng khám (Tab 2) */
+.rcp-queue-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; align-items: start; margin-top: 8px; }
+.rcp-queue-card { border: 1px solid var(--ms-border); border-radius: 10px; background: var(--ms-surface); overflow: hidden; }
+.rcp-queue-head { padding: 12px 16px; border-bottom: 1px solid var(--ms-border); display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; background: var(--ms-primary-tint); }
+.rcp-queue-title { font-size: 15.5px; font-weight: 700; color: var(--ms-ink); }
+.rcp-queue-meta { font-size: 13px; color: var(--ms-ink-soft); margin-top: 2px; }
+.rcp-queue-stats { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+.rcp-queue-list { list-style: none; margin: 0; padding: 0; }
+.rcp-queue-row { padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--ms-border); }
+.rcp-queue-row:first-child { border-top: 0; }
+.rcp-queue-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1; }
+.rcp-queue-info { min-width: 0; display: grid; gap: 2px; }
+.rcp-queue-sub { font-size: 12.5px; color: var(--ms-ink-soft); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.rcp-queue-right { display: flex; align-items: center; gap: 6px; flex: none; }
+.rcp-queue-empty { padding: 20px 16px; text-align: center; color: var(--ms-ink-soft); font-size: 13.5px; }
+
+.rcp-symptoms { color: var(--ms-ink); font-size: 13.5px; max-width: 320px; white-space: pre-wrap; word-break: break-word; }
+
+@media (max-width: 720px) {
+  .rcp-form-grid-3, .rcp-form-grid-2, .rcp-queue-grid { grid-template-columns: 1fr; }
+}

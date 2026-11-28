@@ -21,6 +21,20 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     long countByShiftIdAndStatusNot(Long shiftId, Appointment.Status status);
 
+    /** Đếm các lịch hẹn chiếm ô giờ trong ca (loại trừ đã hủy, không đến và khách vãng lai — TL Action Item #5). */
+    @Query("""
+            select count(a) from Appointment a
+            where a.shiftId = :shiftId
+              and a.status not in (vn.medischedule.booking.domain.Appointment.Status.CANCELLED,
+                                   vn.medischedule.booking.domain.Appointment.Status.NO_SHOW)
+              and a.channel <> vn.medischedule.booking.domain.Appointment.Channel.WALK_IN
+            """)
+    long countScheduledInShift(@Param("shiftId") Long shiftId);
+
+    /** Số thứ tự lớn nhất đã cấp trong một ca khám (0 nếu chưa có ai check-in). Gọi sau khi đã khóa dòng shift. */
+    @Query("select coalesce(max(a.queueNumber), 0) from Appointment a where a.shiftId = :shiftId")
+    int maxQueueNumber(@Param("shiftId") Long shiftId);
+
     /** Giờ đã có lịch (chưa hủy, không tính walk-in) của bác sĩ trong khoảng. */
     @Query("""
             select a.startAt from Appointment a
@@ -49,12 +63,14 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             SELECT a.id AS "id", a.booking_code AS "bookingCode", a.start_at AS "startAt",
                    a.start_at + make_interval(mins => sh.slot_minutes) AS "endAt", a.status AS "status",
                    a.channel AS "channel", p.id AS "patientId", p.patient_code AS "patientCode",
-                   p.full_name AS "patientName", a.booker_phone AS "phone", st.user_id AS "doctorUserId",
-                   st.full_name AS "doctorName", COALESCE(sp.name, asp.name) AS "specialtyName", r.name AS "roomName",
+                   p.full_name AS "patientName", a.booker_phone AS "phone", p.allergy_note AS "allergyNote",
+                   st.user_id AS "doctorUserId", st.full_name AS "doctorName",
+                   COALESCE(sp.id, asp.id) AS "specialtyId", COALESCE(sp.name, asp.name) AS "specialtyName",
+                   r.name AS "roomName", a.queue_number AS "queueNumber", a.checked_in_at AS "checkedInAt",
                    cu.full_name AS "createdByName", a.cancel_reason AS "cancelReason", a.created_at AS "createdAt",
-                   to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate", ws.name AS "workShiftName",
-                   to_char(ws.start_time, 'HH24:MI') AS "workShiftStart", to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd",
-                   a.is_designated AS "designated"
+                   to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate", a.work_shift_id AS "workShiftId",
+                   ws.name AS "workShiftName", to_char(ws.start_time, 'HH24:MI') AS "workShiftStart",
+                   to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd", a.is_designated AS "designated"
             """;
 
     String ROW_FROM = """
@@ -77,6 +93,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                    OR p.phone LIKE :qPrefix OR a.booking_code = :qCode)
             """;
 
+    String ROW_FILTER_BY_SHIFT = ROW_FILTER + "  AND (:workShiftId = 0 OR a.work_shift_id = :workShiftId)\n";
+
     @Query(value = ROW_SELECT + ROW_FROM + ROW_FILTER + " ORDER BY a.visit_date, ws.start_time NULLS LAST, a.start_at NULLS LAST, a.id"
             + " LIMIT :limit OFFSET :offset",
             nativeQuery = true)
@@ -91,8 +109,64 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                    @Param("doctorUserId") long doctorUserId, @Param("status") String status, @Param("q") String q,
                    @Param("qLike") String qLike, @Param("qPrefix") String qPrefix, @Param("qCode") String qCode);
 
+    @Query(value = ROW_SELECT + ROW_FROM + ROW_FILTER_BY_SHIFT
+            + " ORDER BY a.visit_date, ws.start_time NULLS LAST, a.start_at NULLS LAST, a.id"
+            + " LIMIT :limit OFFSET :offset",
+            nativeQuery = true)
+    List<AppointmentRowView> searchRowsByShift(@Param("from") LocalDate from, @Param("to") LocalDate to,
+                                               @Param("workShiftId") long workShiftId,
+                                               @Param("doctorUserId") long doctorUserId, @Param("status") String status,
+                                               @Param("q") String q, @Param("qLike") String qLike,
+                                               @Param("qPrefix") String qPrefix, @Param("qCode") String qCode,
+                                               @Param("limit") int limit, @Param("offset") long offset);
+
+    @Query(value = "SELECT count(*) " + ROW_FROM + ROW_FILTER_BY_SHIFT, nativeQuery = true)
+    long countRowsByShift(@Param("from") LocalDate from, @Param("to") LocalDate to,
+                          @Param("workShiftId") long workShiftId,
+                          @Param("doctorUserId") long doctorUserId, @Param("status") String status, @Param("q") String q,
+                          @Param("qLike") String qLike, @Param("qPrefix") String qPrefix, @Param("qCode") String qCode);
+
     @Query(value = ROW_SELECT + ROW_FROM + " WHERE a.id = :id", nativeQuery = true)
     Optional<AppointmentRowView> findRow(@Param("id") Long id);
+
+    @Query(value = """
+            SELECT a.id AS "appointmentId", a.booking_code AS "bookingCode", a.queue_number AS "queueNumber",
+                   p.id AS "patientId", p.patient_code AS "patientCode", p.full_name AS "patientName",
+                   a.booker_phone AS "phone", p.allergy_note AS "allergyNote", a.channel AS "channel",
+                   a.is_designated AS "designated", a.start_at AS "startAt", a.checked_in_at AS "checkedInAt",
+                   a.status AS "status", st.user_id AS "doctorUserId", st.full_name AS "doctorName",
+                   sp.id AS "specialtyId", sp.name AS "specialtyName", r.name AS "roomName",
+                   ws.id AS "workShiftId", ws.name AS "workShiftName",
+                   to_char(ws.start_time, 'HH24:MI') AS "workShiftStart",
+                   to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd"
+            FROM appointment a
+            JOIN patient p ON p.id = a.patient_id
+            JOIN shift sh ON sh.id = a.shift_id
+            JOIN staff st ON st.id = a.doctor_id
+            JOIN room r ON r.id = sh.room_id
+            LEFT JOIN specialty sp ON sp.id = r.specialty_id
+            LEFT JOIN work_shift ws ON ws.id = a.work_shift_id
+            WHERE a.visit_date = :date
+              AND a.status IN ('CHECKED_IN', 'IN_PROGRESS', 'DONE')
+              AND (:workShiftId = 0 OR a.work_shift_id = :workShiftId)
+              AND (:specialtyId = 0 OR sp.id = :specialtyId)
+            ORDER BY ws.start_time NULLS LAST, st.full_name, a.queue_number NULLS LAST, a.id
+            """, nativeQuery = true)
+    List<QueueRowView> findQueueRows(@Param("date") LocalDate date, @Param("workShiftId") long workShiftId,
+                                     @Param("specialtyId") long specialtyId);
+
+    @Query(value = """
+            SELECT st.user_id AS "doctorUserId",
+                   COUNT(*) FILTER (WHERE a.status = 'CHECKED_IN') AS "waitingCount",
+                   COUNT(*) FILTER (WHERE a.status = 'IN_PROGRESS') AS "inProgressCount",
+                   COUNT(*) FILTER (WHERE a.status = 'DONE') AS "doneCount",
+                   COUNT(*) FILTER (WHERE a.status NOT IN ('CANCELLED', 'NO_SHOW')) AS "activeTotal"
+            FROM appointment a
+            JOIN staff st ON st.id = a.doctor_id
+            WHERE a.visit_date = :date AND a.work_shift_id = :workShiftId
+            GROUP BY st.user_id
+            """, nativeQuery = true)
+    List<DoctorShiftCountView> findDoctorShiftCounts(@Param("date") LocalDate date, @Param("workShiftId") Long workShiftId);
 
     /** Projection của read-model; tên getter khớp alias trong ROW_SELECT. timestamptz của native query về Instant. */
     interface AppointmentRowView {
@@ -106,17 +180,55 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         String getPatientCode();
         String getPatientName();
         String getPhone();
+        String getAllergyNote();
         Long getDoctorUserId();
         String getDoctorName();
+        Long getSpecialtyId();
         String getSpecialtyName();
         String getRoomName();
+        Short getQueueNumber();
+        Instant getCheckedInAt();
         String getCreatedByName();
         String getCancelReason();
         Instant getCreatedAt();
         String getVisitDate();
+        Long getWorkShiftId();
         String getWorkShiftName();
         String getWorkShiftStart();
         String getWorkShiftEnd();
         Boolean getDesignated();
+    }
+
+    interface QueueRowView {
+        Long getAppointmentId();
+        String getBookingCode();
+        Short getQueueNumber();
+        Long getPatientId();
+        String getPatientCode();
+        String getPatientName();
+        String getPhone();
+        String getAllergyNote();
+        String getChannel();
+        Boolean getDesignated();
+        Instant getStartAt();
+        Instant getCheckedInAt();
+        String getStatus();
+        Long getDoctorUserId();
+        String getDoctorName();
+        Long getSpecialtyId();
+        String getSpecialtyName();
+        String getRoomName();
+        Long getWorkShiftId();
+        String getWorkShiftName();
+        String getWorkShiftStart();
+        String getWorkShiftEnd();
+    }
+
+    interface DoctorShiftCountView {
+        Long getDoctorUserId();
+        int getWaitingCount();
+        int getInProgressCount();
+        int getDoneCount();
+        int getActiveTotal();
     }
 }

@@ -10,6 +10,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -18,17 +19,28 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.booking.dto.AppointmentDtos.AppointmentRow;
 import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.CheckInRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.DoctorQueueCard;
+import vn.medischedule.booking.dto.AppointmentDtos.ReassignRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.ShiftDoctorLoad;
 import vn.medischedule.booking.dto.AppointmentDtos.SlotGrid;
 import vn.medischedule.booking.dto.AppointmentDtos.StaffBookingRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.WalkInRequest;
+import vn.medischedule.booking.dto.DoctorRequestDtos.RejectDoctorRequest;
+import vn.medischedule.booking.dto.DoctorRequestDtos.ScheduleDoctorRequest;
+import vn.medischedule.booking.dto.DoctorRequestDtos.StaffDoctorRequestRow;
 import vn.medischedule.booking.service.AppointmentService;
+import vn.medischedule.booking.service.DoctorRequestService;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
+import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
 import vn.medischedule.patient.service.PatientService;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Menu Lịch hẹn cho ADMIN và RECEPTIONIST. Không đặt dưới /api/admin vì SecurityConfig khóa prefix đó cho ADMIN.
+ * API khu Lễ tân và Lịch hẹn cho ADMIN và RECEPTIONIST. Không đặt dưới /api/admin vì SecurityConfig khóa prefix đó cho ADMIN.
  */
 @RestController
 @RequestMapping("/api/reception")
@@ -37,17 +49,19 @@ import java.util.List;
 public class ReceptionAppointmentController {
 
     private final AppointmentService service;
+    private final DoctorRequestService doctorRequests;
     private final PatientService patients;
 
     @GetMapping("/appointments")
     public Page<AppointmentRow> list(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                      @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                     @RequestParam(required = false) Long workShiftId,
                                      @RequestParam(required = false) Long doctorUserId,
                                      @RequestParam(required = false) String status,
                                      @RequestParam(required = false) String q,
                                      @RequestParam(defaultValue = "0") int page,
                                      @RequestParam(defaultValue = "20") int size) {
-        return service.list(from, to, doctorUserId, status, q, page, size);
+        return service.list(from, to, workShiftId, doctorUserId, status, q, page, size);
     }
 
     @PostMapping("/appointments")
@@ -56,19 +70,94 @@ public class ReceptionAppointmentController {
         return service.createByStaff(me.id(), req);
     }
 
+    @PostMapping("/appointments/{id}/check-in")
+    public AppointmentRow checkIn(@PathVariable Long id, @Valid @RequestBody(required = false) CheckInRequest req) {
+        return service.checkIn(id, req);
+    }
+
+    @PostMapping("/walk-in")
+    @ResponseStatus(HttpStatus.CREATED)
+    public AppointmentRow walkIn(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody WalkInRequest req) {
+        return service.walkIn(me.id(), req);
+    }
+
+    @PostMapping("/appointments/{id}/no-show")
+    public AppointmentRow markNoShow(@PathVariable Long id) {
+        return service.markNoShow(id);
+    }
+
     @PostMapping("/appointments/{id}/cancel")
     public AppointmentRow cancel(@PathVariable Long id, @Valid @RequestBody CancelRequest req) {
         return service.cancel(id, req);
     }
 
+    @PostMapping("/appointments/{id}/reassign")
+    public AppointmentRow reassign(@PathVariable Long id, @Valid @RequestBody ReassignRequest req) {
+        return service.reassignDoctor(id, req);
+    }
+
     @GetMapping("/slots")
     public SlotGrid slots(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
-                          @RequestParam Long workShiftId, @RequestParam Long doctorUserId) {
-        return service.slots(date, workShiftId, doctorUserId);
+                          @RequestParam Long workShiftId,
+                          @RequestParam Long doctorUserId,
+                          @RequestParam(defaultValue = "false") boolean includeCurrent) {
+        return service.slots(date, workShiftId, doctorUserId, includeCurrent);
+    }
+
+    @GetMapping("/shift-doctors")
+    public List<ShiftDoctorLoad> shiftDoctors(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
+            @RequestParam Long workShiftId,
+            @RequestParam(required = false) Long specialtyId) {
+        return service.shiftDoctors(date, workShiftId, specialtyId);
+    }
+
+    @GetMapping("/queue")
+    public List<DoctorQueueCard> queue(@RequestParam(required = false) Long workShiftId,
+                                       @RequestParam(required = false) Long specialtyId) {
+        return service.queue(workShiftId, specialtyId);
     }
 
     @GetMapping("/patients")
     public List<PatientLite> patients(@RequestParam String phone) {
         return patients.findByPhone(phone);
+    }
+
+    @GetMapping("/patients/{id}")
+    public PatientLite getPatient(@PathVariable Long id) {
+        return patients.getForReception(id);
+    }
+
+    @PutMapping("/patients/{id}")
+    public PatientLite updatePatient(@PathVariable Long id, @Valid @RequestBody ReceptionPatientRequest req) {
+        return patients.updateAtReception(id, req);
+    }
+
+    @GetMapping("/doctor-requests")
+    public Page<StaffDoctorRequestRow> listDoctorRequests(@RequestParam(required = false) String status,
+                                                          @RequestParam(required = false) String q,
+                                                          @RequestParam(defaultValue = "0") int page,
+                                                          @RequestParam(defaultValue = "20") int size) {
+        return doctorRequests.listForStaff(status, q, page, size);
+    }
+
+    @GetMapping("/doctor-requests/pending-count")
+    public Map<String, Long> pendingDoctorRequestsCount() {
+        return Map.of("count", doctorRequests.pendingCount());
+    }
+
+    @PostMapping("/doctor-requests/{id}/schedule")
+    @ResponseStatus(HttpStatus.CREATED)
+    public StaffDoctorRequestRow scheduleDoctorRequest(@AuthenticationPrincipal AuthUser me,
+                                                       @PathVariable Long id,
+                                                       @Valid @RequestBody ScheduleDoctorRequest req) {
+        return doctorRequests.scheduleByStaff(me.id(), id, req);
+    }
+
+    @PostMapping("/doctor-requests/{id}/reject")
+    public StaffDoctorRequestRow rejectDoctorRequest(@AuthenticationPrincipal AuthUser me,
+                                                     @PathVariable Long id,
+                                                     @Valid @RequestBody RejectDoctorRequest req) {
+        return doctorRequests.rejectByStaff(me.id(), id, req);
     }
 }

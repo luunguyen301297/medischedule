@@ -1,0 +1,303 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Alert, App, Button, Form, Input, Modal, Radio, Select, Spin } from 'antd'
+import dayjs from 'dayjs'
+import { useState } from 'react'
+import { errorMessage } from '@/shared/api/http'
+import { receptionApi } from '../booking/api'
+import { receptionDeskApi } from './api'
+import PatientFormFields, { buildPatientRequest, toPatientFields, type PatientFieldsModel } from './PatientFormFields'
+
+const PHONE_RE = /^0\d{9}$/
+const hm = (t: string) => t.slice(0, 5)
+
+interface FormValues extends PatientFieldsModel {
+  workShiftId?: number
+  specialtyId?: number
+  doctorUserId?: number
+  searchPhone?: string
+}
+
+interface Props {
+  open: boolean
+  onClose: () => void
+}
+
+/**
+ * Tiếp nhận khách vãng lai (Walk-in): chọn buổi chưa kết thúc → chọn bác sĩ (hiện tải ca + cảnh báo quá tải/cuối ca) →
+ * tìm SĐT liệt kê hồ sơ để chọn đúng người hoặc chọn "Người khác — tạo hồ sơ mới" (không tự ghi đè hồ sơ cũ — AC-09..12).
+ */
+export default function WalkInDialog({ open, onClose }: Props) {
+  const { message } = App.useApp()
+  const qc = useQueryClient()
+  const [form] = Form.useForm<FormValues>()
+  const [selectedProfile, setSelectedProfile] = useState<number | 'NEW'>('NEW')
+
+  const workShiftId = Form.useWatch('workShiftId', form)
+  const specialtyId = Form.useWatch('specialtyId', form)
+  const doctorUserId = Form.useWatch('doctorUserId', form)
+  const searchPhone = Form.useWatch('searchPhone', form)
+  const phoneOk = !!searchPhone && PHONE_RE.test(searchPhone)
+  const nowHm = dayjs().format('HH:mm')
+
+  const shifts = useQuery({
+    queryKey: ['reception', 'shifts'],
+    queryFn: receptionApi.shifts,
+    enabled: open,
+    staleTime: 60_000,
+  })
+  const specialties = useQuery({
+    queryKey: ['reception', 'specialties'],
+    queryFn: receptionApi.specialties,
+    enabled: open,
+    staleTime: 60_000,
+  })
+  const doctors = useQuery({
+    queryKey: ['reception', 'shift-doctors', workShiftId, specialtyId],
+    queryFn: () => receptionDeskApi.shiftDoctors(workShiftId!, specialtyId),
+    enabled: open && !!workShiftId,
+  })
+  const patients = useQuery({
+    queryKey: ['reception', 'patients', searchPhone],
+    queryFn: () => receptionApi.patients(searchPhone!),
+    enabled: open && phoneOk,
+  })
+
+  const pickedDoctor = doctors.data?.find((d) => d.userId === doctorUserId)
+
+  const handleClose = () => {
+    form.resetFields()
+    setSelectedProfile('NEW')
+    onClose()
+  }
+
+  const handleSelectProfile = (val: number | 'NEW') => {
+    setSelectedProfile(val)
+    if (val === 'NEW') {
+      form.setFieldsValue({
+        fullName: '',
+        phone: searchPhone,
+        dateOfBirth: undefined,
+        gender: undefined,
+        nationalId: undefined,
+        address: undefined,
+        bhytNumber: undefined,
+        bhytValidTo: undefined,
+        bhytRate: undefined,
+        allergyNote: undefined,
+      })
+      return
+    }
+    const found = patients.data?.find((p) => p.id === val)
+    if (found) {
+      form.setFieldsValue(toPatientFields(found))
+    }
+  }
+
+  const createWalkIn = useMutation({
+    mutationFn: (v: FormValues) => {
+      const phone = (v.searchPhone ?? '').trim()
+      const patientPayload = buildPatientRequest({ ...v, phone }, phone)
+      return receptionDeskApi.walkIn({
+        workShiftId: v.workShiftId!,
+        doctorUserId: v.doctorUserId!,
+        phone,
+        patientId: selectedProfile === 'NEW' ? undefined : selectedProfile,
+        newPatient: selectedProfile === 'NEW' ? patientPayload : undefined,
+        patientPatch: selectedProfile === 'NEW' ? undefined : patientPayload,
+      })
+    },
+    onSuccess: (a) => {
+      message.success(
+        `Đã tiếp nhận vãng lai ${a.patientName} · STT #${a.queueNumber ?? '—'}${a.roomName ? ` · Phòng ${a.roomName}` : ''}`,
+      )
+      qc.invalidateQueries({ queryKey: ['reception'] })
+      handleClose()
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
+  return (
+    <Modal
+      title="Tiếp nhận khách vãng lai (Tại quầy)"
+      open={open}
+      width={740}
+      centered
+      rootClassName="booking-modal"
+      onCancel={handleClose}
+      destroyOnClose
+      footer={
+        <div className="booking-footer">
+          <span className="booking-footer-summary">
+            {pickedDoctor
+              ? `${pickedDoctor.fullName}${pickedDoctor.roomName ? ` · Phòng ${pickedDoctor.roomName}` : ''} · Đang chờ: ${pickedDoctor.waitingCount}`
+              : 'Chọn buổi và bác sĩ trực để tiếp nhận vào hàng đợi'}
+          </span>
+          <Button onClick={handleClose}>Đóng</Button>
+          <Button type="primary" loading={createWalkIn.isPending} onClick={() => form.submit()}>
+            Tiếp nhận & Cấp STT ngay
+          </Button>
+        </div>
+      }
+    >
+      <Form
+        form={form}
+        layout="vertical"
+        requiredMark={false}
+        onValuesChange={(changed) => {
+          if ('workShiftId' in changed || 'specialtyId' in changed) {
+            form.setFieldValue('doctorUserId', undefined)
+          }
+          if ('searchPhone' in changed) {
+            if (selectedProfile !== 'NEW') {
+              form.setFieldsValue({
+                fullName: '',
+                dateOfBirth: undefined,
+                gender: undefined,
+                nationalId: undefined,
+                address: undefined,
+                bhytNumber: undefined,
+                bhytValidTo: undefined,
+                bhytRate: undefined,
+                allergyNote: undefined,
+              })
+            }
+            setSelectedProfile('NEW')
+            form.setFieldValue('phone', changed.searchPhone)
+          }
+        }}
+        onFinish={(v) => createWalkIn.mutate(v)}
+      >
+        <section className="booking-section">
+          <h3>Ca khám hôm nay ({dayjs().format('DD/MM/YYYY')})</h3>
+          <Form.Item name="workShiftId" rules={[{ required: true, message: 'Chọn buổi khám đang mở' }]}>
+            <Radio.Group
+              id="walkin-shift"
+              aria-label="Buổi khám hôm nay"
+              optionType="button"
+              className="booking-chips booking-shifts"
+              options={shifts.data?.map((s) => {
+                const ended = hm(s.endTime) <= nowHm
+                return {
+                  value: s.id,
+                  disabled: ended,
+                  label: (
+                    <span className="booking-chip-2l">
+                      <small>{hm(s.startTime)}–{hm(s.endTime)}</small>
+                      {s.name}
+                    </span>
+                  ),
+                }
+              })}
+            />
+          </Form.Item>
+
+          <div className="rcp-form-grid-2">
+            <Form.Item name="specialtyId" label="Lọc chuyên khoa">
+              <Select
+                id="walkin-specialty"
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="Tất cả chuyên khoa"
+                options={specialties.data?.map((s) => ({ value: s.id, label: s.name }))}
+              />
+            </Form.Item>
+
+            <Form.Item
+              name="doctorUserId"
+              label="Bác sĩ khám"
+              rules={[{ required: true, message: 'Chọn bác sĩ đang trực' }]}
+            >
+              <Select
+                id="walkin-doctor"
+                showSearch
+                optionFilterProp="label"
+                disabled={!workShiftId}
+                loading={doctors.isFetching}
+                placeholder={workShiftId ? 'Chọn bác sĩ trực' : 'Chọn buổi trước'}
+                notFoundContent={doctors.isFetching ? <Spin size="small" /> : 'Không có bác sĩ trực buổi này'}
+                options={doctors.data?.map((d) => ({
+                  value: d.userId,
+                  label: `${d.fullName}${d.roomName ? ` (${d.roomName})` : ''} · Chờ: ${d.waitingCount}`,
+                }))}
+              />
+            </Form.Item>
+          </div>
+
+          {pickedDoctor && (
+            <Alert
+              type={pickedDoctor.endingSoon || pickedDoctor.overloaded ? 'warning' : 'info'}
+              showIcon
+              className="rcp-alert-gap"
+              message={
+                pickedDoctor.endingSoon || pickedDoctor.overloaded
+                  ? [
+                      pickedDoctor.endingSoon ? `Ca trực chỉ còn ${pickedDoctor.minutesRemaining} phút nữa kết thúc` : null,
+                      pickedDoctor.overloaded
+                        ? `Tổng lượt khám trong ca (${pickedDoctor.activeTotal}/${pickedDoctor.maxPatients}) đã chạm/vượt sức chứa dự kiến`
+                        : null,
+                    ].filter(Boolean).join(' · ') + ' — cân nhắc tư vấn khách sang bác sĩ khác hoặc ca sau'
+                  : `Tải hiện tại của ${pickedDoctor.fullName}: ${pickedDoctor.waitingCount} đang chờ · ${pickedDoctor.inProgressCount} đang khám · Tổng ${pickedDoctor.activeTotal}/${pickedDoctor.maxPatients} lượt`
+              }
+            />
+          )}
+        </section>
+
+        <section className="booking-section">
+          <h3>Tra cứu SĐT & Hồ sơ người đi khám</h3>
+          <Form.Item
+            name="searchPhone"
+            label="Số điện thoại liên hệ"
+            rules={[
+              { required: true, message: 'Nhập số điện thoại' },
+              { pattern: PHONE_RE, message: 'Số điện thoại gồm 10 số, bắt đầu bằng 0' },
+            ]}
+          >
+            <Input id="walkin-phone" inputMode="numeric" maxLength={10} placeholder="Nhập đủ 10 số để tìm hồ sơ đã có" />
+          </Form.Item>
+
+          {phoneOk && patients.isFetching && <div className="booking-loading"><Spin size="small" /></div>}
+          {phoneOk && !!patients.data?.length && (
+            <div className="booking-existing">
+              <div className="booking-hint">
+                Số điện thoại này có {patients.data.length} hồ sơ — chọn đúng người đi khám hoặc chọn tạo hồ sơ mới:
+              </div>
+              <Radio.Group
+                id="walkin-profile-pick"
+                className="booking-patients"
+                value={selectedProfile}
+                onChange={(e) => handleSelectProfile(e.target.value)}
+                options={[
+                  ...patients.data.map((p) => ({
+                    value: p.id,
+                    label: (
+                      <span className="booking-patient">
+                        <b>{p.fullName}</b>
+                        <span>
+                          {[p.patientCode, p.dateOfBirth && dayjs(p.dateOfBirth).format('DD/MM/YYYY'), p.gender, p.allergyNote && `Dị ứng: ${p.allergyNote}`]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </span>
+                    ),
+                  })),
+                  {
+                    value: 'NEW' as const,
+                    label: (
+                      <span className="booking-patient">
+                        <b>Người khác — tạo hồ sơ bệnh nhân mới</b>
+                        <span>Giữ nguyên hồ sơ cũ, tạo mã bệnh nhân mới cho người thân đi khám cùng SĐT</span>
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            </div>
+          )}
+
+          <PatientFormFields form={form} prefix="walkin-pt" hidePhone />
+        </section>
+      </Form>
+    </Modal>
+  )
+}

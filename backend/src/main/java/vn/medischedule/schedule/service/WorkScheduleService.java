@@ -66,6 +66,19 @@ public class WorkScheduleService {
                 .orElseThrow(() -> ApiException.badRequest("SHIFT_INVALID", "Buổi khám không còn mở"));
     }
 
+    /** Đọc thông tin giờ ca làm việc cho lịch hẹn đã đặt sẵn (kể cả khi ca bị tắt sau đó — TL Action Item #2). */
+    @Transactional(readOnly = true)
+    public WorkShiftResponse shiftInfo(Long workShiftId) {
+        return WorkShiftResponse.of(shift(workShiftId));
+    }
+
+    /** Khóa dòng ca khám đã tồn tại để cấp số thứ tự tuần tự không trùng. */
+    public ClinicShift lockClinicShift(Long shiftId) {
+        return clinicShifts.lockById(shiftId)
+                .map(WorkScheduleService::toClinicShift)
+                .orElseThrow(() -> ApiException.notFound("SHIFT_NOT_FOUND", "Ca khám không tồn tại"));
+    }
+
     @Transactional(readOnly = true)
     public boolean isAssigned(LocalDate date, Long workShiftId, Long userId) {
         return assignments.existsByWorkDateAndWorkShiftIdAndUserId(date, workShiftId, userId);
@@ -76,6 +89,33 @@ public class WorkScheduleService {
     public Optional<ClinicShift> findClinicShift(Long doctorStaffId, LocalDate date, Long workShiftId) {
         return clinicShifts.findByDoctorIdAndWorkDateAndWorkShiftId(doctorStaffId, date, workShiftId)
                 .map(WorkScheduleService::toClinicShift);
+    }
+
+    /** Đọc gom các ca khám đã lưu theo ngày + buổi (key = doctor staff.id) trong 1 câu SQL. */
+    @Transactional(readOnly = true)
+    public Map<Long, ClinicShift> clinicShiftsByDoctor(LocalDate date, Long workShiftId) {
+        return clinicShifts.findByWorkDateAndWorkShiftId(date, workShiftId).stream()
+                .collect(Collectors.toMap(Shift::getDoctorId, WorkScheduleService::toClinicShift, (a, b) -> a));
+    }
+
+    /** Đọc gom toàn bộ ca khám đã lưu trong ngày (key = workShiftId + ":" + doctorStaffId) trong 1 câu SQL. */
+    @Transactional(readOnly = true)
+    public Map<String, ClinicShift> clinicShiftsOnDate(LocalDate date) {
+        return clinicShifts.findByWorkDate(date).stream()
+                .filter(s -> s.getWorkShiftId() != null)
+                .collect(Collectors.toMap(
+                        s -> s.getWorkShiftId() + ":" + s.getDoctorId(),
+                        WorkScheduleService::toClinicShift,
+                        (a, b) -> a));
+    }
+
+    /** Đọc gom toàn bộ phân ca nhân viên trong một ngày (key = workShiftId → tập userId) trong 1 câu SQL. */
+    @Transactional(readOnly = true)
+    public Map<Long, Set<Long>> assignedUserIdsByShift(LocalDate date) {
+        return assignments.findByWorkDateBetween(date, date).stream()
+                .collect(Collectors.groupingBy(
+                        a -> a.getWorkShift().getId(),
+                        Collectors.mapping(WorkAssignment::getUserId, Collectors.toSet())));
     }
 
     /** Ca dự kiến (chưa lưu) từ ca làm việc + thời gian khám của khoa; số khách tối đa = phút ca / slot. */
