@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Empty, Form, Input, Modal, Radio, Select, Spin } from 'antd'
+import { Alert, App, Button, Empty, Form, Input, Modal, Radio, Select, Spin, type RefSelectProps } from 'antd'
 import dayjs from 'dayjs'
 import { errorCode, errorMessage } from '@/shared/api/http'
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { receptionApi, type StaffBookingRequest } from './api'
 
 /** So khớp họ tên: bỏ khoảng trắng thừa, không phân biệt hoa thường (giống PatientService.normalizeName). */
@@ -27,6 +27,25 @@ interface FormValues {
 
 const hm = (t: string) => t.slice(0, 5)
 
+/**
+ * Chọn gợi ý tự điền ở ô SĐT thì Edge gửi keydown/input vào cả ô tìm của Select dù ô đó không có focus, rc-select coi
+ * là phím mở và bật dropdown. Chỉ nhận mở dropdown và chữ tìm khi chính ô đó đang được người dùng thao tác.
+ */
+function useUserOnlyDropdown() {
+  const ref = useRef<RefSelectProps>(null)
+  const [open, setOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const focused = () => !!ref.current?.nativeElement?.contains(document.activeElement)
+  return {
+    ref,
+    open,
+    searchValue: search,
+    // Ô không có focus thì chỉ nhận lệnh mở từ mousedown (rc-select mở trong mousedown, trước khi ô nhận focus)
+    onDropdownVisibleChange: (next: boolean) => setOpen(next && (focused() || window.event?.type === 'mousedown')),
+    onSearch: (v: string) => setSearch(v && focused() ? v : ''),
+  }
+}
+
 /** Nhân viên đặt lịch hộ khách: ngày → buổi → bác sĩ trực → giờ trống → SĐT → hồ sơ bệnh nhân. */
 export default function BookingCreateDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { message } = App.useApp()
@@ -40,6 +59,8 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
   const phone = Form.useWatch('phone', form)
   const patientId = Form.useWatch('patientId', form)
   const phoneOk = !!phone && PHONE_RE.test(phone)
+  const specialtyDropdown = useUserOnlyDropdown()
+  const doctorDropdown = useUserOnlyDropdown()
 
   const today = dayjs().startOf('day')
   const days = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => today.add(i, 'day'))
@@ -233,6 +254,7 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
           <Form.Item name="specialtyId" label="Chuyên khoa">
             <Select
               id="booking-specialty"
+              {...specialtyDropdown}
               allowClear
               showSearch
               optionFilterProp="label"
@@ -243,6 +265,7 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
           <Form.Item name="doctorUserId" label="Bác sĩ khách chỉ định">
             <Select
               id="booking-doctor-pick"
+              {...doctorDropdown}
               allowClear
               showSearch
               optionFilterProp="label"
@@ -296,7 +319,7 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
                 { pattern: PHONE_RE, message: 'Số điện thoại gồm 10 số, bắt đầu bằng 0' },
               ]}
             >
-              <Input id="booking-phone" aria-label="Số điện thoại" inputMode="numeric" maxLength={10} placeholder="Số điện thoại" />
+              <Input id="booking-phone" aria-label="Số điện thoại" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder="Số điện thoại" />
             </Form.Item>
             <Form.Item
               name="fullName"
@@ -305,7 +328,7 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
                 { max: 120, message: 'Họ tên tối đa 120 ký tự' },
               ]}
             >
-              <Input id="booking-fullname" aria-label="Họ và tên" maxLength={120} placeholder="Họ và tên" />
+              <Input id="booking-fullname" aria-label="Họ và tên" autoComplete="name" maxLength={120} placeholder="Họ và tên" />
             </Form.Item>
           </div>
           {/* patientId chỉ giữ giá trị, chọn qua các thẻ hồ sơ bên dưới */}
