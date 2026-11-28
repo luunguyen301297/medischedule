@@ -27,7 +27,7 @@ import java.time.OffsetDateTime;
 @NoArgsConstructor
 public class Appointment {
 
-    public enum Channel { APP, GUEST, AI, WALK_IN, STAFF }
+    public enum Channel { APP, GUEST, AI, WALK_IN, STAFF, WEB }
 
     public enum Status { BOOKED, CHECKED_IN, IN_PROGRESS, DONE, CANCELLED, NO_SHOW }
 
@@ -74,7 +74,10 @@ public class Appointment {
     @ManyToOne(fetch = FetchType.LAZY)
     private Voucher voucher;
 
-    /** Kênh đặt: APP, GUEST (web không đăng nhập), AI (đặt từ kết quả AI), WALK_IN (vãng lai tại quầy), STAFF (nhân viên đặt hộ). */
+    /**
+     * Kênh đặt: APP (app mobile), GUEST (web không đăng nhập), WEB (bệnh nhân có tài khoản đặt trên web), AI (đặt từ
+     * kết quả AI), WALK_IN (vãng lai tại quầy), STAFF (nhân viên đặt hộ).
+     */
     @Enumerated(EnumType.STRING)
     private Channel channel;
 
@@ -96,6 +99,9 @@ public class Appointment {
 
     /** Số lần đã đổi lịch, tối đa 2. */
     private short rescheduleCount = 0;
+
+    /** Triệu chứng khách mô tả khi đặt (tối đa 500 ký tự); NULL = không có. */
+    private String symptoms;
 
     /** Lý do hủy. */
     private String cancelReason;

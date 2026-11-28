@@ -86,6 +86,36 @@ public class PatientService {
                 .orElseGet(() -> createAtReception(fullName, phone, dateOfBirth, gender));
     }
 
+    /** Như {@link #findOrCreateAtReception} nhưng hồ sơ mới có nguồn GUEST (khách tự đặt trên web, chưa gắn tài khoản). */
+    public PatientLite findOrCreateGuest(String fullName, String phone) {
+        String name = normalizeName(fullName);
+        return patients.findTop20ByPhoneAndMergedIntoIsNullOrderByIdAsc(phone.trim()).stream()
+                .filter(p -> normalizeName(p.getFullName()).equals(name))
+                .findFirst()
+                .map(PatientLite::of)
+                .orElseGet(() -> PatientLite.of(createUnowned(fullName, phone, null, null, Patient.Source.GUEST)));
+    }
+
+    /** Hồ sơ bản thân (SELF) của tài khoản; chưa có thì tạo từ họ tên + SĐT tài khoản, nguồn APP. */
+    public PatientLite findOrCreateSelf(Long userId, String fullName, String phone) {
+        return patients.findByOwnerUserIdAndMergedIntoIsNullOrderByIdAsc(userId).stream()
+                .filter(p -> p.getRelation() == Patient.Relation.SELF)
+                .findFirst()
+                .map(PatientLite::of)
+                .orElseGet(() -> {
+                    Patient p = new Patient();
+                    p.setOwnerUserId(userId);
+                    p.setSource(Patient.Source.APP);
+                    p.setRelation(Patient.Relation.SELF);
+                    p.setPatientCode("TMP" + UUID.randomUUID().toString().substring(0, 16));
+                    p.setFullName(fullName.trim());
+                    p.setPhone(phone.trim());
+                    save(p);
+                    p.setPatientCode("BN%06d".formatted(p.getId()));
+                    return PatientLite.of(save(p));
+                });
+    }
+
     static String normalizeName(String s) {
         return s == null ? "" : Normalizer.normalize(s, Normalizer.Form.NFC).trim().replaceAll("\\s+", " ")
                 .toLowerCase(Locale.forLanguageTag("vi"));
@@ -93,8 +123,12 @@ public class PatientService {
 
     /** Lễ tân tạo hồ sơ cho khách chưa có tài khoản: chủ sở hữu NULL, nguồn RECEPTION (AC-12). */
     public PatientLite createAtReception(String fullName, String phone, LocalDate dateOfBirth, String gender) {
+        return PatientLite.of(createUnowned(fullName, phone, dateOfBirth, gender, Patient.Source.RECEPTION));
+    }
+
+    private Patient createUnowned(String fullName, String phone, LocalDate dateOfBirth, String gender, Patient.Source source) {
         Patient p = new Patient();
-        p.setSource(Patient.Source.RECEPTION);
+        p.setSource(source);
         p.setRelation(Patient.Relation.SELF);
         p.setPatientCode("TMP" + UUID.randomUUID().toString().substring(0, 16));
         p.setFullName(fullName.trim());
@@ -103,7 +137,7 @@ public class PatientService {
         p.setGender(blankToNull(gender));
         save(p);
         p.setPatientCode("BN%06d".formatted(p.getId()));
-        return PatientLite.of(save(p));
+        return save(p);
     }
 
     public PatientProfile update(Long id, PatientRequest req) {
