@@ -11,13 +11,20 @@
 .admin-shell.is-collapsed .admin-side .ant-menu-inline-collapsed { width: 100%; }
 .admin-shell.is-collapsed .admin-user { padding-inline: 0; }
 .admin-toggle { flex: none; }
-.admin-side { border-right: 1px solid var(--ms-border); display: flex; flex-direction: column; padding: 20px 12px; gap: 16px; }
+.admin-side { background: var(--ms-side); color: var(--ms-on-primary); display: flex; flex-direction: column; padding: 20px 12px; gap: 16px; }
 .admin-side .brand-logo { padding: 0 8px; font-size: 18px; }
-.admin-side .brand-mark { background: var(--ms-primary); color: #fff; width: 34px; height: 34px; }
+.admin-side .brand-mark { background: var(--ms-on-primary); color: var(--ms-side); width: 34px; height: 34px; }
+.admin-side .admin-toggle.ant-btn { color: var(--ms-on-primary); }
+.admin-side .admin-toggle.ant-btn:hover { color: var(--ms-on-primary); background: var(--ms-side-hover); }
 .admin-side .ant-menu { border-inline-end: 0 !important; }
-.admin-user { margin-top: auto; border-top: 1px solid var(--ms-border); padding: 14px 8px 0; display: grid; gap: 8px; font-size: 14px; }
+/* Menu dài hơn màn hình: chỉ vùng menu cuộn, ẩn thanh cuộn; đầu sidebar và khối người dùng đứng yên */
+.admin-side > .ant-menu { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.admin-side > .ant-menu::-webkit-scrollbar { display: none; }
+.admin-side-head, .admin-user { flex: none; }
+.admin-side .admin-logout.ant-btn { border-color: var(--ms-on-primary-line); }
+.admin-user { margin-top: auto; border-top: 1px solid var(--ms-on-primary-line); padding: 14px 8px 0; display: grid; gap: 8px; font-size: 14px; }
 .admin-user b { font-weight: 600; }
-.admin-user-sub { color: var(--ms-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-user-sub { color: var(--ms-brand-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-main { overflow: auto; min-width: 0; }
 .admin-page { padding: 16px 24px 0; height: 100%; display: flex; flex-direction: column; }
 /* Đầu trang + toolbar đứng yên, chỉ vùng .admin-scroll (hoặc nội dung tab của .admin-fill) cuộn */

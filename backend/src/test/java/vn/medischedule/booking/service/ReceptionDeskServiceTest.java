@@ -60,7 +60,7 @@ class ReceptionDeskServiceTest {
     SystemSettingService settings = mock(SystemSettingService.class);
     AuthService auth = mock(AuthService.class);
 
-    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings);
+    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth);
     DoctorRequestService requestService = new DoctorRequestService(doctorRequests, catalog, schedule, auth, service);
 
     static final LocalDate TODAY = LocalDate.of(2026, 11, 28);

@@ -14,7 +14,7 @@
 | Lệch đồng hồ máy trạm lễ tân khi tính phút chờ (AC-16, AC-17) | FE tự lấy `Date.now() - checkedInAt` bị sai nếu giờ Windows lệch | Backend tính sẵn `waitedMinutes` và cờ `waitWarning` theo `Clock` (`Asia/Ho_Chi_Minh`) ngay trong response hàng đợi |
 | Tách biệt hoàn toàn với nhánh Bác sĩ | Đụng vào `emr` hoặc `/admin/doctor` gây conflict khi gộp nhánh | Chỉ hiển thị view-only cho `IN_PROGRESS`/`DONE`; đặt toàn bộ FE mới trong `web/src/features/admin/reception/` |
 
-## 2. Database Schema Changes — `V21__reception_desk.sql`
+## 2. Database Schema Changes — `V22__reception_desk.sql`
 
 1. **Chống trùng STT trong cùng một ca khám (`appointment`):**
    - `CREATE UNIQUE INDEX IF NOT EXISTS uq_appointment_shift_queue ON appointment (shift_id, queue_number) WHERE queue_number IS NOT NULL;`

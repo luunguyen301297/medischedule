@@ -82,6 +82,48 @@ class PatientServiceTest {
         assertThat(existing.getRelation()).isEqualTo(Patient.Relation.CHILD);
     }
 
+    @Test
+    void guestBookingReusesSameNameOrCreatesGuestSourceProfile() {
+        when(repo.findTop20ByPhoneAndMergedIntoIsNullOrderByIdAsc(PHONE)).thenReturn(List.of(patient(7L, "Nguyễn Văn A")));
+        assertThat(service.findOrCreateGuest("nguyễn văn  a", PHONE).id()).isEqualTo(7L);
+        verify(repo, never()).saveAndFlush(any());
+
+        when(repo.saveAndFlush(any())).thenAnswer(i -> {
+            Patient p = i.getArgument(0);
+            if (p.getId() == null) p.setId(9L);
+            return p;
+        });
+        var res = service.findOrCreateGuest("Lê Văn D", PHONE);
+
+        assertThat(res.id()).isEqualTo(9L);
+        verify(repo, atLeastOnce()).saveAndFlush(argThat(p -> p.getSource() == Patient.Source.GUEST
+                && p.getOwnerUserId() == null && p.getRelation() == Patient.Relation.SELF));
+    }
+
+    @Test
+    void selfProfileIsReusedOrCreatedForAccount() {
+        Patient child = patient(3L, "Bé C");
+        child.setRelation(Patient.Relation.CHILD);
+        Patient self = patient(4L, "Nguyễn Văn A");
+        self.setRelation(Patient.Relation.SELF);
+        when(repo.findByOwnerUserIdAndMergedIntoIsNullOrderByIdAsc(20L)).thenReturn(List.of(child, self));
+        assertThat(service.findOrCreateSelf(20L, "Nguyễn Văn A", PHONE).id()).isEqualTo(4L);
+        verify(repo, never()).saveAndFlush(any());
+
+        when(repo.findByOwnerUserIdAndMergedIntoIsNullOrderByIdAsc(21L)).thenReturn(List.of());
+        when(repo.saveAndFlush(any())).thenAnswer(i -> {
+            Patient p = i.getArgument(0);
+            if (p.getId() == null) p.setId(11L);
+            return p;
+        });
+        var res = service.findOrCreateSelf(21L, " Trần B ", PHONE);
+
+        assertThat(res.id()).isEqualTo(11L);
+        assertThat(res.fullName()).isEqualTo("Trần B");
+        verify(repo, atLeastOnce()).saveAndFlush(argThat(p -> p.getOwnerUserId() == 21L
+                && p.getSource() == Patient.Source.APP && p.getRelation() == Patient.Relation.SELF));
+    }
+
     private static Patient patient(Long id, String name) {
         Patient p = new Patient();
         p.setId(id);

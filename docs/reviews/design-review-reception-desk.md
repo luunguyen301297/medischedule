@@ -8,7 +8,7 @@
 
 - **Khớp BA spec ↔ design:** Đạt — đầy đủ 24 AC (AC-01..AC-24) và 5 Giả định (GĐ-01..GĐ-05); ranh giới không chạm `emr` và `/admin/doctor` được đảm bảo.
 - **Kiến trúc & Pattern:** Đạt — tuân thủ ranh giới module (`booking`, `patient`, `schedule`), thứ tự khóa cố định `appointment → shift` chống deadlock, tính `waitedMinutes` trên server theo `Clock`.
-- **Dữ liệu & API Contract:** Đạt — `V21__reception_desk.sql` chỉ thêm index unique `uq_appointment_shift_queue` và cột xử lý trên `doctor_request`, không sửa V1–V20 (`needs_db_detail: false`, `needs_api_detail: false`).
+- **Dữ liệu & API Contract:** Đạt — `V22__reception_desk.sql` chỉ thêm index unique `uq_appointment_shift_queue` và cột xử lý trên `doctor_request`, không sửa V1–V20 (`needs_db_detail: false`, `needs_api_detail: false`).
 - **Bảo mật & Phân quyền:** Đạt — toàn bộ endpoint dưới `/api/reception/**` khóa `@PreAuthorize("hasAnyRole('ADMIN', 'RECEPTIONIST')")`.
 
 ## 2. Danh sách hành động (Action Items)

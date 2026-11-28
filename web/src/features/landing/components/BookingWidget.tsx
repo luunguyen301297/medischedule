@@ -7,7 +7,8 @@ import { App, Button, Descriptions, Form, Input, Modal } from 'antd'
 import dayjs from 'dayjs'
 import 'dayjs/locale/vi'
 import { type ReactNode, useEffect, useState } from 'react'
-import { bookingApi } from '../api'
+import { errorCode, errorMessage, fieldErrors } from '@/shared/api/http'
+import { bookingApi, type WebBookingResult } from '../api'
 import { DateStrip, hhmm, SessionTiles } from './BookingPickers'
 
 interface BookingForm {
@@ -86,20 +87,24 @@ function OptionPicker({ id, icon, title, placeholder, emptyText, options, blocke
  * Thẻ đặt lịch nhanh ở đầu trang. Khách nhập họ tên + số điện thoại; bệnh nhân đã đăng nhập (`booker`) đặt cho mình
  * không cần nhập, đặt cho người khác thì mở hộp thoại chứa form khách.
  * Buổi khám lấy từ ca làm việc đang bật; bác sĩ lọc theo phân ca của ngày + buổi (và khoa nếu đã chọn).
- * Gửi lịch vẫn là mẫu: backend đặt lịch (module booking) chưa có.
+ * Gửi: khách → POST /api/public/bookings; bệnh nhân (cho mình hoặc `asPatient` = người khác) → POST /api/bookings.
+ * Chọn bác sĩ thì máy chủ tự xếp giờ trống sớm nhất và trả về giờ khám.
  */
-export default function BookingWidget({ specialties, loadFailed, note, booker, title = 'Đặt lịch khám', formName = 'booking', confirmFirst = !!booker }: {
+export default function BookingWidget({ specialties, loadFailed, note, booker, asPatient = false, title = 'Đặt lịch khám', formName = 'booking', confirmFirst = !!booker }: {
   specialties?: { id: number; name: string }[]; loadFailed: boolean; note: string
-  booker?: Booker; title?: string; formName?: string
+  booker?: Booker
+  /** Form "đặt cho người khác" của bệnh nhân đã đăng nhập: nhập họ tên + SĐT người khám nhưng gửi bằng tài khoản */
+  asPatient?: boolean
+  title?: string; formName?: string
   /** Hiện hộp xác nhận thông tin trước khi gửi (người đã đăng nhập), tránh bấm nhầm / gửi lặp */
   confirmFirst?: boolean
 }) {
-  const { modal } = App.useApp()
+  const { modal, message } = App.useApp()
   // Chuyên khoa không bắt buộc: tải lỗi chỉ khóa ô chuyên khoa
   const specBlocked = loadFailed ? 'Không tải được chuyên khoa' : specialties?.length === 0 ? 'Chưa có chuyên khoa' : undefined
   const [form] = Form.useForm<BookingForm>()
   const [sending, setSending] = useState(false)
-  const [done, setDone] = useState<{ summary: string; phone?: string | null } | null>(null)
+  const [done, setDone] = useState<{ summary: string; code: string; time?: string; phone?: string | null } | null>(null)
   const [forOther, setForOther] = useState(false)
 
   const shiftsQ = useQuery({ queryKey: ['public', 'booking-shifts'], queryFn: bookingApi.shifts, staleTime: 60_000 })
@@ -140,12 +145,31 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, t
     if (sp != null) form.setFieldValue('specialtyId', sp)
   }
 
+  /** Không ném lỗi: lỗi hiện trên form / thông báo, form giữ dữ liệu; hộp xác nhận (nếu có) đóng lại. */
   const send = async (v: BookingForm, summary: string) => {
     setSending(true)
-    // TODO: gọi POST /api/public/bookings khi module booking có API
-    await new Promise((r) => setTimeout(r, 700))
-    setSending(false)
-    setDone({ summary, phone: booker ? booker.phone : v.phone })
+    const base = {
+      date: v.date, workShiftId: v.shiftId, specialtyId: v.specialtyId, doctorUserId: v.doctorUserId,
+      symptoms: v.symptoms?.trim() || undefined,
+    }
+    const person = { fullName: v.fullName?.trim() ?? '', phone: v.phone?.trim() ?? '' }
+    try {
+      let r: WebBookingResult
+      if (booker) r = await bookingApi.patient(base)
+      else if (asPatient) r = await bookingApi.patient({ ...base, other: person })
+      else r = await bookingApi.guest({ ...base, ...person })
+      // startAt dạng ISO +07:00: lấy thẳng HH:mm giờ phòng khám, không đổi theo múi giờ máy khách
+      setDone({ summary, code: r.bookingCode, time: r.startAt?.slice(11, 16), phone: r.phone })
+    } catch (e) {
+      const fields = fieldErrors(e)
+      if (fields) {
+        form.setFields(Object.entries(fields).map(([k, err]) => ({ name: (k === 'workShiftId' ? 'shiftId' : k.replace(/^other\./, '')) as keyof BookingForm, errors: [err] })))
+      }
+      if (errorCode(e) === 'FORBIDDEN') message.error('Tài khoản nhân viên đặt lịch ở menu Lịch hẹn → Đặt lịch hộ')
+      else message.error(errorMessage(e))
+    } finally {
+      setSending(false)
+    }
   }
 
   const submit = (v: BookingForm) => {
@@ -194,7 +218,9 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, t
         <div className="booking-done" role="status">
           <CheckCircleFilled className="booking-done-icon" />
           <h3>Đã gửi yêu cầu đặt lịch</h3>
+          <p>Mã lịch: <b>{done.code}</b></p>
           <p>{done.summary}</p>
+          {done.time && <p>Giờ khám dự kiến: <b>{done.time}</b></p>}
           {done.phone
             ? <p>Phòng khám sẽ gọi số <b>{done.phone}</b> để xác nhận trong 15 phút.</p>
             : <p>Phòng khám sẽ liên hệ với bạn để xác nhận trong 15 phút.</p>}
@@ -291,7 +317,7 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, t
       )}
       {booker && (
         <Modal open={forOther} onCancel={() => setForOther(false)} footer={null} width={600} centered destroyOnClose className="booking-modal">
-          <BookingWidget specialties={specialties} loadFailed={loadFailed} note={note} title="Đặt lịch cho người khác" formName="booking-other" confirmFirst />
+          <BookingWidget specialties={specialties} loadFailed={loadFailed} note={note} asPatient title="Đặt lịch cho người khác" formName="booking-other" confirmFirst />
         </Modal>
       )}
     </div>

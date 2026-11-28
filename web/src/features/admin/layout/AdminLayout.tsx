@@ -106,6 +106,7 @@ export default function AdminLayout() {
           />
         </div>
         <Menu
+          theme="dark"
           mode="inline"
           inlineCollapsed={collapsed}
           selectedKeys={[active.key]}
@@ -127,7 +128,7 @@ export default function AdminLayout() {
             </div>
           )}
           <Tooltip title={collapsed ? `Đăng xuất (${me.fullName})` : undefined} placement="right">
-            <Button icon={<LogoutOutlined />} onClick={logout} block aria-label="Đăng xuất">
+            <Button ghost className="admin-logout" icon={<LogoutOutlined />} onClick={logout} block aria-label="Đăng xuất">
               {!collapsed && 'Đăng xuất'}
             </Button>
           </Tooltip>

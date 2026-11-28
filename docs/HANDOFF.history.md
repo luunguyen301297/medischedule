@@ -637,6 +637,13 @@ Menu Lịch hẹn (/admin/bookings) cho ADMIN + RECEPTIONIST: danh sách lọc/t
 
 ---
 
+### B — Dropdown Chuyên khoa tự mở khi chọn gợi ý SĐT (`fix-booking-autofill`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-28).
+
+
+---
+
 ### Full — Màn Lễ tân: Check-in, khách vãng lai, hàng đợi và xử lý yêu cầu đặt bác sĩ (`reception-desk`)
 
 **Phase**: `idle` ✅ ĐÓNG (2026-11-28).
@@ -647,6 +654,11 @@ Màn Lễ tân (/admin/reception): 3 tab Tiếp đón hôm nay (check-in cấp S
 
 | Phase | Tổng | Chờ user | Làm việc |
 |---|---|---|---|
+| dev | 11p | 0p | 11p |
+| **Cộng** | 11p | 0p | 11p |
+
+---
+
 | ba | 1g24 | 0p | 1g24 |
 | design | 3p | 0p | 3p |
 | tl-review | 1p | 0p | 1p |
@@ -659,17 +671,94 @@ Màn Lễ tân (/admin/reception): 3 tab Tiếp đón hôm nay (check-in cấp S
 
 | Artifact | Trạng thái | Đường dẫn |
 |---|---|---|
+| BA Spec | ⬜ | docs/tasks/fix-booking-autofill-ba-spec.md |
+| Tech Design | ⬜ | docs/design/fix-booking-autofill-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-fix-booking-autofill.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/fix-booking-autofill-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/fix-booking-autofill-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/fix-booking-autofill-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### full — Nối form đặt lịch trang chủ vào backend (`web-booking`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-28).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 4p | 0p | 4p |
+| design | 1p | 0p | 1p |
+| tl-review | 0p | 0p | 0p |
+| dev | 6p | 0p | 6p |
+| code-review | 1p | 0p | 1p |
+| qa-plan | 8p | 0p | 8p |
+| **Cộng** | 22p | 0p | 22p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/web-booking-ba-spec.md |
+| Tech Design | ✅ | docs/design/web-booking-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | docs/reviews/design-review-web-booking.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | — | không cần (TL không set needs_api_detail) |
+| DB Migration | ✅ | backend/src/main/resources/db/migration/V21__appointment_web_channel_symptoms.sql |
+| UX Spec | — | không làm |
+| Test cases | ✅ | docs/tests/web-booking-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+- Solo. Code review (subagent) LGTM vòng 2 (vòng 1: thiếu unit test). QA: 53 test xanh trên DB `qa_web_booking` (WebBookingIntegrationTest 15 mới). Kiểm tay UI T1–T6 chưa làm. Nhánh `claude/web-booking-1e8a7c`, PR vào `main`.
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### B — Sidebar admin nền màu chủ đạo, chữ trắng (`admin-sidebar-color`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-28).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 4p | 0p | 4p |
+| **Cộng** | 4p | 0p | 4p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/admin-sidebar-color-ba-spec.md |
+| Tech Design | ⬜ | docs/design/admin-sidebar-color-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-admin-sidebar-color.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/admin-sidebar-color-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/admin-sidebar-color-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/admin-sidebar-color-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+---
+
 | BA Spec | ✅ | docs/tasks/reception-desk-ba-spec.md |
 | Tech Design | ✅ | docs/design/reception-desk-tech-design.md |
 | TL Review | ✅ | docs/reviews/design-review-reception-desk.md |
 | API Spec | ⬜ | docs/api/reception-desk-api-spec.md (khi needs_api_detail) |
-| DB Migration | ✅ | backend/src/main/resources/db/migration/V21__reception_desk.sql |
+| DB Migration | ✅ | backend/src/main/resources/db/migration/V22__reception_desk.sql |
 | UX Spec | ⬜ | docs/design/reception-desk-ux-spec.md (không bắt buộc) |
 | Test cases | ✅ | docs/tests/reception-desk-test-cases.md |
 
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
-- 2026-11-28 · migration: `V21__reception_desk.sql` đã áp và kiểm chứng trên `qa_reception_desk` (đã drop) và DB dev `localhost:5435/medischedule` (4 cột mới trên `doctor_request`, 2 index `uq_appointment_shift_queue`, `idx_doctor_request_status_date`); môi trường prod chưa có.
+- 2026-11-28 · migration: `V22__reception_desk.sql` đã áp và kiểm chứng trên `qa_reception_desk` (đã drop) và DB dev `localhost:5435/medischedule` (4 cột mới trên `doctor_request`, 2 index `uq_appointment_shift_queue`, `idx_doctor_request_status_date`); môi trường prod chưa có.
 - 2026-11-28 · code-review: Round 1 sửa 5 mục (khóa lưu khi đang tải hồ sơ, gom batch SQL khử N+1 ở `queue`/`shiftDoctors` + ưu tiên tên phòng của `shift`, fallback tên bác sĩ chưa phân ca, xóa trường hồ sơ cũ khi đổi SĐT, làm tròn phút cuối ca) → Round 2 LGTM (0 Critical/Major).
 - 2026-11-28 · qa-run: PASSED — 116/116 JUnit tests xanh trên `qa_reception_desk` (đã xoá DB tạm), `npm --prefix web run typecheck` sạch, chạy thật trên Chrome tại `http://localhost:5175/admin/reception` với tài khoản `letan` đạt toàn bộ.
 

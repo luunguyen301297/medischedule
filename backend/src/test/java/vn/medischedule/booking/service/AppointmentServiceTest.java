@@ -2,9 +2,14 @@ package vn.medischedule.booking.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.booking.domain.Appointment;
+import vn.medischedule.auth.dto.AuthDtos.UserResponse;
+import vn.medischedule.booking.dto.AppointmentDtos.BookingFor;
 import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.GuestBookingRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.NewPatient;
+import vn.medischedule.booking.dto.AppointmentDtos.PatientBookingRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.Slot;
 import vn.medischedule.booking.dto.AppointmentDtos.StaffBookingRequest;
 import vn.medischedule.booking.repository.AppointmentRepository;
@@ -44,7 +49,8 @@ class AppointmentServiceTest {
     ClinicCatalogService catalog = mock(ClinicCatalogService.class);
     PatientService patients = mock(PatientService.class);
     SystemSettingService settings = mock(SystemSettingService.class);
-    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings);
+    AuthService auth = mock(AuthService.class);
+    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth);
 
     static final LocalDate TODAY = LocalDate.of(2026, 11, 28);
     static final String PHONE = "0912000111";
@@ -213,6 +219,106 @@ class AppointmentServiceTest {
 
         verify(appointments).searchRows(any(), any(), eq(0L), eq("BOOKED"), eq("50%_"), eq("%50\\%\\_%"),
                 eq("50\\%\\_%"), eq("50%_"), eq(AppointmentService.MAX_PAGE_SIZE), eq(0L));
+    }
+
+    // ---------- Đặt từ trang chủ (web-booking) ----------
+
+    @Test
+    void guestWithDoctorGetsEarliestFreeSlotSkippingTakenAndPast() {
+        // Hôm nay 09:10: 09:15 đã có người → giờ trống sớm nhất 09:30 (AC-12)
+        when(appointments.findTakenStartAt(eq(50L), any(), any()))
+                .thenReturn(List.of(TODAY.atTime(9, 15).atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime()));
+        when(patients.findOrCreateGuest("Nguyễn A", PHONE))
+                .thenReturn(new PatientLite(77L, "BN000077", "Nguyễn A", null, null, PHONE));
+
+        service.createByGuest(new GuestBookingRequest(TODAY, 1L, null, 100L, "Nguyễn A", " " + PHONE + " ", "  ho, sốt  "));
+
+        verify(appointments).lockPhone(PHONE);
+        verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.GUEST
+                && a.getCreatedByUserId() == null && a.getPatientId() == 77L && a.isDesignated()
+                && a.getDoctorId() == 50L && a.getShiftId() == 900L
+                && a.getStartAt().toLocalTime().equals(LocalTime.of(9, 30)) && "ho, sốt".equals(a.getSymptoms())));
+    }
+
+    @Test
+    void guestWithDoctorFullIsRejected() {
+        // Ca đủ số bệnh nhân tối đa
+        when(appointments.countByShiftIdAndStatusNot(900L, Appointment.Status.CANCELLED)).thenReturn(18L);
+        assertCode(() -> service.createByGuest(guest(TODAY.plusDays(1), 100L, null)), "DOCTOR_FULL");
+
+        // Chưa đủ số tối đa nhưng hết giờ trống trong lưới
+        when(appointments.countByShiftIdAndStatusNot(900L, Appointment.Status.CANCELLED)).thenReturn(0L);
+        when(schedule.lockOrCreateClinicShift(anyLong(), any(), any(), anyLong(), anyInt()))
+                .thenReturn(new ClinicShift(900L, 13L, LocalTime.of(7, 0), LocalTime.of(7, 30), 15, 2));
+        when(appointments.findTakenStartAt(eq(50L), any(), any())).thenReturn(List.of(
+                TODAY.plusDays(1).atTime(7, 0).atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime(),
+                TODAY.plusDays(1).atTime(7, 15).atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime()));
+        assertCode(() -> service.createByGuest(guest(TODAY.plusDays(1), 100L, null)), "DOCTOR_FULL");
+
+        verify(appointments, never()).saveAndFlush(any());
+        verify(patients, never()).findOrCreateGuest(anyString(), anyString());
+    }
+
+    @Test
+    void guestUnassignedStoresNoSymptomsWhenBlank() {
+        when(patients.findOrCreateGuest("Nguyễn A", PHONE))
+                .thenReturn(new PatientLite(77L, "BN000077", "Nguyễn A", null, null, PHONE));
+
+        service.createByGuest(guest(TODAY.plusDays(1), null, "   "));
+
+        verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.GUEST
+                && a.getDoctorId() == null && a.getStartAt() == null && a.getSymptoms() == null));
+    }
+
+    @Test
+    void guestTooManyPendingCreatesNoProfile() {
+        when(appointments.countByBookerPhoneAndStatus(PHONE, Appointment.Status.BOOKED)).thenReturn(2L);
+        assertCode(() -> service.createByGuest(guest(TODAY.plusDays(1), null, null)), "TOO_MANY_PENDING");
+        verify(patients, never()).findOrCreateGuest(anyString(), anyString());
+    }
+
+    @Test
+    void patientForSelfUsesAccountNameAndPhone() {
+        when(auth.get(20L)).thenReturn(user("Trần B", PHONE));
+        when(patients.findOrCreateSelf(20L, "Trần B", PHONE))
+                .thenReturn(new PatientLite(44L, "BN000044", "Trần B", null, null, PHONE));
+
+        service.createByPatient(20L, new PatientBookingRequest(TODAY.plusDays(1), 1L, null, null, null, null));
+
+        verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.WEB
+                && a.getPatientId() == 44L && a.getBookerPhone().equals(PHONE) && a.getCreatedByUserId() == null));
+    }
+
+    @Test
+    void patientWithoutPhoneIsRejected() {
+        when(auth.get(20L)).thenReturn(user("Trần B", " "));
+        assertCode(() -> service.createByPatient(20L,
+                new PatientBookingRequest(TODAY.plusDays(1), 1L, null, null, null, null)), "PHONE_REQUIRED");
+        verify(appointments, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void patientForOtherUsesOtherPhoneForLimitAndProfile() {
+        String other = "0988000222";
+        when(patients.findOrCreateGuest("Lê C", other))
+                .thenReturn(new PatientLite(55L, "BN000055", "Lê C", null, null, other));
+
+        service.createByPatient(20L, new PatientBookingRequest(TODAY.plusDays(1), 1L, null, null, "đau đầu",
+                new BookingFor("Lê C", other)));
+
+        verify(auth, never()).get(any());
+        verify(appointments).lockPhone(other);
+        verify(appointments).countByBookerPhoneAndStatus(other, Appointment.Status.BOOKED);
+        verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.WEB
+                && a.getPatientId() == 55L && a.getBookerPhone().equals(other) && "đau đầu".equals(a.getSymptoms())));
+    }
+
+    private static GuestBookingRequest guest(LocalDate date, Long doctorUserId, String symptoms) {
+        return new GuestBookingRequest(date, 1L, null, doctorUserId, "Nguyễn A", PHONE, symptoms);
+    }
+
+    private static UserResponse user(String name, String phone) {
+        return new UserResponse(20L, "b@x.vn", "b", name, phone, "PATIENT", true, null, null);
     }
 
     private static StaffBookingRequest request(LocalDate date, LocalTime time, Long patientId, NewPatient np) {

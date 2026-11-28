@@ -70,7 +70,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                    cu.full_name AS "createdByName", a.cancel_reason AS "cancelReason", a.created_at AS "createdAt",
                    to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate", a.work_shift_id AS "workShiftId",
                    ws.name AS "workShiftName", to_char(ws.start_time, 'HH24:MI') AS "workShiftStart",
-                   to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd", a.is_designated AS "designated"
+                   to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd", a.is_designated AS "designated",
+                   a.symptoms AS "symptoms"
             """;
 
     String ROW_FROM = """
@@ -197,6 +198,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         String getWorkShiftStart();
         String getWorkShiftEnd();
         Boolean getDesignated();
+        String getSymptoms();
     }
 
     interface QueueRowView {

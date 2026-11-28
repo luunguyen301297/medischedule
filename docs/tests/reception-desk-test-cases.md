@@ -78,7 +78,7 @@ Tests run: 116 (AuthServiceTest: 4, AppointmentIntegrationTest: 5, ReceptionDesk
 
 ## 2d. Chạy thật (`PROJECT/qa-process.md`)
 
-DB backend: `localhost:5435/medischedule` (đã áp `V21__reception_desk.sql`) · Tài khoản: `letan` (`demo@123`)
+DB backend: `localhost:5435/medischedule` (đã áp `V22__reception_desk.sql`) · Tài khoản: `letan` (`demo@123`)
 
 | AC | Luồng đã đi | Kết quả | Ghi chú |
 |---|---|---|---|
