@@ -1,6 +1,6 @@
 import { Spin } from 'antd'
 import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { LoginPage } from '@/features/auth'
 import { HomePage } from '@/features/home'
 import { RequireAuth } from './guards'

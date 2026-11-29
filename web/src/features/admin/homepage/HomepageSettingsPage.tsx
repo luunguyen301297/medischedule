@@ -2,7 +2,7 @@ import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, ExportOutlined, Plu
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Form, Input, Radio, Select, Space, Spin, Switch, Tabs } from 'antd'
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { contentApi, FEATURE_ICONS, LIMITS, type HomepageContent, type ImageSection } from '@/features/landing'
 import { errorMessage } from '@/shared/api/http'
 import ImageField from '@/shared/ui/ImageField'

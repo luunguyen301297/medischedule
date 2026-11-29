@@ -1,7 +1,7 @@
 import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { App, Button, Form, Input } from 'antd'
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router'
 import { authApi, type TokenResponse } from '../api'
 import RegisterDialog from '../components/RegisterDialog'
 import { errorMessage, tokenStore } from '@/shared/api/http'

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Button, Descriptions, Space, Spin } from 'antd'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router'
 import { authApi, ROLE_LABEL } from '@/features/auth'
 import { LandingLayout } from '@/features/landing'
 import { tokenStore } from '@/shared/api/http'

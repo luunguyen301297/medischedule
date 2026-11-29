@@ -1,5 +1,5 @@
 import type { ReactElement } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router'
 import { tokenStore } from '@/shared/api/http'
 
 /** Chưa đăng nhập thì về trang đăng nhập. Kiểm vai trò làm trong layout từng khu (vd. AdminLayout). */

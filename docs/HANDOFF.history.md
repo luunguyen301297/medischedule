@@ -837,3 +837,40 @@ Màn Lễ tân (/admin/reception): 3 tab Tiếp đón hôm nay (check-in cấp S
 - react-router v7 không thuộc task này.
 
 - dev+review: vite 7.3.8 (esbuild 0.28.2), plugin-react 5.2.0; vite.config.ts không cần sửa. typecheck+build OK (build 37s→8s). npm audit chỉ còn react-router moderate (cần v7, ngoài phạm vi). Dev server thử :5176: trang chủ render, /api/public/specialties qua proxy 200, console không lỗi. Review nhanh: chỉ manifest/lockfile, LGTM.
+
+---
+
+### F — Nâng react-router v7 (`web-react-router7`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-29).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| design | 0p | 0p | 0p |
+| dev | 2p | 0p | 2p |
+| **Cộng** | 2p | 0p | 2p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/web-react-router7-ba-spec.md |
+| Tech Design | ⬜ | docs/design/web-react-router7-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-web-react-router7.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/web-react-router7-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/web-react-router7-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/web-react-router7-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+### Plan (Flow F, Solo, user duyệt 2026-11-29)
+- react-router-dom 6.30.6 → react-router 7.18.7 (ghim chính xác), gỡ react-router-dom.
+- Đổi import 'react-router-dom' → 'react-router' ở 7 file src (guards, router, AdminRoutes, HomepageSettingsPage, AdminLayout, LoginPage, HomePage). Không đổi logic.
+- Rủi ro v7: relativeSplatPath (Navigate to="bookings" trong /admin/*), startTransition. Kiểm: typecheck, build, audit sạch, dev server thử route.
+
+- dev+review: react-router 7.18.7, gỡ react-router-dom; 7 file chỉ đổi import. typecheck+build OK, npm audit 0 lỗ hổng. Dev server thử (:5176, proxy tạm bỏ Origin vì CORS chỉ nhận :5175): route lạ→/login, /admin chưa login→/login, /register mở dialog, login admin→/admin/bookings, /admin→/admin/bookings (relativeSplatPath OK), mọi route admin render, <Link> client-side. Review nhanh: LGTM.

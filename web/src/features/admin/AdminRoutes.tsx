@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router'
 import BookingPage from './booking/BookingPage'
 import HomepageSettingsPage from './homepage/HomepageSettingsPage'
 import ComingSoonPage from './placeholder/ComingSoonPage'
