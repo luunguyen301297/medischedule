@@ -1,0 +1,3 @@
+/* Khu Dược sĩ (/admin/pharmacy). */
+.pharmacy-toolbar { display: flex; gap: 12px; margin-bottom: 12px; }
+.pharmacy-low { color: var(--ms-warn, #d46b08); font-weight: 700; }

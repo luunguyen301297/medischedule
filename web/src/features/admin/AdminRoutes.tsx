@@ -8,6 +8,7 @@ import SpecialtyPage from './specialty/SpecialtyPage'
 import StaffPage from './staff/StaffPage'
 import WorkSchedulePage from './workshift/WorkSchedulePage'
 import WorkShiftPage from './workshift/WorkShiftPage'
+import PharmacyPage from './pharmacy/PharmacyPage'
 
 /** Toàn bộ route của khu quản trị, gắn ở /admin/* (tải lười, xem app/router.tsx). */
 export default function AdminRoutes() {
@@ -18,7 +19,7 @@ export default function AdminRoutes() {
         <Route path="bookings" element={<BookingPage />} />
         <Route path="reception" element={<ReceptionPage />} />
         <Route path="doctor" element={<ComingSoonPage key="doctor" title="Bác sĩ" />} />
-        <Route path="pharmacy" element={<ComingSoonPage key="pharmacy" title="Dược sĩ" />} />
+        <Route path="pharmacy" element={<PharmacyPage />} />
         <Route path="staff" element={<StaffPage key="staff" group="staff" />} />
         <Route path="patients" element={<StaffPage key="patient" group="patient" />} />
         <Route path="homepage" element={<HomepageSettingsPage />} />

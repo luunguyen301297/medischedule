@@ -185,3 +185,27 @@ FROM (VALUES
 ) AS v(specialty, room)
 JOIN specialty s ON s.name = v.specialty AND s.active   -- chuyên khoa đang ngừng không được có phòng hoạt động
 ON CONFLICT DO NOTHING;
+
+-- 4. Danh mục và lô thuốc demo cho màn Dược sĩ (idempotent)
+INSERT INTO drug (name, active_ingredient, unit, sale_price, min_stock, active)
+SELECT v.name, v.active_ingredient, v.unit, v.sale_price, v.min_stock, TRUE
+FROM (VALUES
+    ('Paracetamol 500mg', 'Paracetamol', 'viên', 1500::NUMERIC(12), 50),
+    ('Amoxicillin 500mg', 'Amoxicillin', 'viên', 3500::NUMERIC(12), 30),
+    ('Vitamin C 1000mg', 'Ascorbic acid', 'viên', 2200::NUMERIC(12), 40),
+    ('Omeprazole 20mg', 'Omeprazole', 'viên', 2800::NUMERIC(12), 25)
+) AS v(name, active_ingredient, unit, sale_price, min_stock)
+WHERE NOT EXISTS (SELECT 1 FROM drug d WHERE d.name = v.name);
+
+INSERT INTO drug_batch (drug_id, batch_no, expiry_date, quantity, import_price, supplier)
+SELECT d.id, v.batch_no, v.expiry_date, v.quantity, v.import_price, v.supplier
+FROM (VALUES
+    ('Paracetamol 500mg', 'PARA-2027-01', DATE '2027-06-30', 120, 900::NUMERIC(12), 'Công ty Dược Hà Nội'),
+    ('Amoxicillin 500mg', 'AMOX-2027-02', DATE '2027-08-31', 80, 2400::NUMERIC(12), 'Công ty Dược Central'),
+    ('Vitamin C 1000mg', 'VITC-2027-03', DATE '2027-10-31', 100, 1400::NUMERIC(12), 'Công ty Dược Sài Gòn'),
+    ('Omeprazole 20mg', 'OME-2027-04', DATE '2027-12-31', 60, 1800::NUMERIC(12), 'Công ty Dược Việt Đức')
+) AS v(name, batch_no, expiry_date, quantity, import_price, supplier)
+JOIN drug d ON d.name = v.name
+WHERE NOT EXISTS (
+    SELECT 1 FROM drug_batch b WHERE b.drug_id = d.id AND b.batch_no = v.batch_no
+);
