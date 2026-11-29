@@ -763,3 +763,40 @@ Màn Lễ tân (/admin/reception): 3 tab Tiếp đón hôm nay (check-in cấp S
 - 2026-11-28 · qa-run: PASSED — 116/116 JUnit tests xanh trên `qa_reception_desk` (đã xoá DB tạm), `npm --prefix web run typecheck` sạch, chạy thật trên Chrome tại `http://localhost:5175/admin/reception` với tài khoản `letan` đạt toàn bộ.
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### F — Nâng axios và react-router-dom vá CVE (`web-deps-cve`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-29).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| design | 0p | 0p | 0p |
+| dev | 2p | 0p | 2p |
+| **Cộng** | 2p | 0p | 2p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/web-deps-cve-ba-spec.md |
+| Tech Design | ⬜ | docs/design/web-deps-cve-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-web-deps-cve.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/web-deps-cve-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/web-deps-cve-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/web-deps-cve-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+### Plan (Flow F, Solo, user duyệt 2026-11-29)
+- axios 1.7.7 → 1.21.1, react-router-dom 6.27.0 → 6.30.6 (giữ kiểu ghim version chính xác). Cùng major, không đổi code.
+- Không nâng vite (esbuild advisory chỉ ảnh hưởng dev server; cần vite 7 = task riêng).
+- Kiểm: npm run typecheck, npm run build, npm audit (còn đúng 1 moderate esbuild).
+
+- dev+review: axios 1.21.1, react-router-dom 6.30.6 (@remix-run/router 1.23.4). typecheck OK, build OK. Audit còn 4 (vite high dev-server/launch-editor, esbuild, react-router moderate chỉ vá ở v7; app không navigate tới đường dẫn từ input). Review nhanh: chỉ lockfile/manifest, LGTM.
