@@ -47,12 +47,34 @@ public final class PatientDtos {
             @Size(max = 500, message = "Đường dẫn ảnh tối đa 500 ký tự")
             @Pattern(regexp = AVATAR_URL, message = "Ảnh phải là đường dẫn http(s):// hoặc ảnh đã tải lên") String avatarUrl) {}
 
-    /** Hồ sơ rút gọn cho ô chọn bệnh nhân khi đặt lịch hộ. */
+    /** Hồ sơ cho ô chọn và cập nhật nhanh tại quầy lễ tân. */
     public record PatientLite(Long id, String patientCode, String fullName, LocalDate dateOfBirth, String gender,
-                              String phone) {
+                              String phone, String nationalId, String address, String bhytNumber,
+                              LocalDate bhytValidTo, Short bhytRate, String allergyNote) {
+
+        public PatientLite(Long id, String patientCode, String fullName, LocalDate dateOfBirth, String gender,
+                           String phone) {
+            this(id, patientCode, fullName, dateOfBirth, gender, phone, null, null, null, null, null, null);
+        }
+
         public static PatientLite of(Patient p) {
             return new PatientLite(p.getId(), p.getPatientCode(), p.getFullName(), p.getDateOfBirth(), p.getGender(),
-                    p.getPhone());
+                    p.getPhone(), p.getNationalId(), p.getAddress(), p.getBhytNumber(), p.getBhytValidTo(),
+                    p.getBhytRate(), p.getAllergyNote());
         }
     }
+
+    /** Thông tin hành chính, BHYT và dị ứng lễ tân nhập/cập nhật nhanh tại quầy (không đổi chủ tài khoản/quan hệ). */
+    public record ReceptionPatientRequest(
+            @NotBlank(message = "Nhập họ và tên") @Size(max = 120, message = "Họ tên tối đa 120 ký tự") String fullName,
+            LocalDate dateOfBirth,
+            @Pattern(regexp = "^(Nam|Nữ|Khác)?$", message = "Giới tính: Nam, Nữ hoặc Khác") String gender,
+            @Pattern(regexp = "^(\\d{12})?$", message = "CCCD gồm 12 chữ số") String nationalId,
+            @NotBlank(message = "Nhập số điện thoại")
+            @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại gồm 10 số, bắt đầu bằng 0") String phone,
+            @Size(max = 255, message = "Địa chỉ tối đa 255 ký tự") String address,
+            @Pattern(regexp = "^([A-Za-z0-9]{10}|[A-Za-z0-9]{15})?$", message = "Số thẻ BHYT gồm 10 hoặc 15 ký tự chữ-số") String bhytNumber,
+            LocalDate bhytValidTo,
+            Short bhytRate,
+            @Size(max = 1000, message = "Ghi chú dị ứng tối đa 1000 ký tự") String allergyNote) {}
 }

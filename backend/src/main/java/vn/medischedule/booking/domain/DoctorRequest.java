@@ -51,9 +51,21 @@ public class DoctorRequest {
     /** users.id người đặt khi đã đăng nhập; NULL = khách. */
     private Long bookerUserId;
 
-    /** PENDING (chờ xếp ca) → SCHEDULED / REJECTED / CANCELLED (đợt sau). */
+    /** PENDING (chờ xếp ca) → SCHEDULED / REJECTED / CANCELLED. */
     @Enumerated(EnumType.STRING)
     private Status status = Status.PENDING;
+
+    /** appointment.id được tạo khi lễ tân xếp lịch thành công; NULL nếu chưa xếp hoặc từ chối. */
+    private Long appointmentId;
+
+    /** Lý do lễ tân từ chối yêu cầu. */
+    private String rejectReason;
+
+    /** users.id của nhân viên xử lý (xếp lịch hoặc từ chối). */
+    private Long handledByUserId;
+
+    /** Thời điểm nhân viên xử lý yêu cầu. */
+    private OffsetDateTime handledAt;
 
     /** Thời điểm gửi. */
     @CreationTimestamp

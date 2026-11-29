@@ -113,6 +113,7 @@ export default function BookingPage() {
       render: (_, a) => (
         <div>
           <b>{a.patientName}</b>
+          {a.allergyNote && <Tag color="error" className="ws-tag">Dị ứng: {a.allergyNote}</Tag>}
           <div className="appt-sub">{a.phone} · {a.patientCode}</div>
         </div>
       ),
@@ -161,7 +162,7 @@ export default function BookingPage() {
       width: 80,
       align: 'center',
       render: (_, a) =>
-        a.status === 'BOOKED' && (
+        (a.status === 'BOOKED' || a.status === 'CHECKED_IN') && (
           <Button
             danger
             type="text"
@@ -171,7 +172,7 @@ export default function BookingPage() {
             }}
             aria-label={`Hủy lịch ${a.bookingCode}`}
           >
-            Hủy
+            {a.status === 'CHECKED_IN' ? 'Xin về' : 'Hủy'}
           </Button>
         ),
     },

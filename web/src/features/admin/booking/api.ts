@@ -28,6 +28,7 @@ export interface AppointmentRow {
   bookingCode: string
   /** YYYY-MM-DD */
   visitDate: string
+  workShiftId: number | null
   workShiftName: string | null
   /** "HH:mm" */
   workShiftStart: string | null
@@ -42,10 +43,14 @@ export interface AppointmentRow {
   patientCode: string
   patientName: string
   phone: string
+  allergyNote: string | null
   doctorUserId: number | null
   doctorName: string | null
+  specialtyId: number | null
   specialtyName: string | null
   roomName: string | null
+  queueNumber: number | null
+  checkedInAt: string | null
   createdByName: string | null
   cancelReason: string | null
   createdAt: string
@@ -55,6 +60,7 @@ export interface AppointmentFilter {
   /** YYYY-MM-DD */
   from: string
   to: string
+  workShiftId?: number
   doctorUserId?: number
   status?: AppointmentStatus
   q?: string
@@ -87,6 +93,12 @@ export interface PatientLite {
   dateOfBirth: string | null
   gender: string | null
   phone: string
+  nationalId: string | null
+  address: string | null
+  bhytNumber: string | null
+  bhytValidTo: string | null
+  bhytRate: number | null
+  allergyNote: string | null
 }
 
 /** Buổi (ca làm việc) đang bật và bác sĩ trực: dùng lại endpoint public của form đặt lịch. */
@@ -100,8 +112,8 @@ export const receptionApi = {
   create: (body: StaffBookingRequest) => http.post<AppointmentRow>('/reception/appointments', body).then((r) => r.data),
   cancel: (id: number, reason: string) =>
     http.post<AppointmentRow>(`/reception/appointments/${id}/cancel`, { reason }).then((r) => r.data),
-  slots: (date: string, workShiftId: number, doctorUserId: number) =>
-    http.get<SlotGrid>('/reception/slots', { params: { date, workShiftId, doctorUserId } }).then((r) => r.data),
+  slots: (date: string, workShiftId: number, doctorUserId: number, includeCurrent = false) =>
+    http.get<SlotGrid>('/reception/slots', { params: { date, workShiftId, doctorUserId, includeCurrent: includeCurrent || undefined } }).then((r) => r.data),
   patients: (phone: string) =>
     http.get<PatientLite[]>('/reception/patients', { params: { phone } }).then((r) => r.data),
   shifts: () => http.get<ShiftOption[]>('/public/booking/shifts').then((r) => r.data),

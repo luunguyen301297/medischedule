@@ -10,6 +10,7 @@ import vn.medischedule.patient.domain.Patient;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.dto.PatientDtos.PatientProfile;
 import vn.medischedule.patient.dto.PatientDtos.PatientRequest;
+import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
 import vn.medischedule.patient.repository.PatientRepository;
 
 import java.text.Normalizer;
@@ -42,6 +43,10 @@ public class PatientService {
     public PatientProfile create(PatientRequest req) {
         if (req.ownerUserId() == null) {
             throw ApiException.badRequest("OWNER_REQUIRED", "Thiếu tài khoản sở hữu hồ sơ");
+        }
+        String nationalId = blankToNull(req.nationalId());
+        if (nationalId != null && patients.existsByNationalId(nationalId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "NATIONAL_ID_EXISTS", "CCCD đã thuộc hồ sơ khác");
         }
         Patient p = new Patient();
         p.setOwnerUserId(req.ownerUserId());
@@ -144,8 +149,72 @@ public class PatientService {
         Patient p = patients.findById(id)
                 .filter(x -> x.getMergedInto() == null)
                 .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ không tồn tại"));
+        String nationalId = blankToNull(req.nationalId());
+        if (nationalId != null && patients.existsByNationalIdAndIdNot(nationalId, id)) {
+            throw new ApiException(HttpStatus.CONFLICT, "NATIONAL_ID_EXISTS", "CCCD đã thuộc hồ sơ khác");
+        }
         apply(p, req);
         return PatientProfile.of(save(p));
+    }
+
+    /** Đọc hồ sơ đầy đủ cho hộp thoại tại quầy lễ tân. */
+    @Transactional(readOnly = true)
+    public PatientLite getForReception(Long id) {
+        return requireActive(id);
+    }
+
+    /** Lễ tân cập nhật nhanh CCCD, BHYT, địa chỉ, dị ứng tại quầy mà không đổi chủ sở hữu hay quan hệ (AC-11, AC-12). */
+    public PatientLite updateAtReception(Long id, ReceptionPatientRequest req) {
+        Patient p = patients.findById(id)
+                .filter(x -> x.getMergedInto() == null)
+                .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ bệnh nhân không tồn tại"));
+        String nationalId = blankToNull(req.nationalId());
+        if (nationalId != null && patients.existsByNationalIdAndIdNot(nationalId, id)) {
+            throw new ApiException(HttpStatus.CONFLICT, "NATIONAL_ID_EXISTS", "CCCD đã thuộc hồ sơ khác");
+        }
+        applyReception(p, req);
+        return PatientLite.of(save(p));
+    }
+
+    /** Lễ tân tạo hồ sơ mới độc lập (khách vãng lai chọn "tạo hồ sơ mới"): tuyệt đối không tự ghi đè hồ sơ cũ cùng SĐT (AC-09). */
+    public PatientLite createAtReceptionFull(ReceptionPatientRequest req) {
+        String nationalId = blankToNull(req.nationalId());
+        if (nationalId != null && patients.existsByNationalId(nationalId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "NATIONAL_ID_EXISTS", "CCCD đã thuộc hồ sơ khác");
+        }
+        Patient p = new Patient();
+        p.setSource(Patient.Source.RECEPTION);
+        p.setRelation(Patient.Relation.SELF);
+        p.setPatientCode("TMP" + UUID.randomUUID().toString().substring(0, 16));
+        applyReception(p, req);
+        save(p);
+        p.setPatientCode("BN%06d".formatted(p.getId()));
+        return PatientLite.of(save(p));
+    }
+
+    private static void applyReception(Patient p, ReceptionPatientRequest r) {
+        validateBhyt(r.bhytNumber(), r.bhytRate());
+        p.setFullName(r.fullName().trim());
+        p.setDateOfBirth(r.dateOfBirth());
+        p.setGender(blankToNull(r.gender()));
+        p.setNationalId(blankToNull(r.nationalId()));
+        p.setPhone(r.phone().trim());
+        p.setAddress(blankToNull(r.address()));
+        String bhyt = blankToNull(r.bhytNumber());
+        p.setBhytNumber(bhyt == null ? null : bhyt.toUpperCase(Locale.ROOT));
+        p.setBhytValidTo(r.bhytValidTo());
+        p.setBhytRate(r.bhytRate());
+        p.setAllergyNote(blankToNull(r.allergyNote()));
+    }
+
+    private static void validateBhyt(String bhytNumber, Short bhytRate) {
+        if (bhytRate != null && !BHYT_RATES.contains(bhytRate)) {
+            throw ApiException.badRequest("BHYT_RATE_INVALID", "Mức hưởng BHYT chỉ nhận 80, 95 hoặc 100");
+        }
+        String bhyt = blankToNull(bhytNumber);
+        if (bhyt != null && !bhyt.matches("^([A-Za-z0-9]{10}|[A-Za-z0-9]{15})$")) {
+            throw ApiException.badRequest("BHYT_NUMBER_INVALID", "Số thẻ BHYT gồm 10 hoặc 15 ký tự chữ-số");
+        }
     }
 
     private static void apply(Patient p, PatientRequest r) {

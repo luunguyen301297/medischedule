@@ -220,6 +220,44 @@ public class ClinicCatalogService {
                 room.getId(), room.getName());
     }
 
+    /**
+     * Đọc gom thông tin đặt lịch của mọi bác sĩ đủ điều kiện trong 3 câu SQL cố định (khử N+1 cho hàng đợi & tải ca).
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, BookingDoctorInfo> bookingDoctorsByUser() {
+        Map<Long, String> names = activeDoctorNames();
+        if (names.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Room> firstRoomBySpecialty = rooms.findBySpecialtyIsNotNull().stream()
+                .filter(Room::isActive)
+                .collect(Collectors.toMap(
+                        r -> r.getSpecialty().getId(),
+                        Function.identity(),
+                        (a, b) -> a.getId() <= b.getId() ? a : b));
+        Map<Long, BookingDoctorInfo> result = new java.util.HashMap<>();
+        for (Staff st : staff.findBySpecialtyIsNotNull()) {
+            String name = names.get(st.getUserId());
+            Specialty sp = st.getSpecialty();
+            if (name == null || !st.isActive() || sp == null || !sp.isActive()) {
+                continue;
+            }
+            Room room = firstRoomBySpecialty.get(sp.getId());
+            if (room != null) {
+                result.put(st.getUserId(), new BookingDoctorInfo(
+                        st.getId(), st.getUserId(), name, sp.getId(), sp.getName(),
+                        sp.getSlotMinutes(), room.getId(), room.getName()));
+            }
+        }
+        return result;
+    }
+
+    /** Bản đồ id phòng → tên phòng trong 1 câu SQL để hiển thị phòng của ca đã lưu. */
+    @Transactional(readOnly = true)
+    public Map<Long, String> roomNamesById() {
+        return rooms.findAll().stream().collect(Collectors.toMap(Room::getId, Room::getName));
+    }
+
     public SpecialtyResponse setSpecialtyActive(Long id, boolean active) {
         Specialty s = specialty(id);
         if (!active && rooms.existsBySpecialtyIdAndActiveTrue(id)) {

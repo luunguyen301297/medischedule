@@ -15,6 +15,14 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
 
     Optional<Shift> findByDoctorIdAndWorkDateAndWorkShiftId(Long doctorId, LocalDate workDate, Long workShiftId);
 
+    java.util.List<Shift> findByWorkDate(LocalDate workDate);
+
+    java.util.List<Shift> findByWorkDateAndWorkShiftId(LocalDate workDate, Long workShiftId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Shift s where s.id = :id")
+    Optional<Shift> lockById(@Param("id") Long id);
+
     /** Khóa dòng ca khám tới hết transaction: đếm chỗ + ghi lịch không đua nhau. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Shift s where s.doctorId = :doctorId and s.workDate = :workDate and s.workShiftId = :workShiftId")
