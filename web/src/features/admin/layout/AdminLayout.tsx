@@ -12,14 +12,17 @@ type MenuItem = { key: string; icon: JSX.Element; label: string; children?: Menu
 
 const BOOKINGS = '/admin/bookings'
 const RECEPTION = '/admin/reception'
-/** Trang lễ tân được vào; các trang khác của khu quản trị chỉ ADMIN */
+const PHARMACY = '/admin/pharmacy'
+/** Phạm vi quyền trang lễ tân. */
 const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION]
+/** Phạm vi quyền trang dược sĩ. */
+const PHARMACIST_PAGES = [PHARMACY]
 
 const MENU: MenuItem[] = [
   { key: BOOKINGS, icon: <ScheduleOutlined />, label: 'Lịch hẹn' },
   { key: RECEPTION, icon: <SolutionOutlined />, label: 'Lễ tân' },
   { key: '/admin/doctor', icon: <MedicineBoxOutlined />, label: 'Bác sĩ' },
-  { key: '/admin/pharmacy', icon: <ExperimentOutlined />, label: 'Dược sĩ' },
+  { key: PHARMACY, icon: <ExperimentOutlined />, label: 'Dược sĩ' },
   { key: '/admin/work-schedule', icon: <CalendarOutlined />, label: 'Lịch làm việc' },
   {
     key: 'accounts',
@@ -42,8 +45,11 @@ const MENU: MenuItem[] = [
   },
 ]
 
-/** Lễ tân chỉ thấy Lịch hẹn và Lễ tân; quản trị viên thấy đủ. */
-const menuFor = (role: string) => (role === 'RECEPTIONIST' ? MENU.filter((m) => RECEPTIONIST_PAGES.includes(m.key)) : MENU)
+const menuFor = (role: string) => {
+  if (role === 'RECEPTIONIST') return MENU.filter((m) => RECEPTIONIST_PAGES.includes(m.key))
+  if (role === 'PHARMACIST') return MENU.filter((m) => PHARMACIST_PAGES.includes(m.key))
+  return MENU
+}
 
 /** Mục lá đang khớp đường dẫn, kèm key menu cha (nếu có) để mở sẵn. */
 function findActive(pathname: string) {
@@ -58,25 +64,25 @@ function findActive(pathname: string) {
   return { key: '', parent: undefined }
 }
 
-/** Khung khu quản trị: ADMIN vào đủ; RECEPTIONIST chỉ vào Lịch hẹn và Lễ tân. */
+/** Khung khu quản trị: ADMIN đủ; RECEPTIONIST chỉ hai trang lễ tân; PHARMACIST chỉ trang Dược sĩ. */
 export default function AdminLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const { data: me, isLoading } = useQuery({ queryKey: ['me'], queryFn: authApi.me })
-  // Cùng key với trang Thiết lập trang chủ: lưu tên mới là header đổi ngay
   const { data: homepage } = useQuery({ queryKey: ['homepage'], queryFn: contentApi.homepage })
   const active = findActive(pathname)
   const [openKeys, setOpenKeys] = useState<string[]>([])
-  // Sidebar mặc định thu thành cột icon; chọn trang xong tự thu lại, nút 3 gạch để mở / thu
   const [collapsed, setCollapsed] = useState(true)
-  // Menu cha mặc định đóng; đổi trang thì chỉ mở menu cha chứa trang đang active
   useEffect(() => setOpenKeys(active.parent ? [active.parent] : []), [active.parent])
 
   if (isLoading) return <Spin fullscreen />
   if (!me) return <Navigate to="/login" replace />
-  if (me.role !== 'ADMIN' && me.role !== 'RECEPTIONIST') return <Navigate to="/" replace />
+  if (!['ADMIN', 'RECEPTIONIST', 'PHARMACIST'].includes(me.role)) return <Navigate to="/" replace />
   if (me.role === 'RECEPTIONIST' && !RECEPTIONIST_PAGES.some((p) => pathname.startsWith(p))) {
     return <Navigate to={BOOKINGS} replace />
+  }
+  if (me.role === 'PHARMACIST' && !PHARMACIST_PAGES.some((p) => pathname.startsWith(p))) {
+    return <Navigate to={PHARMACY} replace />
   }
 
   const logout = () => {
@@ -110,33 +116,18 @@ export default function AdminLayout() {
           mode="inline"
           inlineCollapsed={collapsed}
           selectedKeys={[active.key]}
-          // Thu gọn thì menu con hiện dạng popup, không ép openKeys để popup tự đóng
-          {...(collapsed ? {} : { openKeys, onOpenChange: setOpenKeys })}
+          openKeys={openKeys}
+          onOpenChange={setOpenKeys}
           items={menuFor(me.role)}
-          onClick={(e) => {
-            navigate(e.key)
-            setCollapsed(true)
-          }}
+          onClick={({ key }) => !key.startsWith('accounts') && !key.startsWith('settings') && navigate(key)}
         />
         <div className="admin-user">
-          {!collapsed && (
-            <div>
-              <b>{me.fullName}</b>
-              <div className="admin-user-sub">
-                {me.role === 'ADMIN' ? (me.username ?? me.email) : `${ROLE_LABEL[me.role]} · ${me.username ?? me.email}`}
-              </div>
-            </div>
-          )}
-          <Tooltip title={collapsed ? `Đăng xuất (${me.fullName})` : undefined} placement="right">
-            <Button ghost className="admin-logout" icon={<LogoutOutlined />} onClick={logout} block aria-label="Đăng xuất">
-              {!collapsed && 'Đăng xuất'}
-            </Button>
-          </Tooltip>
+          <Tooltip title={me.fullName}><b>{me.fullName}</b></Tooltip>
+          <span className="admin-user-sub">{ROLE_LABEL[me.role]}</span>
+          <Button size="small" icon={<LogoutOutlined />} className="admin-logout" onClick={logout}>Đăng xuất</Button>
         </div>
       </aside>
-      <main className="admin-main">
-        <Outlet />
-      </main>
+      <main className="admin-main"><Outlet /></main>
     </div>
   )
 }
