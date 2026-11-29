@@ -800,3 +800,40 @@ Màn Lễ tân (/admin/reception): 3 tab Tiếp đón hôm nay (check-in cấp S
 - Kiểm: npm run typecheck, npm run build, npm audit (còn đúng 1 moderate esbuild).
 
 - dev+review: axios 1.21.1, react-router-dom 6.30.6 (@remix-run/router 1.23.4). typecheck OK, build OK. Audit còn 4 (vite high dev-server/launch-editor, esbuild, react-router moderate chỉ vá ở v7; app không navigate tới đường dẫn từ input). Review nhanh: chỉ lockfile/manifest, LGTM.
+
+---
+
+### F — Nâng vite 7 vá lỗ hổng dev server (`web-vite7`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-29).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| design | 0p | 0p | 0p |
+| dev | 1p | 0p | 1p |
+| **Cộng** | 1p | 0p | 1p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/web-vite7-ba-spec.md |
+| Tech Design | ⬜ | docs/design/web-vite7-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-web-vite7.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/web-vite7-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/web-vite7-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/web-vite7-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+### Plan (Flow F, Solo, user duyệt 2026-11-29)
+- vite 5.4.10 → 7.3.8, @vitejs/plugin-react 4.3.3 → 5.2.0 (ghim chính xác). Node cần ^20.19 || >=22.12 (máy 24, CI 20.x mới nhất).
+- vite.config.ts chỉ sửa nếu lỗi. Kiểm: typecheck, build, npm audit (vite/esbuild hết), dev server :5175 + proxy /api.
+- react-router v7 không thuộc task này.
+
+- dev+review: vite 7.3.8 (esbuild 0.28.2), plugin-react 5.2.0; vite.config.ts không cần sửa. typecheck+build OK (build 37s→8s). npm audit chỉ còn react-router moderate (cần v7, ngoài phạm vi). Dev server thử :5176: trang chủ render, /api/public/specialties qua proxy 200, console không lỗi. Review nhanh: chỉ manifest/lockfile, LGTM.
