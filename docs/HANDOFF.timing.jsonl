@@ -22,3 +22,4 @@
 {"task": "admin-sidebar-color", "flow": "B", "closed": "2026-11-28T20:22:47+07:00", "phases": {"dev": {"wall": 290, "wait": 0}}}
 {"task": "reception-desk", "flow": "Full", "closed": "2026-11-28T22:45:32+07:00", "phases": {"ba": {"wall": 5067, "wait": 0}, "design": {"wall": 218, "wait": 0}, "tl-review": {"wall": 78, "wait": 0}, "dev": {"wall": 1377, "wait": 0}, "code-review": {"wall": 1220, "wait": 0}, "qa-plan": {"wall": 1042, "wait": 0}}}
 {"task": "web-deps-cve", "flow": "F", "closed": "2026-11-29T09:25:33+07:00", "phases": {"design": {"wall": 9, "wait": 0}, "dev": {"wall": 135, "wait": 0}}}
+{"task": "web-vite7", "flow": "F", "closed": "2026-11-29T09:34:01+07:00", "phases": {"design": {"wall": 1, "wait": 0}, "dev": {"wall": 78, "wait": 0}}}
