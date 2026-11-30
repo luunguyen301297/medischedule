@@ -43,7 +43,6 @@ export default function RegisterDialog({
 
   return (
     <Modal open={open} onCancel={onClose} footer={null} width={560} destroyOnClose title="Tạo tài khoản">
-      <p className="auth-sub">Dành cho bệnh nhân. Chỉ mất chưa tới một phút.</p>
       <Form form={form} layout="vertical" size="large" onFinish={onFinish} requiredMark={false}>
         <Form.Item name="fullName" rules={[{ required: true, whitespace: true, message: 'Nhập họ và tên' }, { max: 120 }]}>
           <Input prefix={<UserOutlined />} placeholder="Họ và tên" aria-label="Họ và tên" autoComplete="name" />
