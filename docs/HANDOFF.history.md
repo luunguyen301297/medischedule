@@ -1229,3 +1229,32 @@ Lịch sử khám: bỏ cụm lọc; bệnh nhân đánh giá lượt khám (sao
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
 - 2026-11-30T15:51:51+07:00 | code-review | LGTM (phiên task + subagent code-reviewer), 0 Critical/Major; 3 nit không chặn. Gửi DUYỆT cho QA.
+
+---
+
+### B — Thu gọn header trang bệnh nhân (`patient-head-compact`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 4p | 0p | 4p |
+| **Cộng** | 4p | 0p | 4p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/patient-head-compact-ba-spec.md |
+| Tech Design | ⬜ | docs/design/patient-head-compact-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-patient-head-compact.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/patient-head-compact-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/patient-head-compact-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/patient-head-compact-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
