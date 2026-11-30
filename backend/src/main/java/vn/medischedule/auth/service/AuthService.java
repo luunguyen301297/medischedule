@@ -15,6 +15,7 @@ import vn.medischedule.auth.dto.AuthDtos.RegisterRequest;
 import vn.medischedule.auth.dto.AuthDtos.StaffAccount;
 import vn.medischedule.auth.dto.AuthDtos.TokenResponse;
 import vn.medischedule.auth.dto.AuthDtos.UpdateUserRequest;
+import vn.medischedule.auth.dto.AuthDtos.UserCreatedEvent;
 import vn.medischedule.auth.dto.AuthDtos.UserUpdatedEvent;
 import vn.medischedule.auth.dto.AuthDtos.UserResponse;
 import vn.medischedule.auth.repository.RoleRepository;
@@ -103,7 +104,9 @@ public class AuthService {
         u.setFullName(fullName.trim());
         u.setPhone(ph);
         u.setRole(role(roleCode));
-        return users.save(u);
+        User saved = users.save(u);
+        events.publishEvent(new UserCreatedEvent(saved.getId(), saved.getFullName(), saved.getPhone(), roleCode));
+        return saved;
     }
 
     /** Tài khoản theo id, cho module khác đọc. */

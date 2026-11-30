@@ -1,10 +1,13 @@
 package vn.medischedule.patient.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.medischedule.auth.domain.RoleCode;
+import vn.medischedule.auth.dto.AuthDtos.UserCreatedEvent;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.patient.domain.Patient;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
@@ -155,6 +158,17 @@ public class PatientService {
                     p.setPatientCode("BN%06d".formatted(p.getId()));
                     return PatientLite.of(save(p));
                 });
+    }
+
+    /**
+     * Tài khoản bệnh nhân vừa tạo (tự đăng ký hoặc admin tạo) có ngay hồ sơ đi khám từ họ tên + SĐT, nguồn APP.
+     * Chạy cùng transaction với tạo tài khoản. Chưa có SĐT (admin tạo không nhập) thì bỏ qua: admin tạo sau trong hộp thoại hồ sơ.
+     */
+    @EventListener
+    public void onUserCreated(UserCreatedEvent e) {
+        if (RoleCode.PATIENT.equals(e.roleCode()) && e.phone() != null && !e.phone().isBlank()) {
+            findOrCreateSelf(e.userId(), e.fullName(), e.phone());
+        }
     }
 
     static String normalizeName(String s) {
