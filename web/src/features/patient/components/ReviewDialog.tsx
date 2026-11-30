@@ -39,7 +39,9 @@ export default function ReviewDialog({ visit, onClose }: { visit: HistoryVisit |
     },
   })
 
-  const doctor = visit?.doctorName ?? 'đã khám'
+  // doctorName thường đã có tiền tố "BS." — không ghép thêm chữ "Bác sĩ" để khỏi lặp.
+  const doctorLabel = !visit?.doctorName ? 'Bác sĩ đã khám'
+    : /^(BS\.?|Bác sĩ)\s/i.test(visit.doctorName) ? visit.doctorName : `Bác sĩ ${visit.doctorName}`
 
   return (
     <Modal
@@ -63,7 +65,7 @@ export default function ReviewDialog({ visit, onClose }: { visit: HistoryVisit |
         <Form.Item name="serviceScore" label="Dịch vụ phòng khám" rules={STAR_RULE}>
           <Rate />
         </Form.Item>
-        <Form.Item name="doctorScore" label={`Bác sĩ ${doctor}`} rules={STAR_RULE}>
+        <Form.Item name="doctorScore" label={doctorLabel} rules={STAR_RULE}>
           <Rate />
         </Form.Item>
         <Form.Item name="comment" label="Nhận xét (không bắt buộc)">
