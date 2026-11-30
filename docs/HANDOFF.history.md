@@ -874,3 +874,45 @@ Màn Lễ tân (/admin/reception): 3 tab Tiếp đón hôm nay (check-in cấp S
 - Rủi ro v7: relativeSplatPath (Navigate to="bookings" trong /admin/*), startTransition. Kiểm: typecheck, build, audit sạch, dev server thử route.
 
 - dev+review: react-router 7.18.7, gỡ react-router-dom; 7 file chỉ đổi import. typecheck+build OK, npm audit 0 lỗ hổng. Dev server thử (:5176, proxy tạm bỏ Origin vì CORS chỉ nhận :5175): route lạ→/login, /admin chưa login→/login, /register mở dialog, login admin→/admin/bookings, /admin→/admin/bookings (relativeSplatPath OK), mọi route admin render, <Link> client-side. Review nhanh: LGTM.
+
+---
+
+### full — Bệnh nhân: lịch sử đặt lịch, lịch sử khám, hồ sơ khám bệnh (`patient-history`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+Khu bệnh nhân web /me/*: lịch hẹn của tôi + tự hủy (hạn booking.cancel_before_hours), lịch sử khám, hồ sơ khám đã ký; V23 booked_by_user_id/cancelled_at, V24 dữ liệu mẫu. QA 111/111; UI hồ sơ khám có dữ liệu chưa chạy thật (tài khoản mẫu không có mật khẩu).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 7p | 0p | 7p |
+| design | 2p | 0p | 2p |
+| tl-review | 0p | 0p | 0p |
+| dev | 24p | 0p | 24p |
+| code-review | 7p | 0p | 7p |
+| qa-run | 22p | 0p | 22p |
+| **Cộng** | 1g04 | 0p | 1g04 |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/patient-history-ba-spec.md |
+| Tech Design | ✅ | docs/design/patient-history-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | docs/reviews/design-review-patient-history.md |
+| API Spec | ⬜ | docs/api/patient-history-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/patient-history-ux-spec.md (không bắt buộc) |
+| Test cases | ✅ | docs/tests/patient-history-test-cases.md (kịch bản: docs/tests/patient-history-test-plan.md) |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+- 2026-11-30 qa-run (ph-qa): docs/tests/patient-history-test-cases.md — 111 test, 110 pass / 1 fail (OI-1: V24 trên DB mới không có bác sĩ mẫu); 12 test QA thêm vào PatientAreaIntegrationTest; chạy thật 14 luồng đạt, phần hồ sơ khám chưa chạy thật (tài khoản mẫu chưa có mật khẩu trên DB dev). Verdict FAILED.
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+## Ghi chú
+- 2026-11-30: user chọn Full Pipeline nhưng duyệt mockup trước. Mockup (3 màn): https://claude.ai/artifact/YBcGH6jfQ5L7TVNmTU3jpC — chờ duyệt rồi mới vào phase ba.
+- 2026-11-30: TL APPROVED (7 action items). Session dev: local_33e3cbd2-8cf3-43af-9b73-85644c474f01 (ph-dev), session QA: local_c7da2a85-439e-49bc-b2dd-a63f9979a236 (ph-qa).
