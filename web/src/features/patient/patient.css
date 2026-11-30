@@ -2,23 +2,8 @@
    màn hẹp, bảng cuộn ngang trong khung riêng, nút cao ≥ 44px (AC-37). */
 
 .pt-shell { min-height: 100vh; background: var(--ms-primary-soft); color: var(--ms-ink); }
-.pt-top { background: var(--ms-surface); border-bottom: 1px solid var(--ms-border); position: sticky; top: 0; z-index: 20; }
-.pt-top-in {
-  max-width: 1120px; margin: 0 auto; padding: 8px 24px; min-height: 64px; box-sizing: border-box;
-  display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
-}
-.pt-brand { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--ms-ink); }
-.pt-brand .brand-logo { font-size: 18px; }
-.pt-brand .brand-mark { width: 34px; height: 34px; background: var(--ms-primary); color: var(--ms-on-primary); }
-.pt-nav { display: flex; gap: 4px; flex: 1 1 auto; flex-wrap: wrap; }
-.pt-nav a {
-  display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px;
-  color: var(--ms-ink-soft); font-weight: 500; text-decoration: none;
-}
-.pt-nav a:hover { background: var(--ms-primary-soft); color: var(--ms-primary); }
-.pt-nav a.on { background: var(--ms-primary-tint); color: var(--ms-primary); font-weight: 600; }
-
-.pt-main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 64px; box-sizing: border-box; }
+/* Lề ngang 8vw như khối đặt lịch trang chủ (.booking-hero) để nội dung thẳng hàng khi chuyển trang */
+.pt-main { padding: 32px 8vw 64px; box-sizing: border-box; }
 .pt-page { display: flex; flex-direction: column; gap: 20px; }
 .pt-center { display: block; margin: 64px auto; }
 .pt-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
@@ -158,9 +143,6 @@
 .pt-reasons { display: flex; flex-direction: column; gap: 10px; }
 
 @media (max-width: 600px) {
-  .pt-top-in { padding: 8px 16px; gap: 8px 16px; }
-  .pt-top .nav-user-name { display: none; }
-  .pt-top .nav-user { padding: 3px; }
   .pt-main { padding: 20px 16px 48px; }
   .pt-head h1 { font-size: 24px; }
   .pt-appt { padding: 16px; gap: 16px; }

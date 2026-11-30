@@ -5,20 +5,10 @@ import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { contentApi, DEFAULT_HOMEPAGE } from './api'
 import BookingWidget, { type Booker } from './components/BookingWidget'
+import SiteNav, { Logo } from './components/SiteNav'
 import TopDoctors from './components/TopDoctors'
 import Reveal from '@/shared/ui/Reveal'
 import './landing.css'
-
-function Logo({ name }: { name: string }) {
-  return (
-    <div className="brand-logo">
-      <span className="brand-mark" aria-hidden="true">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" /></svg>
-      </span>
-      {name}
-    </div>
-  )
-}
 
 const scrollToId = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
 
@@ -67,28 +57,25 @@ export default function LandingLayout({
   return (
     <div className="landing">
       {/* ---------- Thanh điều hướng ---------- */}
-      <header className="site-nav">
-        <button type="button" className="nav-home" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} aria-label="Về đầu trang">
-          <Logo name={intro.brandName} />
-        </button>
-        <nav aria-label="Điều hướng trang">
-          <button type="button" onClick={() => scrollToId('dat-lich')}>Đặt lịch khám</button>
-          {shown.length > 0 && <button type="button" onClick={() => scrollToId('kham-pha')}>Dịch vụ</button>}
-          {!account && <button type="button" onClick={() => scrollToId('lien-he')}>Liên hệ</button>}
-          {/* Bệnh nhân đã đăng nhập: lối vào khu bệnh nhân /me/* đặt ngay trên thanh điều hướng */}
-          {account && <Link to="/me/appointments">Lịch hẹn của tôi</Link>}
-          {account && <Link to="/me/history">Lịch sử khám</Link>}
-        </nav>
-        <div className="nav-right">
-          {intro.hotline && <span className="nav-hotline"><PhoneOutlined /> {intro.hotline}</span>}
-          {account ? account.menu : (
-            <>
-              <Button onClick={onRegister}>Đăng ký</Button>
-              <Button type="primary" onClick={() => scrollToId('tai-khoan')}>Đăng nhập</Button>
-            </>
-          )}
-        </div>
-      </header>
+      <SiteNav
+        brandName={intro.brandName}
+        hotline={intro.hotline}
+        onHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        homeLabel="Về đầu trang"
+        right={account ? account.menu : (
+          <>
+            <Button onClick={onRegister}>Đăng ký</Button>
+            <Button type="primary" onClick={() => scrollToId('tai-khoan')}>Đăng nhập</Button>
+          </>
+        )}
+      >
+        <button type="button" onClick={() => scrollToId('dat-lich')}>Đặt lịch khám</button>
+        {shown.length > 0 && <button type="button" onClick={() => scrollToId('kham-pha')}>Dịch vụ</button>}
+        {!account && <button type="button" onClick={() => scrollToId('lien-he')}>Liên hệ</button>}
+        {/* Bệnh nhân đã đăng nhập: lối vào khu bệnh nhân /me/* (cùng thanh với khu bệnh nhân) */}
+        {account && <Link to="/me/appointments">Lịch hẹn của tôi</Link>}
+        {account && <Link to="/me/history">Lịch sử khám</Link>}
+      </SiteNav>
 
       {/* ---------- 1. Đặt lịch khám + giới thiệu cơ bản ---------- */}
       <section id="dat-lich" className="booking-hero">

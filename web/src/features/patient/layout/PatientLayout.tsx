@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { Spin } from 'antd'
-import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { authApi } from '@/features/auth'
 import { UserMenu } from '@/features/home'
-import { contentApi } from '@/features/landing'
+import { contentApi, SiteNav } from '@/features/landing'
 import { tokenStore } from '@/shared/api/http'
 import '../patient.css'
 
@@ -27,28 +27,20 @@ export default function PatientLayout() {
 
   return (
     <div className="pt-shell">
-      <header className="pt-top">
-        <div className="pt-top-in">
-          <button type="button" className="pt-brand" onClick={() => navigate('/')} aria-label="Về trang chủ">
-            <span className="brand-logo">
-              <span className="brand-mark" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M9 2h6v7h7v6h-7v7H9v-7H2V9h7z" /></svg>
-              </span>
-              {homepage?.intro.brandName ?? 'MediSchedule'}
-            </span>
-          </button>
-          <nav className="pt-nav" aria-label="Khu bệnh nhân">
-            <NavLink to="/me/appointments" className={({ isActive }) => (isActive ? 'on' : undefined)}>Lịch hẹn</NavLink>
-            <NavLink
-              to="/me/history"
-              className={({ isActive }) => (isActive || inRecord ? 'on' : undefined)}
-            >
-              Lịch sử khám
-            </NavLink>
-          </nav>
-          <UserMenu me={me} onLogout={logout} />
-        </div>
-      </header>
+      {/* Cùng thanh điều hướng với trang chủ (SiteNav): vị trí logo, mục, hotline, tài khoản không đổi khi chuyển trang */}
+      <SiteNav
+        brandName={homepage?.intro.brandName ?? 'MediSchedule'}
+        hotline={homepage?.intro.hotline}
+        onHome={() => navigate('/')}
+        homeLabel="Về trang chủ"
+        right={<UserMenu me={me} onLogout={logout} />}
+      >
+        <Link to="/#dat-lich">Đặt lịch khám</Link>
+        <NavLink to="/me/appointments" className={({ isActive }) => (isActive ? 'on' : undefined)}>Lịch hẹn của tôi</NavLink>
+        <NavLink to="/me/history" className={({ isActive }) => (isActive || inRecord ? 'on' : undefined)}>
+          Lịch sử khám
+        </NavLink>
+      </SiteNav>
       <main className="pt-main">
         <Outlet />
       </main>
