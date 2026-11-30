@@ -70,7 +70,7 @@ public class SupportCustomerController {
     @GetMapping(value = "/stream", produces = "text/event-stream")
     public ResponseEntity<SseEmitter> stream(@AuthenticationPrincipal AuthUser me, HttpServletRequest req) {
         CustomerIdentity who = identity(me, req);
-        return SseHeaders.wrap(hub.subscribeCustomer(who.channelKey()));
+        return SseHeaders.wrap(hub.subscribeCustomer(who.channelKey(), req.getRemoteAddr()));
     }
 
     /**

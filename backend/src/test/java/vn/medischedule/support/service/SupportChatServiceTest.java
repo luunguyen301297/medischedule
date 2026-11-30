@@ -57,7 +57,7 @@ class SupportChatServiceTest {
     AuthService auth = mock(AuthService.class);
     VisitorRateLimiter limiter = mock(VisitorRateLimiter.class);
     ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    AppProperties props = new AppProperties(null, null, null, null, new AppProperties.Support(5, 10, 10));
+    AppProperties props = new AppProperties(null, null, null, null, new AppProperties.Support(5, 10, 10, 10));
     SupportChatService service = new SupportChatService(conversations, messages, auth, limiter, events, props);
 
     @BeforeEach

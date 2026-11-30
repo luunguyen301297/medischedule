@@ -16,7 +16,8 @@ public record AppProperties(Jwt jwt, List<String> corsOrigins, Admin admin, Mini
 
     /**
      * Chat CSKH: mỗi IP tạo tối đa {@code newConversationsPerIp} hội thoại vãng lai mới trong {@code ipWindowMinutes} phút;
-     * mỗi hội thoại tối đa {@code messagesPerMinute} tin khách / 60 giây.
+     * mỗi hội thoại tối đa {@code messagesPerMinute} tin khách / 60 giây; mỗi IP giữ tối đa {@code streamsPerIp} stream SSE khách
+     * đồng thời.
      */
-    public record Support(int newConversationsPerIp, int ipWindowMinutes, int messagesPerMinute) {}
+    public record Support(int newConversationsPerIp, int ipWindowMinutes, int messagesPerMinute, int streamsPerIp) {}
 }

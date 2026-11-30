@@ -123,7 +123,12 @@ class SupportChatIntegrationTest {
                 .andReturn(), 201);
         assertThat(sent.get("sender").asText()).isEqualTo("CUSTOMER");
 
-        String events = stream.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        // Hub ghi sự kiện trên luồng riêng: chờ tối đa 3 giây
+        String events = "";
+        for (int i = 0; i < 30 && !events.contains("event:conversation"); i++) {
+            Thread.sleep(100);
+            events = stream.getResponse().getContentAsString(StandardCharsets.UTF_8);
+        }
         assertThat(events).contains("event:message").contains("Cho hỏi giá khám tổng quát")
                 .contains("event:conversation").contains("\"unreadConversations\"");
 
