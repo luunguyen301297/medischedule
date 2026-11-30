@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -84,18 +85,33 @@ class ClinicCatalogIntegrationTest {
     private static final String ROOMS = "/api/admin/rooms";
 
     private String admin;
+    /** Số dòng dữ liệu mẫu còn lại sau {@link #clean()} (V24 có ca / bác sĩ / phòng / dịch vụ đang được lịch hẹn dùng). */
+    private final Map<String, Long> baseline = new java.util.HashMap<>();
 
-    /** DB qa_* dùng lại giữa các lượt: đưa danh mục về đúng 10 chuyên khoa seed, đang hoạt động, không phòng. */
+    /** DB qa_* dùng lại giữa các lượt: đưa danh mục về 10 chuyên khoa seed, đang hoạt động, chỉ còn dữ liệu mẫu đang dùng. */
     @BeforeEach
     void resetCatalog() throws Exception {
         clean();
+        for (String table : List.of("shift", "service", "staff", "room")) {
+            baseline.put(table, count(table));
+        }
         admin = bearer("qaadmin");
     }
 
+    /**
+     * Xoá ca / dịch vụ / bác sĩ / phòng, trừ dòng đang bị dữ liệu khác tham chiếu (lịch hẹn, bệnh án mẫu V24…): xoá từng
+     * dòng, vướng khoá ngoại thì giữ. Không xoá lịch hẹn vì test tích hợp khác dùng chung DB qa_* dựa vào dữ liệu mẫu.
+     */
     @AfterEach
     void clean() {
         for (String table : List.of("shift", "service", "staff", "room")) {
-            jdbc.update("DELETE FROM " + table);
+            for (Long id : jdbc.queryForList("SELECT id FROM " + table, Long.class)) {
+                try {
+                    jdbc.update("DELETE FROM " + table + " WHERE id = ?", id);
+                } catch (DataIntegrityViolationException referenced) {
+                    // dòng dữ liệu mẫu còn được dùng
+                }
+            }
         }
         jdbc.update("DELETE FROM specialty WHERE name NOT IN (" + "?,".repeat(SEED.size() - 1) + "?)", SEED.toArray());
         jdbc.update("UPDATE specialty SET active = TRUE");
@@ -247,8 +263,8 @@ class ClinicCatalogIntegrationTest {
                     409, "SPECIALTY_IN_USE", "Chuyên khoa đang được dùng, không thể xóa. Hãy ngừng hoạt động.");
         }
         assertThat(snapshot()).isEqualTo(before);
-        assertThat(count("staff")).isEqualTo(1);
-        assertThat(count("service")).isEqualTo(1);
+        assertThat(added("staff")).isEqualTo(1);
+        assertThat(added("service")).isEqualTo(1);
     }
 
     @Test
@@ -376,7 +392,7 @@ class ClinicCatalogIntegrationTest {
         }
         assertThat(ok(HttpMethod.GET, SPECIALTIES + "/" + a + "/rooms", null)).isEmpty();
         assertThat(roomCount(a)).isZero();
-        assertThat(count("room")).isZero();
+        assertThat(added("room")).isZero();
     }
 
     @Test
@@ -393,7 +409,7 @@ class ClinicCatalogIntegrationTest {
                     409, "ROOM_IN_USE", "Phòng đã có ca trực, không thể xóa. Hãy ngừng hoạt động.");
         }
         assertThat(snapshot()).isEqualTo(before);
-        assertThat(count("shift")).isEqualTo(2);
+        assertThat(added("shift")).isEqualTo(2);
     }
 
     @Test
@@ -455,10 +471,20 @@ class ClinicCatalogIntegrationTest {
         ok(HttpMethod.PATCH, SPECIALTIES + "/" + id + "/active?value=false", null);
         assertThat(publicNames()).doesNotContain("QA Y học cổ truyền").hasSize(SEED.size());
 
+        // Chuyên khoa còn phòng mẫu V24 đang hoạt động thì không ngừng được (409): công khai chỉ còn đúng các khoa đó
+        List<String> stillActive = new ArrayList<>();
         for (JsonNode s : ok(HttpMethod.GET, SPECIALTIES, null)) {
-            ok(HttpMethod.PATCH, SPECIALTIES + "/" + s.get("id").asLong() + "/active?value=false", null);
+            Res r = send(admin, HttpMethod.PATCH, SPECIALTIES + "/" + s.get("id").asLong() + "/active?value=false", null);
+            if (r.status == 409) {
+                assertThat(r.body.get("code").asText()).isEqualTo("SPECIALTY_HAS_ACTIVE_ROOMS");
+                if (s.get("active").asBoolean()) {
+                    stillActive.add(s.get("name").asText());
+                }
+            } else {
+                assertThat(r.status).isEqualTo(200);
+            }
         }
-        assertThat(publicNames()).isEmpty();
+        assertThat(publicNames()).containsExactlyInAnyOrderElementsOf(stillActive);
     }
 
     // ---------- Chọn bác sĩ cho chuyên khoa (specialty-doctor): AC-02…AC-17 ----------
@@ -509,7 +535,7 @@ class ClinicCatalogIntegrationTest {
         assertThat(none.status).isEqualTo(201);
         assertThat(none.body.get("doctorUserIds")).isEmpty();
         assertThat(none.body.get("singleDoctorName").isNull()).isTrue();
-        assertThat(count("staff")).isEqualTo(2);
+        assertThat(added("staff")).isEqualTo(2);
     }
 
     @Test
@@ -801,6 +827,11 @@ class ClinicCatalogIntegrationTest {
 
     private long count(String fromWhere) {
         return jdbc.queryForObject("SELECT count(*) FROM " + fromWhere, Long.class);
+    }
+
+    /** Số dòng test thêm vào bảng, không tính dữ liệu mẫu còn lại sau bước dọn. */
+    private long added(String table) {
+        return count(table) - baseline.get(table);
     }
 
     /** Toàn bộ hai bảng danh mục, để kiểm "dữ liệu không đổi". */
