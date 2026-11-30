@@ -11,6 +11,10 @@ import vn.medischedule.pharmacy.dto.PharmacyDtos.PrescriptionView;
 import vn.medischedule.pharmacy.repository.PrescriptionRepository;
 
 import java.time.ZoneId;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Đơn thuốc. Hiện chỉ có phần đọc cho hồ sơ khám của bệnh nhân (module emr gọi). */
@@ -31,6 +35,21 @@ public class PrescriptionService {
                         rx.getSignedAt() == null ? null : rx.getSignedAt().atZoneSameInstant(CLINIC_ZONE).toOffsetDateTime(),
                         rx.getDispensedAt() == null ? null : rx.getDispensedAt().atZoneSameInstant(CLINIC_ZONE).toOffsetDateTime(),
                         prescriptions.findItems(rx.getId()).stream().map(PrescriptionService::line).toList()));
+    }
+
+    /**
+     * Dòng thuốc đã ký / đã phát theo lượt khám (khoá: appointmentId), cho tổng hợp bệnh án. Người gọi tự kiểm quyền và
+     * chỉ truyền lượt khám được phép xem.
+     */
+    public Map<Long, List<PrescriptionLine>> issuedItemsByAppointment(Collection<Long> appointmentIds) {
+        Map<Long, List<PrescriptionLine>> out = new LinkedHashMap<>();
+        if (appointmentIds.isEmpty()) {
+            return out;
+        }
+        for (PrescriptionItem i : prescriptions.findIssuedItemsForAppointments(appointmentIds)) {
+            out.computeIfAbsent(i.getPrescription().getAppointmentId(), k -> new java.util.ArrayList<>()).add(line(i));
+        }
+        return out;
     }
 
     static PrescriptionLine line(PrescriptionItem i) {

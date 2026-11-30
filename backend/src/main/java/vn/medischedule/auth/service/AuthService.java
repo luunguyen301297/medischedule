@@ -144,6 +144,22 @@ public class AuthService {
         return u;
     }
 
+    /**
+     * Đồng bộ họ tên + SĐT đăng nhập của tài khoản bệnh nhân khi bệnh nhân tự sửa hồ sơ. Chạy trong transaction của bên
+     * gọi: SĐT đã thuộc tài khoản khác → 409 PHONE_EXISTS và bên gọi rollback toàn bộ.
+     */
+    @Transactional
+    public void updateContact(Long id, String fullName, String phone) {
+        User u = find(id);
+        String ph = phone.trim();
+        if (!ph.equals(u.getPhone()) && users.existsByPhone(ph)) {
+            throw new ApiException(HttpStatus.CONFLICT, "PHONE_EXISTS", "Số điện thoại đã được tài khoản khác sử dụng");
+        }
+        u.setFullName(fullName.trim());
+        u.setPhone(ph);
+        events.publishEvent(new UserUpdatedEvent(u.getId(), u.getFullName(), ph));
+    }
+
     private User find(Long id) {
         return users.findById(id).orElseThrow(() -> ApiException.notFound("USER_NOT_FOUND", "Tài khoản không tồn tại"));
     }

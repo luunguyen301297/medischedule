@@ -1,6 +1,7 @@
 package vn.medischedule.patient.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import vn.medischedule.patient.domain.Patient;
@@ -74,5 +75,21 @@ public final class PatientDtos {
             @Pattern(regexp = "^([A-Za-z0-9]{10}|[A-Za-z0-9]{15})?$", message = "Số thẻ BHYT gồm 10 hoặc 15 ký tự chữ-số") String bhytNumber,
             LocalDate bhytValidTo,
             Short bhytRate,
+            @Size(max = 1000, message = "Ghi chú dị ứng tối đa 1000 ký tự") String allergyNote) {}
+
+    /**
+     * Bệnh nhân tự cập nhật hồ sơ của chính tài khoản (tab Hồ sơ bệnh án). Không có id hồ sơ, mã BN, mức hưởng BHYT:
+     * mức hưởng do quầy xác nhận. Họ tên và SĐT đồng bộ sang tài khoản (SĐT dùng đăng nhập).
+     */
+    public record SelfPatientRequest(
+            @NotBlank(message = "Vui lòng nhập họ tên") @Size(max = 120, message = "Họ tên tối đa 120 ký tự") String fullName,
+            @PastOrPresent(message = "Ngày sinh không được ở tương lai") LocalDate dateOfBirth,
+            @Pattern(regexp = "^(Nam|Nữ|Khác)?$", message = "Giới tính: Nam, Nữ hoặc Khác") String gender,
+            @Pattern(regexp = "^(\\d{12})?$", message = "CCCD gồm 12 chữ số") String nationalId,
+            @NotBlank(message = "Nhập số điện thoại")
+            @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại gồm 10 số, bắt đầu bằng 0") String phone,
+            @Size(max = 255, message = "Địa chỉ tối đa 255 ký tự") String address,
+            @Pattern(regexp = "^([A-Za-z0-9]{10}|[A-Za-z0-9]{15})?$", message = "Số thẻ BHYT gồm 10 hoặc 15 ký tự chữ-số") String bhytNumber,
+            LocalDate bhytValidTo,
             @Size(max = 1000, message = "Ghi chú dị ứng tối đa 1000 ký tự") String allergyNote) {}
 }

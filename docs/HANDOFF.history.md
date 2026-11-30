@@ -1287,3 +1287,37 @@ Lịch sử khám: bỏ cụm lọc; bệnh nhân đánh giá lượt khám (sao
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Tab Hồ sơ bệnh án ở khu /me: thông tin y tế cá nhân tự sửa + tổng hợp bệnh án (`patient-medical-profile`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 5p | 0p | 5p |
+| tl-review | 1p | 0p | 1p |
+| dev | 13p | 0p | 13p |
+| code-review | 7p | 0p | 7p |
+| qa-run | 1p | 0p | 1p |
+| **Cộng** | 29p | 0p | 29p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/patient-medical-profile-ba-spec.md |
+| Tech Design | ✅ | docs/design/patient-medical-profile-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | docs/reviews/design-review-patient-medical-profile.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/patient-medical-profile-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/patient-medical-profile-ux-spec.md (không bắt buộc) |
+| Test cases | ✅ (unit PatientServiceTest + PatientAreaIntegrationTest) | docs/tests/patient-medical-profile-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+- 2026-11-30 dev+qa: BE compile, web typecheck; PatientServiceTest 15, PatientAreaIntegrationTest 19, EmrServiceTest 12 pass (worktree cô lập, DB qa_patient_medical_profile). Code review subagent: LGTM (2 nit đã sửa). Mock V32 + V35 (tài khoản 0396777333/12345678) đã áp DB dev. Lưu ý: V33/V34 của follow-up-reminder cũng bị áp lên DB dev khi chạy backend kiểm thử (cây làm việc dùng chung).

@@ -1,5 +1,6 @@
 package vn.medischedule.emr.dto;
 
+import vn.medischedule.pharmacy.dto.PharmacyDtos.PrescriptionLine;
 import vn.medischedule.pharmacy.dto.PharmacyDtos.PrescriptionView;
 
 import java.time.LocalDate;
@@ -48,4 +49,23 @@ public final class EmrDtos {
 
     /** Lượt khám được đánh giá (DONE + bệnh án đã ký + thuộc tài khoản); doctorStaffId = staff.id, có thể null. */
     public record ReviewableVisit(Long appointmentId, Long patientId, Long doctorStaffId, LocalDate visitDate) {}
+
+    // ---------- Tổng hợp bệnh án (tab Hồ sơ bệnh án) ----------
+
+    /** Một lượt khám đã ký: chẩn đoán (AC-15). Mới nhất trước. */
+    public record SummaryDiagnosis(Long appointmentId, LocalDate visitDate, String specialtyName, String doctorName,
+                                   String icd10Code, String diagnosis, LocalDate followUpDate) {}
+
+    /** Một dòng thuốc đã kê (AC-16). Mới nhất trước. */
+    public record SummaryMedication(Long appointmentId, LocalDate visitDate, PrescriptionLine line) {}
+
+    /** Một giá trị xét nghiệm (AC-17, AC-18). Cũ trước để vẽ theo thời gian. */
+    public record SummaryLab(Long appointmentId, LocalDate visitDate, String serviceName, LabValue value) {}
+
+    /** Sinh hiệu một lượt khám (AC-19). Cũ trước. */
+    public record SummaryVitals(Long appointmentId, LocalDate visitDate, VitalSigns vitals) {}
+
+    /** Tổng hợp mọi lượt khám có bệnh án đã ký của hồ sơ thuộc tài khoản; chưa có hồ sơ → các danh sách rỗng. */
+    public record RecordSummary(List<SummaryDiagnosis> diagnoses, List<SummaryMedication> medications,
+                                List<SummaryLab> labs, List<SummaryVitals> vitals) {}
 }
