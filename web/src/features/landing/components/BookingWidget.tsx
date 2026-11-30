@@ -10,7 +10,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { errorCode, errorMessage, fieldErrors } from '@/shared/api/http'
 import { bookingApi, type WebBookingResult } from '../api'
 import { useDesignationFee, vnd } from '../useDesignationFee'
-import { DateStrip, hhmm, SessionTiles } from './BookingPickers'
+import { DateStrip, dateSelectable, hhmm, SessionTiles } from './BookingPickers'
 
 interface BookingForm {
   specialtyId?: number
@@ -91,7 +91,7 @@ function OptionPicker({ id, icon, title, placeholder, emptyText, options, blocke
  * Gửi: khách → POST /api/public/bookings; bệnh nhân (cho mình hoặc `asPatient` = người khác) → POST /api/bookings.
  * Chọn bác sĩ thì máy chủ tự xếp giờ trống sớm nhất và trả về giờ khám.
  */
-export default function BookingWidget({ specialties, loadFailed, note, booker, asPatient = false, accountPhone, title = 'Đặt lịch khám', formName = 'booking', confirmFirst = !!booker }: {
+export default function BookingWidget({ specialties, loadFailed, note, booker, asPatient = false, accountPhone, title = 'Đặt lịch khám', formName = 'booking', confirmFirst = !!booker, prefillDate }: {
   specialties?: { id: number; name: string }[]; loadFailed: boolean; note: string
   booker?: Booker
   /** Form "đặt cho người khác" của bệnh nhân đã đăng nhập: nhập họ tên + SĐT người khám nhưng gửi bằng tài khoản */
@@ -101,6 +101,8 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
   title?: string; formName?: string
   /** Hiện hộp xác nhận thông tin trước khi gửi (người đã đăng nhập), tránh bấm nhầm / gửi lặp */
   confirmFirst?: boolean
+  /** Ngày chọn sẵn (YYYY-MM-DD, vd. từ thông báo nhắc tái khám); chỉ áp dụng khi nằm trong dải ngày chọn được */
+  prefillDate?: string
 }) {
   const { modal, message } = App.useApp()
   // Chuyên khoa không bắt buộc: tải lỗi chỉ khóa ô chuyên khoa
@@ -128,6 +130,11 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
   const doctors = doctorsQ.data ?? []
   // Phụ phí theo khoa của bác sĩ đã chọn (price-list AC-17)
   const fee = useDesignationFee(doctors.find((d) => d.userId === doctorUserId)?.specialtyId)
+
+  // Ngày chọn sẵn: chỉ đặt khi nằm trong dải 7 ngày của DateStrip, ngoài dải thì để bệnh nhân tự chọn
+  useEffect(() => {
+    if (prefillDate && dateSelectable(prefillDate)) form.setFieldValue('date', prefillDate)
+  }, [prefillDate, form])
 
   // Ca mặc định là ca đầu tiên khi danh sách ca tải xong
   useEffect(() => {

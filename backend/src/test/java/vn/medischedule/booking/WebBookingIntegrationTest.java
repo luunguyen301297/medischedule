@@ -405,7 +405,8 @@ class WebBookingIntegrationTest {
 
     @Test
     void pendingLimitIsPerVisitDateNotAcrossDays() throws Exception {
-        String phone = "0977000555";
+        // Thuộc mẫu PHONE_LIKE để @AfterEach dọn; trước đây 0977000555 nằm ngoài mẫu nên chạy lần 2 bị sót dữ liệu
+        String phone = "0977000760";
         assertThat(guest(guestBody("Khách Theo Ngày", phone, null, null)).getStatus()).isEqualTo(201);
         assertThat(guest(guestBody("Khách Theo Ngày", phone, null, null)).getStatus()).isEqualTo(201);
         // Lịch thứ ba cùng ngày khám → chặn, thông báo nêu ngày và cách xử lý

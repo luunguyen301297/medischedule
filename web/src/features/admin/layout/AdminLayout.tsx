@@ -1,4 +1,4 @@
-import { ApartmentOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, MessageOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, BellOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, MessageOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Badge, Button, Menu, Spin, Tooltip } from 'antd'
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
@@ -13,9 +13,10 @@ type MenuItem = { key: string; icon: JSX.Element; label: ReactNode; children?: M
 
 const BOOKINGS = '/admin/bookings'
 const RECEPTION = '/admin/reception'
+const FOLLOW_UPS = '/admin/follow-ups'
 const SUPPORT = '/admin/support'
 /** Trang lễ tân được vào; các trang khác của khu quản trị chỉ ADMIN */
-const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION]
+const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION, FOLLOW_UPS]
 /** Vai trò dùng chat CSKH (AC-24, AC-26); CSKH chỉ có trang Chat CSKH (GĐ-07) */
 const CHAT_ROLES = ['ADMIN', 'SUPPORT']
 
@@ -25,6 +26,7 @@ const MENU: MenuItem[] = [
   { key: '/admin/doctor', icon: <MedicineBoxOutlined />, label: 'Bác sĩ' },
   { key: '/admin/pharmacy', icon: <ExperimentOutlined />, label: 'Dược sĩ' },
   { key: '/admin/work-schedule', icon: <CalendarOutlined />, label: 'Lịch làm việc' },
+  { key: FOLLOW_UPS, icon: <BellOutlined />, label: 'Nhắc tái khám' },
   { key: SUPPORT, icon: <MessageOutlined />, label: 'Chat CSKH' },
   {
     key: 'accounts',
@@ -48,7 +50,7 @@ const MENU: MenuItem[] = [
   },
 ]
 
-/** Lễ tân chỉ thấy Lịch hẹn và Lễ tân; CSKH chỉ thấy Chat CSKH; quản trị viên thấy đủ. Mục Chat CSKH kèm số hội thoại chưa đọc. */
+/** Lễ tân chỉ thấy Lịch hẹn, Lễ tân, Nhắc tái khám; CSKH chỉ thấy Chat CSKH; quản trị viên thấy đủ. Mục Chat CSKH kèm số hội thoại chưa đọc. */
 function menuFor(role: string, unread: number): MenuItem[] {
   const items = role === 'RECEPTIONIST' ? MENU.filter((m) => RECEPTIONIST_PAGES.includes(m.key))
     : role === 'SUPPORT' ? MENU.filter((m) => m.key === SUPPORT)
@@ -71,7 +73,7 @@ function findActive(pathname: string) {
   return { key: '', parent: undefined }
 }
 
-/** Khung khu quản trị: ADMIN vào đủ; RECEPTIONIST chỉ vào Lịch hẹn và Lễ tân; SUPPORT chỉ vào Chat CSKH. */
+/** Khung khu quản trị: ADMIN vào đủ; RECEPTIONIST chỉ vào Lịch hẹn, Lễ tân, Nhắc tái khám; SUPPORT chỉ vào Chat CSKH. */
 export default function AdminLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
