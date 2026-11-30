@@ -2,19 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Form, Modal, Select } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect } from 'react'
-import { bookingApi, contentApi } from '@/features/landing'
+import { bookingApi, contentApi, DateStrip, SessionTiles } from '@/features/landing'
 import { errorCode, errorMessage } from '@/shared/api/http'
 import { APPOINTMENTS_KEY, patientApi, type MyAppointment } from '../api'
 import { dayParts, dmy, hhmm, RELATION_LABEL } from '../labels'
 
-/** Đặt được hôm nay → 6 ngày tới, giống form đặt lịch trang chủ. */
-const DAYS_AHEAD = 6
 /** Lịch đã đổi trạng thái / hết hạn / hết lượt / không còn: tải lại danh sách và đóng hộp (AC-02, AC-03, AC-14). */
 const STALE = ['NOT_RESCHEDULABLE', 'RESCHEDULE_TOO_LATE', 'RESCHEDULE_LIMIT', 'APPOINTMENT_NOT_FOUND']
 
 interface Values { date: string; workShiftId: number; specialtyId?: number; doctorUserId?: number }
-
-const hm = (t: string | null | undefined) => (t ? t.slice(0, 5) : '')
 
 /**
  * Đổi lịch (spec patient-reschedule AC-05…AC-14): chọn lại chuyên khoa, bác sĩ (không bắt buộc), ngày, buổi; mặc định là
@@ -41,9 +37,10 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
   useEffect(() => {
     if (!a) return
     const today = dayjs().format('YYYY-MM-DD')
+    // Buổi của lịch hiện tại bị khóa ở ngày hiện tại nên không chọn sẵn buổi — bệnh nhân chọn buổi/ngày mới
     form.setFieldsValue({
       date: a.visitDate < today ? today : a.visitDate,
-      workShiftId: a.workShiftId ?? undefined,
+      workShiftId: undefined,
       specialtyId: a.specialtyId ?? undefined,
       doctorUserId: a.doctorUserId ?? undefined,
     })
@@ -75,7 +72,8 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
     },
   })
 
-  const days = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => dayjs().add(i, 'day'))
+  // Ngày + buổi của lịch hiện tại không chọn lại được (đổi lịch phải khác lịch cũ)
+  const blockedShiftIds = a && date === a.visitDate && a.workShiftId != null ? [a.workShiftId] : []
   const doctorOptions: { value: number; label: string; disabled?: boolean }[] = (doctorsQ.data ?? []).map((d) => ({
     value: d.userId,
     label: d.specialtyName ? `${d.fullName} · ${d.specialtyName}` : d.fullName,
@@ -97,6 +95,10 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
       onCancel={onClose}
       afterClose={() => form.resetFields()}
       destroyOnClose
+      centered
+      width={560}
+      // Căn giữa màn hình; phần nội dung tự cuộn, tiêu đề và nút luôn hiện
+      styles={{ body: { maxHeight: 'calc(100vh - 220px)', overflowY: 'auto', paddingRight: 4 } }}
     >
       {a && (
         <div className="pt-current" aria-label="Lịch hiện tại">
@@ -120,21 +122,17 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
           />
         </Form.Item>
         <Form.Item name="date" label="Ngày khám" rules={[{ required: true, message: 'Chọn ngày khám' }]}>
-          <Select
-            options={days.map((d) => {
-              const p = dayParts(d.format('YYYY-MM-DD'))
-              return { value: d.format('YYYY-MM-DD'), label: `${p.weekday}, ${d.format('DD/MM/YYYY')}` }
-            })}
-          />
+          <DateStrip current={a?.visitDate} />
         </Form.Item>
-        <Form.Item name="workShiftId" label="Buổi khám" rules={[{ required: true, message: 'Chọn buổi khám' }]}>
-          <Select
-            loading={shiftsQ.isLoading}
-            options={(shiftsQ.data ?? []).map((s) => ({
-              value: s.id,
-              label: `${s.name} (${hm(s.startTime)} – ${hm(s.endTime)})`,
-            }))}
-          />
+        <Form.Item
+          name="workShiftId"
+          label="Buổi khám"
+          rules={[
+            { required: true, message: 'Chọn buổi khám' },
+            { validator: (_, v) => (blockedShiftIds.includes(v) ? Promise.reject(new Error('Đây là buổi của lịch hiện tại, chọn buổi hoặc ngày khác')) : Promise.resolve()) },
+          ]}
+        >
+          <SessionTiles shifts={shiftsQ.data ?? []} date={date} blockedIds={blockedShiftIds} blockedNote="Lịch hiện tại" />
         </Form.Item>
         <Form.Item
           name="doctorUserId"
