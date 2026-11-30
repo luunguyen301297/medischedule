@@ -18,7 +18,7 @@ export interface Row {
 }
 
 /** Bảng hồ sơ sửa tại chỗ: đang sửa thì ô giá trị thành control, giữ nguyên bố cục. */
-export const InfoTable = ({ title, extra, rows, editing }: { title: ReactNode; extra?: ReactNode; rows: Row[]; editing: boolean }) => (
+export const InfoTable = ({ title, extra, rows, editing }: { title?: ReactNode; extra?: ReactNode; rows: Row[]; editing: boolean }) => (
   <Descriptions
     title={title}
     extra={extra}
