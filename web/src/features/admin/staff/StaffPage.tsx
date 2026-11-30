@@ -27,8 +27,6 @@ function randomPassword() {
 
 const PAGE_SIZE = 20
 
-const fmtTime = (iso: string | null) => (iso ? new Date(iso).toLocaleString('vi-VN') : 'Chưa đăng nhập')
-
 const TITLE: Record<UserGroup, string> = { staff: 'Tài khoản nhân viên', patient: 'Tài khoản bệnh nhân' }
 
 /** Danh sách tài khoản theo nhóm: nhân viên (/admin/staff) hoặc bệnh nhân (/admin/patients). */
@@ -115,19 +113,11 @@ export default function StaffPage({ group }: { group: UserGroup }) {
   }
 
   const columns: ColumnsType<UserResponse> = [
-    {
-      title: 'Họ tên',
-      dataIndex: 'fullName',
-      render: (v: string, u) => (
-        <div>
-          <div style={{ fontWeight: 600 }}>{v}</div>
-          <div style={{ fontSize: 13 }}>{u.email}</div>
-        </div>
-      ),
-    },
+    { title: 'Họ tên', dataIndex: 'fullName', render: (v: string) => <span style={{ fontWeight: 600 }}>{v}</span> },
+    { title: 'Số điện thoại', dataIndex: 'phone', width: 140, render: (v: string | null) => v ?? '—' },
+    { title: 'Email', dataIndex: 'email', ellipsis: true },
     // Bệnh nhân đăng nhập bằng email / SĐT, không dùng tên đăng nhập
     ...(isStaff ? [{ title: 'Tên đăng nhập', dataIndex: 'username', width: 160, render: (v: string | null) => v ?? '—' }] : []),
-    { title: 'Số điện thoại', dataIndex: 'phone', width: 140, render: (v: string | null) => v ?? '—' },
     // Bệnh nhân luôn là PATIENT nên không cần cột vai trò
     ...(isStaff
       ? [
@@ -168,7 +158,6 @@ export default function StaffPage({ group }: { group: UserGroup }) {
         />
       ),
     },
-    { title: 'Đăng nhập gần nhất', dataIndex: 'lastLoginAt', width: 190, render: fmtTime },
     {
       title: 'Hồ sơ',
       key: 'profile',
@@ -221,6 +210,14 @@ export default function StaffPage({ group }: { group: UserGroup }) {
           loading={isFetching && !isFetchingNextPage}
           pagination={false}
           scroll={{ x: 'max-content' }}
+          rowClassName="admin-row-clickable"
+          onRow={(u) => ({
+            // Bấm vào dòng mở hồ sơ; bỏ qua khi bấm vào công tắc, ô chọn vai trò, nút
+            onClick: (e) => {
+              if ((e.target as HTMLElement).closest('button, .ant-switch, .ant-select, a, input')) return
+              setViewing(u)
+            },
+          })}
         />
         <div ref={sentinel} className="admin-list-end">
           {isFetchingNextPage ? <Spin size="small" /> : data && `${rows.length} / ${data.pages[0].page.totalElements} tài khoản`}

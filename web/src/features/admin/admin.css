@@ -156,3 +156,6 @@
 .booking-hint { margin: -4px 0 12px; color: var(--ms-ink-soft); font-size: 13.5px; }
 .booking-existing { margin-bottom: 16px; }
 .booking-existing .booking-hint { margin: 0 0 8px; }
+
+/* Dòng bảng bấm được để mở chi tiết */
+.admin-row-clickable { cursor: pointer; }

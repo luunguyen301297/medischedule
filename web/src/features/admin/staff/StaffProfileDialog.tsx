@@ -5,23 +5,10 @@ import type { UserResponse } from '@/features/auth'
 import { errorCode, errorMessage } from '@/shared/api/http'
 import AvatarField, { AvatarView } from '@/shared/ui/AvatarField'
 import { specialtyApi } from '../specialty/api'
-import { profilesApi, usersApi, type StaffProfile, type StaffProfileRequest, type UpdateUserRequest } from './api'
-import {
-  ACCOUNT_ERRORS,
-  accountRows,
-  accountValues,
-  applyError,
-  blank,
-  cell,
-  dash,
-  InfoTable,
-  ProfileModal,
-  toUpdateUser,
-  type Row,
-} from './profileShared'
+import { profilesApi, type StaffProfile, type StaffProfileRequest } from './api'
+import { applyError, blank, cell, dash, InfoTable, ProfileModal, type Row } from './profileShared'
 
 interface Values {
-  account: UpdateUserRequest
   profile: StaffProfileRequest
 }
 
@@ -43,7 +30,7 @@ const toRequest = (v: StaffProfileRequest): StaffProfileRequest => ({
   avatarUrl: blank(v.avatarUrl),
 })
 
-/** Hồ sơ nhân viên: tài khoản + hồ sơ chuyên môn (bảng staff); một nút Sửa, sửa tại chỗ. */
+/** Hồ sơ nhân viên: hồ sơ chuyên môn (bảng staff); một nút Sửa, sửa tại chỗ. */
 export default function StaffProfileDialog({ user, onClose }: { user: UserResponse | null; onClose: () => void }) {
   const { message } = App.useApp()
   const qc = useQueryClient()
@@ -68,20 +55,13 @@ export default function StaffProfileDialog({ user, onClose }: { user: UserRespon
   const { data: specialties } = useQuery({ queryKey: ['admin-specialties'], queryFn: specialtyApi.list, enabled: editing && isDoctor })
 
   const startEdit = () => {
-    form.setFieldsValue({ account: accountValues(current!), profile: profileValues(data) })
+    form.setFieldsValue({ profile: profileValues(data) })
     setEditing(true)
   }
 
   const save = async () => {
     const v = form.getFieldsValue(true) as Values
     setSaving(true)
-    try {
-      setCurrent(await usersApi.update(current!.id, toUpdateUser(v.account)))
-      qc.invalidateQueries({ queryKey: ['admin-users'] })
-    } catch (e) {
-      setSaving(false)
-      return applyError(form, e, ACCOUNT_ERRORS, ['account'], message.error)
-    }
     const req = toRequest(v.profile)
     // Chưa có hồ sơ và không đổi gì thì không tạo hồ sơ rỗng
     if (data || JSON.stringify(req) !== JSON.stringify(toRequest(profileValues(undefined)))) {
@@ -148,7 +128,6 @@ export default function StaffProfileDialog({ user, onClose }: { user: UserRespon
       {current && (
         <Form form={form} name={`staff-profile-${current.id}`} onFinish={save} requiredMark={false}>
           <div style={{ display: 'grid', gap: 16, marginTop: 12 }}>
-            <InfoTable title="Tài khoản" rows={accountRows(current)} editing={editing} />
             {isLoading ? (
               <Spin />
             ) : error && !noProfile ? (

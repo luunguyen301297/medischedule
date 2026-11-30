@@ -1,11 +1,9 @@
 import { EditOutlined } from '@ant-design/icons'
-import { Button, Descriptions, Form, Input, Modal, type FormInstance } from 'antd'
+import { Button, Descriptions, Form, Modal, type FormInstance } from 'antd'
 import type { NamePath } from 'antd/es/form/interface'
 import type { Rule } from 'antd/es/form'
 import type { ReactNode } from 'react'
-import { ROLE_LABEL, type UserResponse } from '@/features/auth'
 import { errorCode, errorMessage, fieldErrors } from '@/shared/api/http'
-import type { UpdateUserRequest } from './api'
 
 export const dash = (v: string | number | null | undefined) => (v == null || v === '' ? '—' : v)
 export const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('vi-VN') : '—')
@@ -46,50 +44,6 @@ export function applyError(form: FormInstance, e: unknown, codes: Record<string,
   if (fields) form.setFields(Object.entries(fields).map(([n, err]) => ({ name: [...prefix, n], errors: [err] })))
   else if (field) form.setFields([{ name: [...prefix, field], errors: [errorMessage(e)] }])
   else toast(errorMessage(e))
-}
-
-// ---------- Khối tài khoản (dùng chung 2 dialog), giá trị form nằm dưới 'account' ----------
-
-export const ACCOUNT_ERRORS = { EMAIL_EXISTS: 'email', USERNAME_EXISTS: 'username', PHONE_EXISTS: 'phone', PHONE_REQUIRED: 'phone' }
-
-export const accountValues = (u: UserResponse): UpdateUserRequest => ({
-  fullName: u.fullName,
-  email: u.email,
-  username: u.username ?? '',
-  phone: u.phone ?? '',
-})
-
-export const toUpdateUser = (v: UpdateUserRequest): UpdateUserRequest => ({
-  fullName: v.fullName.trim(),
-  email: v.email.trim(),
-  username: blank(v.username),
-  phone: blank(v.phone),
-})
-
-export function accountRows(u: UserResponse): Row[] {
-  const isPatient = u.role === 'PATIENT'
-  const rows: (Row | false)[] = [
-    { key: 'fullName', label: 'Họ tên', view: u.fullName, edit: cell(['account', 'fullName'], <Input />, [{ required: true, whitespace: true, message: 'Nhập họ tên' }, { max: 120 }]) },
-    !isPatient && { key: 'role', label: 'Vai trò', view: ROLE_LABEL[u.role] },
-    { key: 'email', label: 'Email', view: u.email, edit: cell(['account', 'email'], <Input />, [{ required: true, type: 'email', message: 'Nhập email hợp lệ' }]) },
-    !isPatient && {
-      key: 'username',
-      label: 'Tên đăng nhập',
-      view: dash(u.username),
-      edit: cell(['account', 'username'], <Input placeholder="Không bắt buộc" />, [{ pattern: /^[a-zA-Z0-9._-]{3,50}$/, message: '3–50 ký tự: chữ, số, dấu chấm, gạch' }]),
-    },
-    {
-      key: 'phone',
-      label: 'Số điện thoại',
-      view: dash(u.phone),
-      edit: cell(['account', 'phone'], <Input maxLength={10} placeholder={isPatient ? undefined : 'Không bắt buộc'} />, [
-        { required: isPatient, message: 'Nhập số điện thoại' },
-        { pattern: /^0\d{9}$/, message: '10 số, bắt đầu bằng 0' },
-      ]),
-    },
-    { key: 'createdAt', label: isPatient ? 'Ngày đăng ký' : 'Ngày tạo', view: fmtDate(u.createdAt) },
-  ]
-  return rows.filter((r): r is Row => !!r)
 }
 
 /** Khung dialog hồ sơ: một nút Sửa duy nhất ở chân; đang sửa thì thành Hủy / Lưu. */
