@@ -177,6 +177,22 @@ export interface RecordDetail {
   followUp: { date: string; bookingCode: string | null; canBook: boolean } | null
 }
 
+/** Đánh giá lượt khám đã gửi (chỉ đọc — không sửa / xoá). createdAt theo giờ phòng khám. */
+export interface VisitReview {
+  appointmentId: number
+  serviceScore: number
+  doctorScore: number
+  comment: string | null
+  createdAt: string
+}
+
+export interface CreateVisitReview {
+  appointmentId: number
+  serviceScore: number
+  doctorScore: number
+  comment?: string
+}
+
 /** Loại file được mở trong tab mới; loại khác tải xuống (backend cũng chỉ trả inline cho 4 loại này). */
 export const INLINE_FILE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
 
@@ -187,6 +203,9 @@ export const patientApi = {
   reschedule: (id: number, body: RescheduleBody) =>
     http.post<MyAppointment>(`/patient/appointments/${id}/reschedule`, body).then((r) => r.data),
   history: () => http.get<PatientHistory>('/patient/records').then((r) => r.data),
+  visitReviews: () => http.get<VisitReview[]>('/patient/visit-reviews').then((r) => r.data),
+  createVisitReview: (body: CreateVisitReview) =>
+    http.post<VisitReview>('/patient/visit-reviews', body).then((r) => r.data),
   record: (appointmentId: number) => http.get<RecordDetail>(`/patient/records/${appointmentId}`).then((r) => r.data),
   /** File kết quả qua JWT (không dùng link công khai) */
   labFile: (appointmentId: number, labOrderId: number) =>
@@ -195,3 +214,4 @@ export const patientApi = {
 }
 
 export const APPOINTMENTS_KEY = ['patient', 'appointments'] as const
+export const VISIT_REVIEWS_KEY = ['patient', 'visit-reviews'] as const

@@ -45,4 +45,7 @@ public final class EmrDtos {
     public record RecordDetail(OffsetDateTime signedAt, VisitInfo visit, PatientCard patient, VitalSigns vitals,
                                String symptoms, String icd10Code, String diagnosis, List<LabResult> labOrders,
                                PrescriptionView prescription, String advice, FollowUp followUp) {}
+
+    /** Lượt khám được đánh giá (DONE + bệnh án đã ký + thuộc tài khoản); doctorStaffId = staff.id, có thể null. */
+    public record ReviewableVisit(Long appointmentId, Long patientId, Long doctorStaffId, LocalDate visitDate) {}
 }

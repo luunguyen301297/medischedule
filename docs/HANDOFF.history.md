@@ -1187,3 +1187,45 @@ Bảng giá tách 2 tab: Theo chuyên khoa (mỗi khoa 1 dòng phí khám + phí
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### Full — Bỏ cụm lọc Lịch sử khám + đánh giá lượt khám (dịch vụ, bác sĩ) (`visit-review`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+Lịch sử khám: bỏ cụm lọc; bệnh nhân đánh giá lượt khám (sao dịch vụ + sao bác sĩ + nhận xét, hạn 30 ngày, không sửa) qua bảng feedback (V31) và /api/patient/visit-reviews. Test 52/52, chạy thật 22/23 (TC-20 phủ bằng test tự động). KB chưa có domain nên bỏ distill.
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 9p | 0p | 9p |
+| design | 1p | 0p | 1p |
+| tl-review | 0p | 0p | 0p |
+| dev | 4p | 0p | 4p |
+| code-review | 1p | 0p | 1p |
+| qa-plan | 0p | 0p | 0p |
+| qa-run | 13p | 0p | 13p |
+| **Cộng** | 31p | 0p | 31p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/visit-review-ba-spec.md |
+| Tech Design | ✅ | docs/design/visit-review-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | docs/reviews/design-review-visit-review.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/visit-review-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/visit-review-ux-spec.md (không bắt buộc) |
+| Test cases | ✅ | docs/tests/visit-review-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+- dev DONE | commit 80d4dcf (nhánh claude/visit-review-b0faa4, worktree .claude/worktrees/visit-review-b0faa4) | unit VisitReviewServiceTest 10/10 + EmrServiceTest 12/12 pass, web typecheck OK | chưa chạy tích hợp / chưa kiểm trình duyệt (cần áp V31)
+- qa-run | commit 7d727f6 (VisitReviewIntegrationTest 11 test + báo cáo docs/tests/visit-review-test-cases.md) | 52/52 pass (VRIT 11, PAI 19, VRST 10, EST 12) trên qa_visit_review; typecheck OK | Chạy thật: backend worktree :8095 đã áp V31 lên DB dev, web :5176; TC-04/05 đạt; UI đánh giá (TC-01/02/06–20) chưa kiểm — không đăng nhập được tài khoản mẫu V24 (đặt lại password_hash bị chặn quyền)
+- qa-run (lượt 2) | commit 52d798e | chạy thật 22/23 TC đạt trên app dev bản worktree (V31): danh sách, hộp đánh giá, lỗi thiếu sao, mất mạng, gửi thành công, 409 tab cũ, chỉ đọc, 360px, letan; TC-20 chỉ phủ tự động; 1 nit nhãn "Bác sĩ BS."; đã dừng :8095/:5176, xoá file tạm
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+- 2026-11-30T15:51:51+07:00 | code-review | LGTM (phiên task + subagent code-reviewer), 0 Critical/Major; 3 nit không chặn. Gửi DUYỆT cho QA.
