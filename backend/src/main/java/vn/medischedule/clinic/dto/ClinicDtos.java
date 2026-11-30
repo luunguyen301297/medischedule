@@ -7,7 +7,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import vn.medischedule.clinic.domain.Room;
+import vn.medischedule.clinic.domain.StaffDocumentType;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 
 /** Request/response của module clinic. */
@@ -75,4 +77,15 @@ public final class ClinicDtos {
 
     /** Dữ liệu public cho form đặt lịch. */
     public record SpecialtyOption(Long id, String name) {}
+
+    /** Giấy tờ chuyên môn của nhân viên (không có khoá MinIO). */
+    public record StaffDocumentResponse(Long id, StaffDocumentType type, String name, String contentType,
+                                        long sizeBytes, OffsetDateTime uploadedAt) {}
+
+    /** Trường chữ của form thêm giấy tờ (multipart, cùng với part file). */
+    public record StaffDocumentRequest(
+            @NotBlank(message = "Chọn loại giấy tờ")
+            @Pattern(regexp = "LICENSE|DEGREE|OTHER", message = "Chọn loại giấy tờ") String type,
+            @NotBlank(message = "Nhập tên giấy tờ")
+            @Size(max = 150, message = "Tên giấy tờ tối đa 150 ký tự") String name) {}
 }

@@ -1,5 +1,5 @@
 import { EditOutlined } from '@ant-design/icons'
-import { Button, Descriptions, Form, Modal, type FormInstance } from 'antd'
+import { Button, Descriptions, Form, Modal, type DescriptionsProps, type FormInstance } from 'antd'
 import type { NamePath } from 'antd/es/form/interface'
 import type { Rule } from 'antd/es/form'
 import type { ReactNode } from 'react'
@@ -17,15 +17,27 @@ export interface Row {
   edit?: ReactNode
 }
 
-/** Bảng hồ sơ sửa tại chỗ: đang sửa thì ô giá trị thành control, giữ nguyên bố cục. */
-export const InfoTable = ({ title, extra, rows, editing }: { title?: ReactNode; extra?: ReactNode; rows: Row[]; editing: boolean }) => (
+/** Bảng hồ sơ sửa tại chỗ: đang sửa thì ô giá trị thành control, giữ nguyên bố cục. Mặc định một cột. */
+export const InfoTable = ({
+  title,
+  extra,
+  rows,
+  editing,
+  column = 1,
+}: {
+  title?: ReactNode
+  extra?: ReactNode
+  rows: Row[]
+  editing: boolean
+  column?: DescriptionsProps['column']
+}) => (
   <Descriptions
     title={title}
     extra={extra}
-    column={1}
+    column={column}
     bordered
     size="small"
-    labelStyle={{ width: 200 }}
+    labelStyle={column === 1 ? { width: 200 } : undefined}
     items={rows.map((r) => ({ key: r.key, label: r.label, children: editing && r.edit ? r.edit : r.view }))}
   />
 )

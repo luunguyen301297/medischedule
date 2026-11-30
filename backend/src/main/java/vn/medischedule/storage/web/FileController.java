@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.storage.service.StorageService;
 
 import java.time.Duration;
@@ -36,6 +37,10 @@ public class FileController {
     @GetMapping(PUBLIC_PREFIX + "site/**")
     public ResponseEntity<byte[]> get(HttpServletRequest req) {
         String key = req.getRequestURI().substring(PUBLIC_PREFIX.length());
+        // Phòng thủ thêm lớp ngoài mapping: đường công khai chỉ phục vụ site/, không bao giờ private/
+        if (!key.startsWith("site/") || key.contains("..")) {
+            throw ApiException.notFound("FILE_NOT_FOUND", "Không tìm thấy file");
+        }
         var obj = storage.read(key);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(obj.contentType()))

@@ -1077,3 +1077,44 @@ Flow C: bệnh nhân tự đổi lịch (ngày/buổi/bác sĩ hoặc chuyên kh
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### full — Ảnh chứng chỉ, bằng cấp nhân viên + làm lại dialog hồ sơ (`staff-credentials`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+Admin thêm/xem/xoá ảnh, PDF chứng chỉ và bằng cấp nhân viên (MinIO riêng tư, chỉ admin), V27 staff_document; dialog hồ sơ nhân viên thiết kế lại. QA 64/64, chạy thật đạt.
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 2p | 0p | 2p |
+| design | 1p | 0p | 1p |
+| tl-review | 0p | 0p | 0p |
+| dev | 7p | 0p | 7p |
+| code-review | 2p | 0p | 2p |
+| qa-run | 21p | 0p | 21p |
+| **Cộng** | 35p | 0p | 35p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/staff-credentials-ba-spec.md |
+| Tech Design | ⬜ | docs/design/staff-credentials-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-staff-credentials.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/staff-credentials-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/staff-credentials-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/staff-credentials-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+- 2026-11-30 dev (session con): implement xong, CHƯA commit. Backend: V27__staff_document.sql, StaffDocument/StaffDocumentType, StaffDocumentRepository, StaffDocumentService (service riêng thay vì nhồi vào ClinicCatalogService 469 dòng — không đổi constructor/test cũ), AdminStaffDocumentController (4 endpoint, ADMIN ở class), ClinicDtos (+StaffDocumentRequest/Response), StorageService (+uploadPrivate/delete), GlobalExceptionHandler (MaxUploadSizeExceeded → 400 DOCUMENT_TOO_LARGE), application.yml 10MB/11MB. Lỗi type/name ở controller qua @Valid @ModelAttribute → VALIDATION_ERROR kèm fields (ApiException không có fields, common ngoài phạm vi). Web: api.ts (+documentsApi), StaffProfileDialog (viết lại thân, 720px), StaffProfileHeader, StaffDocumentsSection (lưới + AddDocumentModal), profileShared (InfoTable thêm prop column), admin.css (.staff-profile-*, .staff-doc-*).
+  Test: unit StaffDocumentServiceTest 10, StorageServiceTest 5 (có ảnh trang chủ vẫn chặn 5 MB — AI#5), ClinicCatalogServiceTest 20, AvatarUrlValidationTest 8: xanh. npm run typecheck sạch. ClinicCatalogIntegrationTest trên qa_staff_credentials: V27 áp OK, nhưng context đỏ do `patient.relation` (V26 của task remove-patient-relatives đang dở, entity Patient còn cột) — không phải do task này; đã đối chiếu tay cột staff_document với entity. Chưa chạy thật trên trình duyệt.
+
+- 2026-11-30 dev nit (sau CR LGTM): ImageThumb hiện ô lỗi khi tải blob hỏng; documentsApi.fileBlob đọc body lỗi Blob thành JSON (errorMessage đúng); tab PDF đặt opener=null; FileController.get chặn key không bắt đầu site/ hoặc chứa .. (404 FILE_NOT_FOUND) + FileControllerTest 2. Unit 45/45 xanh, typecheck sạch. ClinicCatalogIntegrationTest trên qa_staff_credentials (tạo lại): context lên, validate schema qua (gồm staff_document); 32 lỗi ở clean() có sẵn — DELETE FROM shift vướng FK appointment từ dữ liệu mock migration, không do task này. Chưa commit.
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
