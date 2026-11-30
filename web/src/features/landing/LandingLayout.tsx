@@ -75,6 +75,7 @@ export default function LandingLayout({
         {/* Bệnh nhân đã đăng nhập: lối vào khu bệnh nhân /me/* (cùng thanh với khu bệnh nhân) */}
         {account && <Link to="/me/appointments">Lịch hẹn của tôi</Link>}
         {account && <Link to="/me/history">Lịch sử khám</Link>}
+        {account && <Link to="/me/profile">Hồ sơ bệnh án</Link>}
       </SiteNav>
 
       {/* ---------- 1. Đặt lịch khám + giới thiệu cơ bản ---------- */}
