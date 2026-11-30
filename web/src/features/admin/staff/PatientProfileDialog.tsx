@@ -1,13 +1,14 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Empty, Form, Input, Select, Spin } from 'antd'
+import { App, Button, Empty, Form, Input, Select, Space, Spin, Tag } from 'antd'
 import { useEffect, useState } from 'react'
 import type { UserResponse } from '@/features/auth'
 import { errorMessage } from '@/shared/api/http'
 import AvatarField, { AvatarView } from '@/shared/ui/AvatarField'
-import { profilesApi, type PatientProfile, type PatientRequest } from './api'
+import { profilesApi, type PatientProfile, type PatientRelation, type PatientRequest } from './api'
 import { applyError, blank, cell, dash, fmtDate, InfoTable, ProfileModal, type Row } from './profileShared'
 
+const RELATION_LABEL: Record<PatientRelation, string> = { SELF: 'Bản thân', CHILD: 'Con', PARENT: 'Bố/Mẹ', OTHER: 'Khác' }
 const SOURCE_LABEL: Record<NonNullable<PatientProfile['source']>, string> = { GUEST: 'Khách đặt qua SĐT', APP: 'Ứng dụng', RECEPTION: 'Lễ tân' }
 const GENDERS = ['Nam', 'Nữ', 'Khác']
 
@@ -15,11 +16,11 @@ const GENDERS = ['Nam', 'Nữ', 'Khác']
 type ProfileValues = PatientRequest & { id?: number; patientCode?: string; source?: PatientProfile['source'] }
 
 interface Values {
-  /** Hồ sơ đi khám duy nhất của tài khoản; undefined = chưa có và chưa bấm tạo */
-  profile?: ProfileValues
+  profiles: ProfileValues[]
 }
 
 const toRequest = (p: ProfileValues): PatientRequest => ({
+  relation: p.relation,
   fullName: (p.fullName ?? '').trim(),
   dateOfBirth: blank(p.dateOfBirth),
   gender: blank(p.gender),
@@ -33,14 +34,20 @@ const toRequest = (p: ProfileValues): PatientRequest => ({
   avatarUrl: blank(p.avatarUrl),
 })
 
-const PROFILE_ERRORS = { NATIONAL_ID_EXISTS: 'nationalId', BHYT_RATE_INVALID: 'bhytRate' }
+const PROFILE_ERRORS = { NATIONAL_ID_EXISTS: 'nationalId', SELF_EXISTS: 'relation', BHYT_RATE_INVALID: 'bhytRate' }
 
-/** Các dòng của hồ sơ đi khám. */
-function profileRows(p: ProfileValues): Row[] {
-  const f = (name: string) => ['profile', name]
+/** Các dòng của một hồ sơ đi khám; i = vị trí trong form (chỉ dùng khi sửa). */
+function profileRows(p: ProfileValues, i: number, relations: PatientRelation[]): Row[] {
+  const f = (name: string) => ['profiles', i, name]
   return [
     { key: 'avatar', label: 'Ảnh', view: <AvatarView src={p.avatarUrl} />, edit: cell(f('avatarUrl'), <AvatarField />) },
     { key: 'fullName', label: 'Họ tên', view: p.fullName, edit: cell(f('fullName'), <Input />, [{ required: true, whitespace: true, message: 'Nhập họ tên' }, { max: 120 }]) },
+    {
+      key: 'relation',
+      label: 'Quan hệ',
+      view: RELATION_LABEL[p.relation],
+      edit: cell(f('relation'), <Select options={relations.map((r) => ({ value: r, label: RELATION_LABEL[r] }))} />, [{ required: true, message: 'Chọn quan hệ' }]),
+    },
     { key: 'dob', label: 'Ngày sinh', view: fmtDate(p.dateOfBirth), edit: cell(f('dateOfBirth'), <Input type="date" />) },
     { key: 'gender', label: 'Giới tính', view: dash(p.gender), edit: cell(f('gender'), <Select allowClear options={GENDERS.map((g) => ({ value: g, label: g }))} />) },
     {
@@ -64,9 +71,13 @@ function profileRows(p: ProfileValues): Row[] {
   ]
 }
 
-const profileTitle = (p: ProfileValues) => (p.id ? `Hồ sơ đi khám · ${p.patientCode}` : 'Hồ sơ đi khám (mới)')
+const profileTitle = (p: ProfileValues) => (
+  <span>
+    {p.id ? p.patientCode : 'Hồ sơ mới'} <Tag style={{ marginLeft: 6 }}>{RELATION_LABEL[p.relation] ?? '—'}</Tag>
+  </span>
+)
 
-/** Hồ sơ bệnh nhân: một hồ sơ đi khám của tài khoản (mỗi tài khoản một hồ sơ); một nút Sửa, sửa tại chỗ. */
+/** Hồ sơ bệnh nhân: các hồ sơ đi khám (bản thân, người thân); một nút Sửa, sửa tại chỗ, thêm hồ sơ khi sửa. */
 export default function PatientProfileDialog({ user, onClose }: { user: UserResponse | null; onClose: () => void }) {
   const { message } = App.useApp()
   const qc = useQueryClient()
@@ -85,27 +96,31 @@ export default function PatientProfileDialog({ user, onClose }: { user: UserResp
     queryFn: () => profilesApi.patients(current!.id),
     enabled: !!current,
   })
-  const own = data?.[0]
-  const watched = Form.useWatch('profile', form) as ProfileValues | undefined
+  const watched = Form.useWatch('profiles', form) as ProfileValues[] | undefined
 
   const startEdit = () => {
-    form.setFieldsValue({ profile: own ? { ...own } : undefined })
+    form.setFieldsValue({ profiles: (data ?? []).map((p) => ({ ...p })) })
     setEditing(true)
   }
 
   const save = async () => {
-    const p = (form.getFieldsValue(true) as Values).profile
+    const v = form.getFieldsValue(true) as Values
     setSaving(true)
-    // Chỉ lưu hồ sơ mới hoặc có thay đổi; tạo xong giữ id để bấm lưu lại không tạo trùng
-    if (p && !(own && p.id === own.id && JSON.stringify(toRequest(p)) === JSON.stringify(toRequest(own)))) {
+    const fail = (e: unknown, codes: Record<string, string>, prefix: (string | number)[]) => {
+      setSaving(false)
+      applyError(form, e, codes, prefix, message.error)
+    }
+    // Lưu lần lượt, chỉ hồ sơ mới hoặc có thay đổi; lưu hỏng giữa chừng thì hồ sơ mới đã tạo được giữ id để lưu lại không tạo trùng
+    for (const [i, p] of (v.profiles ?? []).entries()) {
+      const req = toRequest(p)
+      const orig = data?.find((o) => o.id === p.id)
+      if (orig && JSON.stringify(req) === JSON.stringify(toRequest(orig))) continue
       try {
-        const req = toRequest(p)
         const saved = p.id ? await profilesApi.updatePatient(p.id, req) : await profilesApi.createPatient({ ...req, ownerUserId: current!.id })
-        form.setFieldValue('profile', { ...saved })
+        form.setFieldValue(['profiles', i], { ...saved })
       } catch (e) {
         await qc.invalidateQueries({ queryKey: key })
-        setSaving(false)
-        return applyError(form, e, PROFILE_ERRORS, ['profile'], message.error)
+        return fail(e, PROFILE_ERRORS, ['profiles', i])
       }
     }
     await qc.invalidateQueries({ queryKey: key })
@@ -114,7 +129,9 @@ export default function PatientProfileDialog({ user, onClose }: { user: UserResp
     message.success('Đã lưu hồ sơ')
   }
 
-  const editProfile = watched ?? (form.getFieldValue('profile') as ProfileValues | undefined)
+  // Mỗi tài khoản một hồ sơ "Bản thân": ô quan hệ chỉ cho chọn SELF ở hồ sơ đang giữ nó, hoặc khi chưa hồ sơ nào giữ
+  const relationsFor = (i: number) =>
+    (Object.keys(RELATION_LABEL) as PatientRelation[]).filter((r) => r !== 'SELF' || !watched?.some((p, j) => j !== i && p?.relation === 'SELF'))
 
   return (
     <ProfileModal
@@ -136,28 +153,37 @@ export default function PatientProfileDialog({ user, onClose }: { user: UserResp
             ) : error ? (
               <div>{errorMessage(error)}</div>
             ) : editing ? (
-              editProfile ? (
-                <InfoTable
-                  title={profileTitle(editProfile)}
-                  extra={
-                    !editProfile.id && (
-                      <Button type="link" size="small" danger icon={<DeleteOutlined />} onClick={() => form.setFieldValue('profile', undefined)}>
-                        Bỏ
+              <Form.List name="profiles">
+                {(fields, { add, remove }) => (
+                  <>
+                    {fields.map(({ key: k, name }) => {
+                      const p = (watched?.[name] ?? form.getFieldValue(['profiles', name])) as ProfileValues
+                      return (
+                        <InfoTable
+                          key={k}
+                          title={profileTitle(p)}
+                          extra={!p.id && <Button type="link" size="small" danger icon={<DeleteOutlined />} onClick={() => remove(name)}>Bỏ</Button>}
+                          rows={profileRows(p, name, relationsFor(name))}
+                          editing
+                        />
+                      )
+                    })}
+                    <Space>
+                      <Button
+                        icon={<PlusOutlined />}
+                        onClick={() => {
+                          const hasSelf = watched?.some((p) => p?.relation === 'SELF')
+                          add({ relation: hasSelf ? 'CHILD' : 'SELF', fullName: hasSelf ? '' : current.fullName, phone: current.phone ?? '' })
+                        }}
+                      >
+                        Thêm hồ sơ
                       </Button>
-                    )
-                  }
-                  rows={profileRows(editProfile)}
-                  editing
-                />
-              ) : (
-                <div>
-                  <Button icon={<PlusOutlined />} onClick={() => form.setFieldValue('profile', { fullName: current.fullName, phone: current.phone ?? '' })}>
-                    Tạo hồ sơ đi khám
-                  </Button>
-                </div>
-              )
-            ) : own ? (
-              <InfoTable title={profileTitle(own)} rows={profileRows(own)} editing={false} />
+                    </Space>
+                  </>
+                )}
+              </Form.List>
+            ) : data?.length ? (
+              data.map((p, i) => <InfoTable key={p.id} title={profileTitle(p)} rows={profileRows(p, i, [])} editing={false} />)
             ) : (
               <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Chưa có hồ sơ đi khám" />
             )}
