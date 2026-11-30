@@ -1010,3 +1010,38 @@ C: giới hạn lịch chờ theo SĐT đổi thành tối đa booking.max_pendi
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Bệnh nhân tự đổi lịch hẹn (`patient-reschedule`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+Flow C: bệnh nhân tự đổi lịch (ngày/buổi/bác sĩ hoặc chuyên khoa, giữ mã lịch, tối đa 2 lần, hạn như hạn hủy); tách assignSchedule dùng chung với đặt mới; lễ tân thấy số lần đổi; hộp đổi lịch dùng dải ngày/ô buổi của form đặt lịch, khóa buổi hiện tại. QA 123/123; chưa chạy thật ca đổi sang bác sĩ (DB dev chưa có bác sĩ trực).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 5p | 0p | 5p |
+| tl-review | 0p | 0p | 0p |
+| dev | 8p | 0p | 8p |
+| code-review | 2p | 0p | 2p |
+| qa-run | 12p | 0p | 12p |
+| **Cộng** | 29p | 0p | 29p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/patient-reschedule-ba-spec.md |
+| Tech Design | ⬜ | docs/design/patient-reschedule-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-patient-reschedule.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/patient-reschedule-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/patient-reschedule-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/patient-reschedule-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
