@@ -1,21 +1,47 @@
 import { EditOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Empty, Form, Input, InputNumber, Modal, Select, Switch, Table, Tag } from 'antd'
+import { Alert, App, Button, Empty, Form, Input, InputNumber, Modal, Select, Switch, Table, Tabs, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { useMemo, useState } from 'react'
 import { vnd } from '@/features/landing'
 import { errorCode, errorMessage, fieldErrors } from '@/shared/api/http'
 import { specialtyApi } from '../specialty/api'
 import { priceApi, SERVICE_TYPE_LABEL, type PriceFilter, type PriceItem, type PriceRequest, type ServiceType } from './api'
+import SpecialtyFeeTab, { PRICES_KEY } from './SpecialtyFeeTab'
 
-const KEY = ['admin', 'services'] as const
-const TYPES = Object.entries(SERVICE_TYPE_LABEL).map(([value, label]) => ({ value: value as ServiceType, label }))
+const KEY = [...PRICES_KEY, 'others'] as const
+// Tab Dịch vụ khác: phí khám theo khoa và phí chỉ định chỉ sửa ở tab Theo chuyên khoa (AC-19)
+const OTHER_TYPES: ServiceType[] = ['LAB', 'CONSULT']
+const TYPES = OTHER_TYPES.map((value) => ({ value, label: SERVICE_TYPE_LABEL[value] }))
 const MAX_PRICE = 999_999_999_999
 
 type PriceForm = { name: string; type: ServiceType; specialtyId?: number | null; price: number }
 
-/** Cài đặt › Bảng giá: phí khám, cận lâm sàng, phí chỉ định bác sĩ theo khoa (spec price-list). */
+/** Cài đặt › Bảng giá: tab Theo chuyên khoa (mặc định) và Dịch vụ khác (spec modify-price-list-specialty-fee AC-01). */
 export default function PriceListPage() {
+  return (
+    <div className="admin-page">
+      <div className="admin-head">
+        <div>
+          <h1>Bảng giá</h1>
+          <p>Giá khám, phụ phí khi khách chỉ định bác sĩ của từng khoa và các dịch vụ cận lâm sàng.</p>
+        </div>
+      </div>
+      <div className="admin-fill">
+        <Tabs
+          defaultActiveKey="specialty"
+          items={[
+            { key: 'specialty', label: 'Theo chuyên khoa', children: <SpecialtyFeeTab /> },
+            { key: 'others', label: 'Dịch vụ khác', children: <OtherServicesTab /> },
+          ]}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** Tab Dịch vụ khác: cận lâm sàng và phí khám dùng chung, quản lý như bảng giá cũ (AC-18, AC-19). */
+function OtherServicesTab() {
   const { message } = App.useApp()
   const qc = useQueryClient()
   const [filter, setFilter] = useState<PriceFilter>({})
@@ -25,7 +51,7 @@ export default function PriceListPage() {
   const type = Form.useWatch('type', form)
 
   // Bảng giá nhỏ: tải hết một lần, lọc tại chỗ cho mượt khi gõ
-  const list = useQuery({ queryKey: KEY, queryFn: () => priceApi.list({}) })
+  const list = useQuery({ queryKey: KEY, queryFn: () => priceApi.list({ others: true }) })
   const rows = useMemo(() => {
     const q = filter.q?.trim().toLowerCase()
     return (list.data ?? []).filter((s) => (!filter.type || s.type === filter.type)
@@ -33,7 +59,7 @@ export default function PriceListPage() {
       && (!q || s.name.toLowerCase().includes(q)))
   }, [list.data, filter])
   const specialties = useQuery({ queryKey: ['admin', 'specialties'], queryFn: specialtyApi.list })
-  const refresh = () => qc.invalidateQueries({ queryKey: KEY })
+  const refresh = () => qc.invalidateQueries({ queryKey: PRICES_KEY })
 
   const toggle = useMutation({
     mutationFn: ({ id, value }: { id: number; value: boolean }) => priceApi.setActive(id, value),
@@ -61,7 +87,7 @@ export default function PriceListPage() {
       const code = errorCode(e)
       if (fields) form.setFields(Object.entries(fields).map(([name, err]) => ({ name: name as keyof PriceForm, errors: [err] })))
       else if (code === 'SERVICE_NAME_EXISTS') form.setFields([{ name: 'name', errors: [errorMessage(e)] }])
-      else if (code && ['DESIGNATION_FEE_EXISTS', 'SPECIALTY_REQUIRED', 'SPECIALTY_INVALID'].includes(code)) {
+      else if (code && ['CONSULT_FEE_EXISTS', 'SPECIALTY_INVALID'].includes(code)) {
         form.setFields([{ name: 'specialtyId', errors: [errorMessage(e)] }])
       } else message.error(errorMessage(e))
     },
@@ -73,7 +99,7 @@ export default function PriceListPage() {
     form.setFieldsValue(
       item
         ? { name: item.name, type: item.type, specialtyId: item.specialtyId, price: item.price }
-        : { type: filter.type ?? 'CONSULT', specialtyId: filter.specialtyId },
+        : { type: filter.type ?? 'LAB', specialtyId: filter.type === 'CONSULT' ? null : filter.specialtyId },
     )
     setEditing(item)
   }
@@ -115,17 +141,7 @@ export default function PriceListPage() {
   ]
 
   return (
-    <div className="admin-page">
-      <div className="admin-head">
-        <div>
-          <h1>Bảng giá</h1>
-          <p>Giá khám, cận lâm sàng và phụ phí khi khách chỉ định bác sĩ của từng khoa.</p>
-        </div>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => open(null)}>
-          Thêm dịch vụ
-        </Button>
-      </div>
-
+    <>
       <div className="admin-toolbar">
         <Input
           allowClear
@@ -154,20 +170,21 @@ export default function PriceListPage() {
           options={(specialties.data ?? []).map((s) => ({ value: s.id, label: s.name }))}
           onChange={(v?: number) => setFilter((f) => ({ ...f, specialtyId: v }))}
         />
+        <Button type="primary" icon={<PlusOutlined />} style={{ marginLeft: 'auto' }} onClick={() => open(null)}>
+          Thêm dịch vụ
+        </Button>
       </div>
 
-      <div className="admin-scroll">
-        {list.isError && <Alert type="error" showIcon message={errorMessage(list.error)} />}
-        <Table
-          rowKey="id"
-          columns={columns}
-          dataSource={rows}
-          loading={list.isLoading}
-          pagination={false}
-          locale={{ emptyText: <Empty description="Chưa có dịch vụ nào" /> }}
-          scroll={rows.length ? { x: 'max-content' } : undefined}
-        />
-      </div>
+      {list.isError && <Alert type="error" showIcon message={errorMessage(list.error)} />}
+      <Table
+        rowKey="id"
+        columns={columns}
+        dataSource={rows}
+        loading={list.isLoading}
+        pagination={false}
+        locale={{ emptyText: <Empty description="Chưa có dịch vụ nào" /> }}
+        scroll={rows.length ? { x: 'max-content' } : undefined}
+      />
 
       <Modal
         title={`${editing ? 'Sửa' : 'Thêm'} dịch vụ`}
@@ -185,6 +202,10 @@ export default function PriceListPage() {
           layout="vertical"
           requiredMark={false}
           onFinish={(values) => editing !== undefined && !save.isPending && save.mutate({ target: editing, values })}
+          // Phí khám ở tab này luôn dùng chung (AC-19)
+          onValuesChange={(changed: Partial<PriceForm>) => {
+            if (changed.type === 'CONSULT') form.setFieldValue('specialtyId', null)
+          }}
         >
           <Form.Item name="type" label="Loại" rules={[{ required: true, message: 'Chọn loại dịch vụ' }]}>
             <Select options={TYPES} />
@@ -202,14 +223,16 @@ export default function PriceListPage() {
           <Form.Item
             name="specialtyId"
             label="Chuyên khoa"
-            extra={type === 'DESIGNATION_FEE' ? 'Mỗi chuyên khoa chỉ có một phí chỉ định đang áp dụng.' : 'Bỏ trống = dùng chung.'}
-            rules={[{ required: type === 'DESIGNATION_FEE', message: 'Phí chỉ định phải gắn với một chuyên khoa' }]}
+            extra={type === 'CONSULT'
+              ? 'Phí khám ở đây là dùng chung; phí khám theo khoa sửa ở tab Theo chuyên khoa.'
+              : 'Bỏ trống = dùng chung.'}
           >
             <Select
               allowClear
               showSearch
+              disabled={type === 'CONSULT'}
               optionFilterProp="label"
-              placeholder={type === 'DESIGNATION_FEE' ? 'Chọn chuyên khoa' : 'Dùng chung'}
+              placeholder="Dùng chung"
               loading={specialties.isLoading}
               options={specialtyOptions}
             />
@@ -232,6 +255,6 @@ export default function PriceListPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </div>
+    </>
   )
 }

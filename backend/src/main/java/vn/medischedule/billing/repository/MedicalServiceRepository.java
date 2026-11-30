@@ -5,15 +5,20 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.medischedule.billing.domain.MedicalService;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface MedicalServiceRepository extends JpaRepository<MedicalService, Long> {
 
-    /** Phí chỉ định đang áp dụng của một khoa (tối đa một dòng nhờ uq_service_designation_fee_specialty). */
+    /** Mục đang áp dụng của một khoa theo loại; phí chỉ định / phí khám tối đa một dòng nhờ
+     *  uq_service_designation_fee_specialty / uq_service_consult_specialty. */
     Optional<MedicalService> findFirstByTypeAndSpecialtyIdAndActiveTrue(MedicalService.Type type, Long specialtyId);
 
     List<MedicalService> findByTypeAndActiveTrue(MedicalService.Type type);
+
+    /** Giá đang áp dụng gắn khoa của các loại cho trước (tab Theo chuyên khoa). */
+    List<MedicalService> findByTypeInAndActiveTrueAndSpecialtyIdIsNotNull(Collection<MedicalService.Type> types);
 
     boolean existsByTypeAndSpecialtyIdAndActiveTrueAndIdNot(MedicalService.Type type, Long specialtyId, Long id);
 

@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.medischedule.billing.domain.MedicalService;
 import vn.medischedule.billing.dto.BillingDtos.ServiceRequest;
 import vn.medischedule.billing.dto.BillingDtos.ServiceResponse;
+import vn.medischedule.billing.dto.BillingDtos.SpecialtyFeeRequest;
+import vn.medischedule.billing.dto.BillingDtos.SpecialtyFeeRow;
 import vn.medischedule.billing.service.PriceListService;
 
 import java.util.List;
@@ -33,8 +35,21 @@ public class AdminPriceListController {
     @GetMapping
     public List<ServiceResponse> list(@RequestParam(required = false) MedicalService.Type type,
                                       @RequestParam(required = false) Long specialtyId,
-                                      @RequestParam(required = false) String q) {
-        return prices.list(type, specialtyId, q);
+                                      @RequestParam(required = false) String q,
+                                      @RequestParam(defaultValue = "false") boolean others) {
+        return prices.list(type, specialtyId, q, others);
+    }
+
+    /** Tab Theo chuyên khoa: mỗi khoa một dòng phí khám + phí chỉ định. */
+    @GetMapping("/by-specialty")
+    public List<SpecialtyFeeRow> bySpecialty() {
+        return prices.bySpecialty();
+    }
+
+    @PutMapping("/by-specialty/{specialtyId}")
+    public SpecialtyFeeRow saveSpecialtyFees(@PathVariable Long specialtyId,
+                                             @Valid @RequestBody SpecialtyFeeRequest req) {
+        return prices.saveSpecialtyFees(specialtyId, req);
     }
 
     @PostMapping
