@@ -52,4 +52,21 @@ public interface MedicalRecordRepository extends JpaRepository<MedicalRecord, Lo
         Integer getRxItemCount();
         String getRxStatus();
     }
+
+    /** Sinh hiệu (JSON thô) của các lượt khám có bệnh án đã ký của một hồ sơ, cũ trước (biểu đồ sinh hiệu). */
+    @Query(value = """
+            SELECT a.id AS "appointmentId", to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate",
+                   CAST(mr.vital_signs AS text) AS "vitalSigns"
+            FROM medical_record mr
+            JOIN appointment a ON a.id = mr.appointment_id
+            WHERE a.patient_id = :patientId AND a.status = 'DONE' AND mr.signed_at IS NOT NULL AND mr.vital_signs IS NOT NULL
+            ORDER BY a.visit_date, a.id
+            """, nativeQuery = true)
+    List<VitalsRowView> findVitalsForPatient(@Param("patientId") Long patientId);
+
+    interface VitalsRowView {
+        Long getAppointmentId();
+        String getVisitDate();
+        String getVitalSigns();
+    }
 }

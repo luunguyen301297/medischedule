@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.emr.dto.EmrDtos.PatientHistory;
 import vn.medischedule.emr.dto.EmrDtos.RecordDetail;
+import vn.medischedule.emr.dto.EmrDtos.RecordSummary;
 import vn.medischedule.emr.service.EmrService;
 import vn.medischedule.emr.service.EmrService.LabFile;
 
@@ -33,6 +34,12 @@ public class PatientRecordController {
     @GetMapping
     public PatientHistory history(@AuthenticationPrincipal AuthUser me) {
         return service.history(me.id());
+    }
+
+    /** Tổng hợp bệnh án của hồ sơ thuộc tài khoản (tab Hồ sơ bệnh án). */
+    @GetMapping("/summary")
+    public RecordSummary summary(@AuthenticationPrincipal AuthUser me) {
+        return service.summary(me.id());
     }
 
     @GetMapping("/{appointmentId}")

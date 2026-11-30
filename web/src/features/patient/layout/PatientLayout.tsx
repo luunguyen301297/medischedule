@@ -40,6 +40,7 @@ export default function PatientLayout() {
         <NavLink to="/me/history" className={({ isActive }) => (isActive || inRecord ? 'on' : undefined)}>
           Lịch sử khám
         </NavLink>
+        <NavLink to="/me/profile" className={({ isActive }) => (isActive ? 'on' : undefined)}>Hồ sơ bệnh án</NavLink>
       </SiteNav>
       <main className="pt-main">
         <Outlet />

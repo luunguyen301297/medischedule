@@ -8,18 +8,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.medischedule.auth.domain.RoleCode;
 import vn.medischedule.auth.dto.AuthDtos.UserCreatedEvent;
+import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.patient.domain.Patient;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.dto.PatientDtos.PatientProfile;
 import vn.medischedule.patient.dto.PatientDtos.PatientRequest;
 import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
+import vn.medischedule.patient.dto.PatientDtos.SelfPatientRequest;
 import vn.medischedule.patient.repository.PatientRepository;
 
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -32,6 +35,7 @@ public class PatientService {
     private static final Set<Short> BHYT_RATES = Set.of((short) 80, (short) 95, (short) 100);
 
     private final PatientRepository patients;
+    private final AuthService auth;
 
     /** Hồ sơ của tài khoản (mỗi tài khoản tối đa một hồ sơ). */
     @Transactional(readOnly = true)
@@ -203,6 +207,38 @@ public class PatientService {
             throw new ApiException(HttpStatus.CONFLICT, "NATIONAL_ID_EXISTS", "CCCD đã thuộc hồ sơ khác");
         }
         apply(p, req);
+        return PatientProfile.of(save(p));
+    }
+
+    /**
+     * Bệnh nhân tự cập nhật hồ sơ của chính tài khoản (AC-05…AC-12). Một transaction: SĐT trùng tài khoản khác thì không
+     * lưu gì. Đổi số thẻ BHYT → xoá mức hưởng để quầy xác nhận lại (AC-09).
+     */
+    public PatientProfile updateMine(Long userId, SelfPatientRequest req) {
+        Patient p = patients.findByOwnerUserIdAndMergedIntoIsNullOrderByIdAsc(userId).stream().findFirst()
+                .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ bệnh nhân không tồn tại"));
+        String nationalId = blankToNull(req.nationalId());
+        if (nationalId != null && patients.existsByNationalIdAndIdNot(nationalId, p.getId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "NATIONAL_ID_EXISTS",
+                    "CCCD đã thuộc hồ sơ khác, vui lòng liên hệ quầy lễ tân");
+        }
+        validateBhyt(req.bhytNumber(), null);
+        auth.updateContact(userId, req.fullName(), req.phone());
+
+        String bhyt = blankToNull(req.bhytNumber());
+        bhyt = bhyt == null ? null : bhyt.toUpperCase(Locale.ROOT);
+        if (!Objects.equals(bhyt, p.getBhytNumber())) {
+            p.setBhytRate(null);
+        }
+        p.setFullName(req.fullName().trim());
+        p.setDateOfBirth(req.dateOfBirth());
+        p.setGender(blankToNull(req.gender()));
+        p.setNationalId(nationalId);
+        p.setPhone(req.phone().trim());
+        p.setAddress(blankToNull(req.address()));
+        p.setBhytNumber(bhyt);
+        p.setBhytValidTo(req.bhytValidTo());
+        p.setAllergyNote(blankToNull(req.allergyNote()));
         return PatientProfile.of(save(p));
     }
 

@@ -163,3 +163,25 @@
   margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--ms-border); border-radius: 10px;
   background: var(--ms-primary-soft); display: grid; gap: 2px;
 }
+
+/* Tab Hồ sơ bệnh án (patient-medical-profile) */
+.pt-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pt-h3 { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+.pt-kv-wide { grid-column: 1 / -1; }
+.pt-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 24px; }
+.pt-full { width: 100%; }
+.pt-actions { display: flex; justify-content: flex-end; gap: 12px; }
+.pt-sum-tabs .ant-tabs-nav { margin-bottom: 16px; }
+.pt-trend-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.pt-trend-card { padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pt-trend-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.pt-flag-out { color: var(--ms-error); font-weight: 600; }
+.pt-legend { display: inline-block; width: 12px; height: 3px; margin: 0 4px 3px 6px; vertical-align: middle; border-radius: 2px; }
+.pt-legend-sys { background: var(--ms-primary); }
+.pt-legend-dia { background: var(--ms-warning); }
+@media (max-width: 640px) {
+  .pt-trend-grid { grid-template-columns: 1fr; }
+  .pt-actions .ant-btn { flex: 1; }
+}
+.pt-summary-edit { margin-left: auto; }
+.pt-trend-card .ant-table a, .pt-sum-tabs .ant-table a { white-space: nowrap; }

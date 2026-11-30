@@ -18,6 +18,11 @@ import vn.medischedule.emr.dto.EmrDtos.LabValue;
 import vn.medischedule.emr.dto.EmrDtos.PatientCard;
 import vn.medischedule.emr.dto.EmrDtos.PatientHistory;
 import vn.medischedule.emr.dto.EmrDtos.RecordDetail;
+import vn.medischedule.emr.dto.EmrDtos.RecordSummary;
+import vn.medischedule.emr.dto.EmrDtos.SummaryDiagnosis;
+import vn.medischedule.emr.dto.EmrDtos.SummaryLab;
+import vn.medischedule.emr.dto.EmrDtos.SummaryMedication;
+import vn.medischedule.emr.dto.EmrDtos.SummaryVitals;
 import vn.medischedule.emr.dto.EmrDtos.ReviewableVisit;
 import vn.medischedule.emr.dto.EmrDtos.VisitInfo;
 import vn.medischedule.emr.dto.EmrDtos.VitalSigns;
@@ -27,6 +32,7 @@ import vn.medischedule.emr.repository.MedicalRecordRepository;
 import vn.medischedule.emr.repository.MedicalRecordRepository.HistoryRowView;
 import vn.medischedule.patient.dto.PatientDtos.PatientProfile;
 import vn.medischedule.patient.service.PatientService;
+import vn.medischedule.pharmacy.dto.PharmacyDtos.PrescriptionLine;
 import vn.medischedule.pharmacy.service.PrescriptionService;
 import vn.medischedule.storage.service.StorageService;
 
@@ -38,6 +44,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 
@@ -79,6 +86,46 @@ public class EmrService {
         List<HistoryVisit> visits = records.findHistoryRows(profile.id()).stream().map(EmrService::toVisit).toList();
         return new PatientHistory(card(profile), visits.size(), visits.isEmpty() ? null : visits.get(0).visitDate(),
                 visits);
+    }
+
+    /**
+     * Tổng hợp bệnh án (tab Hồ sơ bệnh án, AC-14…AC-21): cùng phạm vi Lịch sử khám (DONE + bệnh án đã ký). Bốn query
+     * theo hồ sơ, không N+1.
+     */
+    public RecordSummary summary(Long userId) {
+        PatientProfile profile = patients.ownedBy(userId).orElse(null);
+        if (profile == null) {
+            return new RecordSummary(List.of(), List.of(), List.of(), List.of());
+        }
+        List<SummaryDiagnosis> diagnoses = records.findHistoryRows(profile.id()).stream()
+                .map(v -> new SummaryDiagnosis(v.getAppointmentId(), LocalDate.parse(v.getVisitDate()),
+                        v.getSpecialtyName(), v.getDoctorName(), v.getIcd10Code(), v.getDiagnosis(),
+                        v.getFollowUpDate() == null ? null : LocalDate.parse(v.getFollowUpDate())))
+                .toList();
+
+        Map<Long, List<PrescriptionLine>> rx = prescriptions.issuedItemsByAppointment(
+                diagnoses.stream().map(SummaryDiagnosis::appointmentId).toList());
+        List<SummaryMedication> medications = new ArrayList<>();
+        for (SummaryDiagnosis d : diagnoses) { // diagnoses đã mới nhất trước
+            rx.getOrDefault(d.appointmentId(), List.of())
+                    .forEach(l -> medications.add(new SummaryMedication(d.appointmentId(), d.visitDate(), l)));
+        }
+
+        List<SummaryLab> labs = new ArrayList<>();
+        for (LabOrderRepository.PatientLabView v : labOrders.findDoneForPatient(profile.id())) {
+            LocalDate date = LocalDate.parse(v.getVisitDate());
+            labValues(v.getResultValues())
+                    .forEach(x -> labs.add(new SummaryLab(v.getAppointmentId(), date, v.getServiceName(), x)));
+        }
+
+        List<SummaryVitals> vitalRows = new ArrayList<>();
+        for (MedicalRecordRepository.VitalsRowView v : records.findVitalsForPatient(profile.id())) {
+            VitalSigns s = vitals(v.getVitalSigns());
+            if (s.bp() != null || s.pulse() != null || s.temp() != null || s.spo2() != null || s.weight() != null) {
+                vitalRows.add(new SummaryVitals(v.getAppointmentId(), LocalDate.parse(v.getVisitDate()), s));
+            }
+        }
+        return new RecordSummary(diagnoses, medications, labs, vitalRows);
     }
 
     public RecordDetail detail(Long userId, Long appointmentId) {

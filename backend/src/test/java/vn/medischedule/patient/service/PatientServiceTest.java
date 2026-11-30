@@ -1,6 +1,7 @@
 package vn.medischedule.patient.service;
 
 import org.junit.jupiter.api.Test;
+import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.patient.domain.Patient;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -8,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import vn.medischedule.patient.dto.PatientDtos.PatientProfile;
 import vn.medischedule.patient.dto.PatientDtos.PatientRequest;
 import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
+import vn.medischedule.patient.dto.PatientDtos.SelfPatientRequest;
 import vn.medischedule.patient.repository.PatientRepository;
 
 import java.time.LocalDate;
@@ -17,6 +19,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 /** Unit test (không Spring, không DB): lễ tân đặt hộ dùng lại hồ sơ trùng SĐT + họ tên. */
@@ -25,7 +29,8 @@ class PatientServiceTest {
     static final String PHONE = "0912000111";
 
     PatientRepository repo = mock(PatientRepository.class);
-    PatientService service = new PatientService(repo);
+    AuthService auth = mock(AuthService.class);
+    PatientService service = new PatientService(repo, auth);
 
     @Test
     void sameNameIgnoringCaseAndSpacesReusesProfile() {
@@ -184,6 +189,87 @@ class PatientServiceTest {
         assertThat(res.patientCode()).isEqualTo("BN000012");
         verify(repo, atLeastOnce()).saveAndFlush(argThat(p -> p.getSource() == Patient.Source.RECEPTION
                 && p.getOwnerUserId() == null && "Lê Văn C".equals(p.getFullName())));
+    }
+
+    // ---------- Bệnh nhân tự cập nhật hồ sơ (patient-medical-profile) ----------
+
+    static final long OWNER = 42L;
+
+    private Patient ownedWithBhyt() {
+        Patient p = patient(7L, "Nguyễn Văn A");
+        p.setOwnerUserId(OWNER);
+        p.setBhytNumber("DN4010123456789");
+        p.setBhytRate((short) 80);
+        when(repo.findByOwnerUserIdAndMergedIntoIsNullOrderByIdAsc(OWNER)).thenReturn(List.of(p));
+        when(repo.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+        return p;
+    }
+
+    private static SelfPatientRequest self(String phone, String nationalId, String bhyt) {
+        return new SelfPatientRequest(" Nguyễn Văn An ", LocalDate.of(1990, 1, 2), "Nam", nationalId, phone,
+                "Hà Nội", bhyt, LocalDate.of(2030, 12, 31), "Penicillin");
+    }
+
+    @Test
+    void selfUpdateSameBhytKeepsRateAndSyncsAccount() {
+        Patient p = ownedWithBhyt();
+
+        PatientProfile res = service.updateMine(OWNER, self("0912000222", null, "dn4010123456789"));
+
+        assertThat(res.fullName()).isEqualTo("Nguyễn Văn An");
+        assertThat(res.phone()).isEqualTo("0912000222");
+        assertThat(res.bhytNumber()).isEqualTo("DN4010123456789");
+        assertThat(res.bhytRate()).isEqualTo((short) 80);
+        assertThat(res.allergyNote()).isEqualTo("Penicillin");
+        assertThat(p.getOwnerUserId()).isEqualTo(OWNER);
+        verify(auth).updateContact(OWNER, " Nguyễn Văn An ", "0912000222");
+    }
+
+    @Test
+    void selfUpdateNewBhytClearsRateForReceptionToConfirm() {
+        ownedWithBhyt();
+
+        assertThat(service.updateMine(OWNER, self(PHONE, null, "HS4010000000001")).bhytRate()).isNull();
+    }
+
+    @Test
+    void selfUpdateRemovingBhytClearsRate() {
+        ownedWithBhyt();
+
+        PatientProfile res = service.updateMine(OWNER, self(PHONE, null, ""));
+
+        assertThat(res.bhytNumber()).isNull();
+        assertThat(res.bhytRate()).isNull();
+    }
+
+    @Test
+    void selfUpdateDuplicateNationalIdIsRejectedBeforeTouchingAccount() {
+        ownedWithBhyt();
+        when(repo.existsByNationalIdAndIdNot("012345678901", 7L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.updateMine(OWNER, self(PHONE, "012345678901", null)))
+                .isInstanceOf(ApiException.class).extracting("code").isEqualTo("NATIONAL_ID_EXISTS");
+        verifyNoInteractions(auth);
+        verify(repo, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void selfUpdatePhoneTakenByOtherAccountSavesNothing() {
+        ownedWithBhyt();
+        doThrow(new ApiException(HttpStatus.CONFLICT, "PHONE_EXISTS", "x"))
+                .when(auth).updateContact(eq(OWNER), anyString(), eq("0912999999"));
+
+        assertThatThrownBy(() -> service.updateMine(OWNER, self("0912999999", null, null)))
+                .isInstanceOf(ApiException.class).extracting("code").isEqualTo("PHONE_EXISTS");
+        verify(repo, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void selfUpdateWithoutProfileIs404() {
+        when(repo.findByOwnerUserIdAndMergedIntoIsNullOrderByIdAsc(99L)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.updateMine(99L, self(PHONE, null, null)))
+                .isInstanceOf(ApiException.class).extracting("code").isEqualTo("PATIENT_NOT_FOUND");
     }
 
     private static Patient patient(Long id, String name) {
