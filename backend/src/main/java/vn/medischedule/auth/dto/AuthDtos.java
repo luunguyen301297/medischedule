@@ -63,5 +63,8 @@ public final class AuthDtos {
     /** Tài khoản nhân viên (mọi vai trò trừ PATIENT), kể cả đã khóa. */
     public record StaffAccount(Long userId, String fullName, String role, boolean enabled) {}
 
+    /** Thông tin rút gọn của một tài khoản, cho module khác hiển thị tên / liên hệ (vd. support). */
+    public record UserBrief(Long id, String fullName, String phone, String email) {}
+
     public record TokenResponse(String accessToken, String tokenType, long expiresIn, UserResponse user) {}
 }

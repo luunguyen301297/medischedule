@@ -7,6 +7,7 @@ import { contentApi, DEFAULT_HOMEPAGE } from './api'
 import BookingWidget, { type Booker } from './components/BookingWidget'
 import SiteNav, { Logo } from './components/SiteNav'
 import TopDoctors from './components/TopDoctors'
+import { CustomerChatWidget } from '@/features/support'
 import Reveal from '@/shared/ui/Reveal'
 import './landing.css'
 
@@ -171,6 +172,9 @@ export default function LandingLayout({
           {intro.workingHours && <div><ClockCircleOutlined /> {intro.workingHours}</div>}
         </Reveal>
       </footer>}
+
+      {/* Ô chat CSKH nổi góc phải dưới: khách vãng lai và bệnh nhân; vai trò khác tự ẩn (AC-12) */}
+      <CustomerChatWidget />
     </div>
   )
 }

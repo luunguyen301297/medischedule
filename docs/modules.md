@@ -25,6 +25,7 @@ vi ghi ở `package-info.java`. Module khác chỉ gọi qua service, không dù
 | `pharmacy` | `drug`, `drug_batch`, `prescription`, `prescription_item` | D2, DS1–DS3, A2 | Có code: đọc đơn thuốc đã ký / đã phát của lượt khám (`PrescriptionService.forAppointment`, emr gọi) |
 | `billing` | `service` (MedicalService), `invoice`, `invoice_item` | R2, A2, DS3 | Mới có entity |
 | `aftercare` | `feedback`, `care_plan`, `health_measurement` | P5, P6, D6, A6 | Có code: đánh giá lượt khám của bệnh nhân (`/api/patient/visit-reviews`) |
+| `support` | `support_conversations`, `support_messages` | Chat CSKH (task support-chat) | Có code: chat khách vãng lai / bệnh nhân với vai trò SUPPORT + ADMIN, SSE (`/api/public/support/**`, `/api/support/**`) |
 | `commission` | `commission_policy`, `doctor_commission` | A5, D7 | Mới có entity |
 | `notification` | `notification` | P1, P4, R3 (gửi Push / Zalo / SMS) | Mới có entity |
 | `system` | `system_setting`, `audit_log` | A4 | Mới có entity |
@@ -43,6 +44,7 @@ Chia theo vai trò, mỗi khu một thư mục `features/<khu>` export route t�
 | Khách & Bệnh nhân | `features/patient` (`/me/*`) | patient, booking, emr, aftercare, ai, notification | Có code: Lịch hẹn của tôi (xem, tự hủy), Lịch sử khám (kèm đánh giá lượt khám), Hồ sơ khám (chỉ đọc) |
 | Bác sĩ | `features/doctor` | schedule, booking, emr, pharmacy, aftercare, commission, ai | Chưa tạo |
 | Lễ tân | `features/admin/booking`, `features/admin/reception` | booking, patient, schedule, clinic | Có code: Lịch hẹn (`/admin/bookings`) & Tiếp đón check-in, vãng lai, hàng đợi, yêu cầu bác sĩ (`/admin/reception`) |
+| CSKH | `features/support` (ô chat khách ở trang chủ; `/admin/support` + ô chat nổi khu quản trị) | support | Có code: chat CSKH |
 | Dược sĩ | `features/pharmacy` | pharmacy, billing | Chưa tạo |
 | Quản trị | `features/admin` (`/admin/*`) | auth, cms, clinic, schedule, booking, patient, billing, commission, aftercare, system | Có code: layout, tài khoản (`staff`), trang chủ (`homepage`), chuyên khoa (`specialty`), ca & lịch làm việc (`workshift`), lịch hẹn (`booking`), lễ tân (`reception`) |
 

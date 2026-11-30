@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { SupportPage } from '@/features/support'
 import BookingPage from './booking/BookingPage'
 import HomepageSettingsPage from './homepage/HomepageSettingsPage'
 import ComingSoonPage from './placeholder/ComingSoonPage'
@@ -27,6 +28,7 @@ export default function AdminRoutes() {
         <Route path="work-shifts" element={<WorkShiftPage />} />
         <Route path="prices" element={<PriceListPage />} />
         <Route path="work-schedule" element={<WorkSchedulePage />} />
+        <Route path="support" element={<SupportPage />} />
       </Route>
     </Routes>
   )

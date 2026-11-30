@@ -22,7 +22,7 @@ class StorageServiceTest {
 
     MinioClient minio = mock(MinioClient.class);
     StorageService storage = new StorageService(minio,
-            new AppProperties(null, null, null, new AppProperties.Minio("http://x", "a", "s", "bucket")));
+            new AppProperties(null, null, null, new AppProperties.Minio("http://x", "a", "s", "bucket"), null));
 
     static final Map<String, String> DOC_TYPES = Map.of("image/png", "png", "application/pdf", "pdf");
     static final ApiException TYPE = ApiException.badRequest("BAD_TYPE", "loại");

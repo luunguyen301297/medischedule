@@ -1,0 +1,83 @@
+/* Chat CSKH: ô chat khách (trang chủ), trang Chat CSKH và ô chat nổi khu quản trị. Chỉ dùng biến --ms-*, không đổ bóng. */
+
+.sc-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Nút nổi + bảng chat khách ---------- */
+.sc-fab { position: fixed; right: 20px; bottom: 20px; z-index: 1000; }
+.sc-fab .ant-btn { width: 56px; height: 56px; font-size: 22px; }
+.sc-panel {
+  position: fixed; right: 20px; bottom: 88px; z-index: 1000;
+  width: min(380px, calc(100vw - 24px)); height: min(560px, calc(100vh - 120px));
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--ms-surface); border: 1px solid var(--ms-border); border-radius: 16px;
+}
+.sc-panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 12px 12px 16px;
+  background: var(--ms-primary); color: var(--ms-on-primary);
+}
+.sc-panel-head .ant-btn { color: var(--ms-on-primary); }
+.sc-panel-sub { font-size: 13px; color: var(--ms-brand-ink); }
+
+/* Màn hẹp: nút chat nhỏ, sát góc; bảng chat gần full màn hình */
+@media (max-width: 576px) {
+  .sc-fab { right: 12px; bottom: 12px; }
+  .sc-fab .ant-btn { width: 48px; height: 48px; font-size: 20px; }
+  .sc-panel { left: 8px; right: 8px; width: auto; bottom: 72px; height: calc(100dvh - 88px); }
+}
+
+/* ---------- Tin nhắn (dùng chung) ---------- */
+.sc-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.sc-msg { max-width: 82%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.sc-msg.is-mine { align-self: flex-end; align-items: flex-end; }
+.sc-author { font-size: 12.5px; font-weight: 600; color: var(--ms-ink-soft); }
+.sc-bubble {
+  padding: 8px 12px; border-radius: 12px; border: 1px solid var(--ms-border); background: var(--ms-primary-soft);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.sc-msg.is-mine .sc-bubble { background: var(--ms-primary); border-color: var(--ms-primary); color: var(--ms-on-primary); }
+.sc-meta { font-size: 12px; color: var(--ms-ink-soft); }
+.sc-meta.is-error { color: var(--ms-error); }
+.sc-link { border: 0; background: none; padding: 0; font: inherit; color: var(--ms-primary); cursor: pointer; text-decoration: underline; }
+.sc-hint { margin: 0; text-align: center; font-size: 13px; color: var(--ms-ink-soft); }
+.sc-older { align-self: center; }
+.sc-empty { margin: auto; color: var(--ms-ink-soft); text-align: center; }
+
+.sc-compose { display: flex; align-items: flex-end; gap: 8px; padding: 8px 12px 12px; border-top: 1px solid var(--ms-border); }
+.sc-compose-input { flex: 1; min-width: 0; }
+
+/* ---------- Trang Chat CSKH ---------- */
+.admin-page > .sc-page-grid { flex: 1; min-height: 0; }
+.sc-page-grid { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; padding: 8px 0 16px; }
+.sc-list, .sc-thread {
+  min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--ms-border); border-radius: 12px;
+  overflow: hidden; background: var(--ms-surface);
+}
+.sc-list-filter { padding: 10px; border-bottom: 1px solid var(--ms-border); }
+.sc-list-items { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.sc-list-pager { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px; border-top: 1px solid var(--ms-border); }
+.sc-row {
+  display: grid; gap: 3px; width: 100%; padding: 10px 12px; text-align: left; cursor: pointer;
+  font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--ms-border);
+}
+.sc-row:hover { background: var(--ms-primary-soft); }
+.sc-row.is-active { background: var(--ms-primary-tint); }
+.sc-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.sc-row-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-row-time, .sc-row-sub { flex: none; font-size: 12.5px; color: var(--ms-ink-soft); }
+.sc-row-preview { min-width: 0; font-size: 13.5px; color: var(--ms-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-row-sub { display: flex; justify-content: space-between; gap: 8px; }
+.sc-row-assignee { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-thread-head {
+  display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px;
+  padding: 12px 16px; border-bottom: 1px solid var(--ms-border);
+}
+.sc-thread-who { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.sc-thread-sub { font-size: 13px; color: var(--ms-ink-soft); margin-top: 2px; }
+
+@media (max-width: 900px) {
+  .sc-page-grid { grid-template-columns: 1fr; grid-template-rows: minmax(200px, 40%) minmax(0, 1fr); }
+}
+
+/* ---------- Ô chat nổi khu quản trị (Drawer) ---------- */
+.sc-drawer .ant-drawer-body { padding: 0; display: flex; flex-direction: column; }
+.sc-drawer .sc-list, .sc-drawer .sc-thread { flex: 1; border: 0; border-radius: 0; }
