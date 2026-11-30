@@ -24,7 +24,6 @@ export default function PriceListPage() {
       <div className="admin-head">
         <div>
           <h1>Bảng giá</h1>
-          <p>Giá khám, phụ phí khi khách chỉ định bác sĩ của từng khoa và các dịch vụ cận lâm sàng.</p>
         </div>
       </div>
       <div className="admin-fill">
