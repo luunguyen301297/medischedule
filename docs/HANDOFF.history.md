@@ -1371,3 +1371,37 @@ Nhắc tái khám: menu /admin/follow-ups (ADMIN+RECEPTIONIST) liệt kê bệnh
 V26 đã bỏ cột patient.relation, mỗi tài khoản tối đa 1 hồ sơ (uq_patient_owner). Design/AC-13/18/25 giả định hồ sơ người thân. Đề xuất: bỏ relation/ownerName khỏi read-model & payload; hồ sơ có owner_user_id = chính chủ tài khoản; prefill đặt lịch luôn là đặt cho mình (widget chính). Ngoài ra MedicalRecordRepository đang bị task patient-medical-profile sửa → đặt query read-model ở repository mới emr/repository/FollowUpQueryRepository thay vì sửa file đó.
 
 **Trả lời (phiên task):** Chấp nhận (a)+(b): bỏ relation/ownerName, prefill luôn đặt cho mình; query ở FollowUpQueryRepository. Spec AC-13/18/25 + design đã sửa.
+
+---
+
+### full — Chat CSKH: khách (trang chủ, trang đặt lịch) chat với nhân viên, ô chat ở màn quản trị (`support-chat`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 4p | 0p | 4p |
+| design | 2p | 0p | 2p |
+| tl-review | 0p | 0p | 0p |
+| dev | 23p | 0p | 23p |
+| code-review | 5p | 0p | 5p |
+| qa-run | 44p | 0p | 44p |
+| **Cộng** | 1g21 | 0p | 1g21 |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/support-chat-ba-spec.md |
+| Tech Design | ✅ | docs/design/support-chat-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | docs/reviews/design-review-support-chat.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/support-chat-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/support-chat-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/support-chat-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
