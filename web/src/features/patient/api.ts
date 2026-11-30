@@ -1,0 +1,184 @@
+import { http } from '@/shared/api/http'
+
+// Khu bệnh nhân (/me/*): Lịch hẹn của tôi, Lịch sử khám, Hồ sơ khám. Backend: /api/patient/**
+// Ngày dạng 'YYYY-MM-DD', thời điểm ISO có múi giờ phòng khám (+07:00).
+
+export type Relation = 'SELF' | 'CHILD' | 'PARENT' | 'OTHER' | 'BOOKED_FOR'
+export type AppointmentStatus = 'BOOKED' | 'CHECKED_IN' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED' | 'NO_SHOW'
+
+export interface MyAppointment {
+  id: number
+  bookingCode: string
+  visitDate: string
+  workShiftName: string | null
+  workShiftStart: string | null
+  workShiftEnd: string | null
+  /** null = chưa xếp bác sĩ / giờ */
+  startAt: string | null
+  status: AppointmentStatus
+  channel: string
+  designated: boolean
+  designationFee: number | null
+  doctorName: string | null
+  specialtyName: string | null
+  roomName: string | null
+  queueNumber: number | null
+  checkedInAt: string | null
+  symptoms: string | null
+  cancelReason: string | null
+  cancelledAt: string | null
+  createdAt: string | null
+  patientId: number
+  patientName: string
+  relation: Relation
+  /** Có bệnh án đã ký và hồ sơ thuộc tài khoản */
+  hasRecord: boolean
+  /** Server tính theo booking.cancel_before_hours; web không tự tính giờ */
+  cancellable: boolean
+  cancelDeadline: string | null
+}
+
+export interface MyPerson {
+  patientId: number
+  fullName: string
+  relation: Relation
+}
+
+export interface MyAppointments {
+  cancelBeforeHours: number
+  people: MyPerson[]
+  items: MyAppointment[]
+}
+
+export interface PatientProfile {
+  id: number
+  patientCode: string
+  relation: Relation
+  fullName: string
+}
+
+export interface PatientCard {
+  id: number
+  patientCode: string
+  fullName: string
+  relation: Relation
+  dateOfBirth: string | null
+  gender: string | null
+  bhytNumber: string | null
+  bhytRate: number | null
+  bhytValidTo: string | null
+  bhytExpired: boolean
+  allergyNote: string | null
+}
+
+export interface HistoryVisit {
+  appointmentId: number
+  visitDate: string
+  workShiftName: string | null
+  doctorName: string | null
+  specialtyId: number | null
+  specialtyName: string | null
+  icd10Code: string | null
+  diagnosis: string
+  labCount: number
+  rxItemCount: number
+  /** null = không kê đơn */
+  rxStatus: 'SIGNED' | 'DISPENSED' | null
+  followUpDate: string | null
+}
+
+export interface PatientHistory {
+  /** null = tài khoản chưa có hồ sơ */
+  profile: PatientCard | null
+  visitCount: number
+  lastVisitDate: string | null
+  visits: HistoryVisit[]
+}
+
+export interface VitalSigns {
+  bp: string | null
+  pulse: string | null
+  temp: string | null
+  spo2: string | null
+  weight: string | null
+}
+
+export interface LabValue {
+  code: string | null
+  value: string | null
+  unit: string | null
+  refLow: string | null
+  refHigh: string | null
+  flag: 'HIGH' | 'LOW' | 'NORMAL' | null
+}
+
+export interface LabResult {
+  id: number
+  serviceName: string
+  status: 'ORDERED' | 'DONE'
+  resultAt: string | null
+  resultText: string | null
+  values: LabValue[]
+  hasFile: boolean
+}
+
+export interface PrescriptionLine {
+  drugName: string
+  activeIngredient: string | null
+  unit: string | null
+  dosage: string
+  days: number
+  quantity: number
+  substituted: boolean
+}
+
+export interface Prescription {
+  nationalRxCode: string | null
+  status: 'SIGNED' | 'DISPENSED'
+  signedAt: string | null
+  dispensedAt: string | null
+  items: PrescriptionLine[]
+}
+
+export interface RecordDetail {
+  signedAt: string
+  visit: {
+    appointmentId: number
+    bookingCode: string
+    visitDate: string
+    workShiftName: string | null
+    queueNumber: number | null
+    doctorName: string | null
+    specialtyName: string | null
+    roomName: string | null
+  }
+  patient: PatientCard
+  vitals: VitalSigns
+  symptoms: string | null
+  icd10Code: string | null
+  diagnosis: string
+  labOrders: LabResult[]
+  /** null = không kê đơn */
+  prescription: Prescription | null
+  advice: string | null
+  followUp: { date: string; bookingCode: string | null; canBook: boolean } | null
+}
+
+/** Loại file được mở trong tab mới; loại khác tải xuống (backend cũng chỉ trả inline cho 4 loại này). */
+export const INLINE_FILE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
+
+export const patientApi = {
+  appointments: () => http.get<MyAppointments>('/patient/appointments').then((r) => r.data),
+  cancel: (id: number, reason: string) =>
+    http.post<MyAppointment>(`/patient/appointments/${id}/cancel`, { reason }).then((r) => r.data),
+  profiles: () => http.get<PatientProfile[]>('/patient/profiles').then((r) => r.data),
+  history: (patientId?: number) =>
+    http.get<PatientHistory>('/patient/records', { params: { patientId } }).then((r) => r.data),
+  record: (appointmentId: number) => http.get<RecordDetail>(`/patient/records/${appointmentId}`).then((r) => r.data),
+  /** File kết quả qua JWT (không dùng link công khai) */
+  labFile: (appointmentId: number, labOrderId: number) =>
+    http.get<Blob>(`/patient/records/${appointmentId}/lab-orders/${labOrderId}/file`, { responseType: 'blob' })
+      .then((r) => r.data),
+}
+
+export const APPOINTMENTS_KEY = ['patient', 'appointments'] as const

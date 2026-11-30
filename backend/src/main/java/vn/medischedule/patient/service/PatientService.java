@@ -39,6 +39,26 @@ public class PatientService {
                 .toList();
     }
 
+    /**
+     * Hồ sơ có thuộc tài khoản không — nguồn duy nhất cho kiểm sở hữu ở khu bệnh nhân (lịch hẹn, bệnh án). Hồ sơ đã gộp
+     * vẫn tính theo chủ sở hữu của chính nó.
+     */
+    @Transactional(readOnly = true)
+    public boolean isOwnedBy(Long patientId, Long userId) {
+        return patientId != null && userId != null && patients.findById(patientId)
+                .map(p -> userId.equals(p.getOwnerUserId()))
+                .orElse(false);
+    }
+
+    /** Hồ sơ thuộc tài khoản; không có hoặc của tài khoản khác → 404 PATIENT_NOT_FOUND (không phân biệt hai trường hợp). */
+    @Transactional(readOnly = true)
+    public PatientProfile requireOwned(Long patientId, Long userId) {
+        return patients.findById(patientId)
+                .filter(p -> userId != null && userId.equals(p.getOwnerUserId()))
+                .map(PatientProfile::of)
+                .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ bệnh nhân không tồn tại"));
+    }
+
     /** Admin thêm hồ sơ cho tài khoản; mã BN sinh theo id (BN000123). */
     public PatientProfile create(PatientRequest req) {
         if (req.ownerUserId() == null) {

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.medischedule.booking.domain.Appointment;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -168,6 +169,79 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             GROUP BY st.user_id
             """, nativeQuery = true)
     List<DoctorShiftCountView> findDoctorShiftCounts(@Param("date") LocalDate date, @Param("workShiftId") Long workShiftId);
+
+    // ---------- Read-model "Lịch hẹn của tôi" (khu bệnh nhân) ----------
+    // Cùng ngoại lệ chỉ-ĐỌC như trên; has_record đọc bảng medical_record (module emr) để booking không phải gọi emr.
+    // Phạm vi viết bằng IN (subquery) OR booked_by để Postgres dùng idx_appointment_patient + idx_appointment_booked_by
+    // (BitmapOr) thay vì quét cả bảng (TL Action Item 1).
+
+    String MY_SELECT = """
+            SELECT a.id AS "id", a.booking_code AS "bookingCode", to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate",
+                   ws.name AS "workShiftName", to_char(ws.start_time, 'HH24:MI') AS "workShiftStart",
+                   to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd", a.start_at AS "startAt", a.status AS "status",
+                   a.channel AS "channel", a.is_designated AS "designated", a.designation_fee AS "designationFee",
+                   st.full_name AS "doctorName", COALESCE(sp.name, asp.name) AS "specialtyName", r.name AS "roomName",
+                   a.queue_number AS "queueNumber", a.checked_in_at AS "checkedInAt", a.symptoms AS "symptoms",
+                   a.cancel_reason AS "cancelReason", a.cancelled_at AS "cancelledAt", a.created_at AS "createdAt",
+                   p.id AS "patientId", p.full_name AS "patientName", p.relation AS "relation",
+                   COALESCE(p.owner_user_id = :userId, FALSE) AS "owned",
+                   EXISTS (SELECT 1 FROM medical_record mr
+                           WHERE mr.appointment_id = a.id AND mr.signed_at IS NOT NULL) AS "hasRecord"
+            FROM appointment a
+            JOIN patient p ON p.id = a.patient_id
+            LEFT JOIN shift sh ON sh.id = a.shift_id
+            LEFT JOIN staff st ON st.id = a.doctor_id
+            LEFT JOIN room r ON r.id = sh.room_id
+            LEFT JOIN specialty sp ON sp.id = r.specialty_id
+            LEFT JOIN specialty asp ON asp.id = a.specialty_id
+            LEFT JOIN work_shift ws ON ws.id = a.work_shift_id
+            """;
+
+    String MY_SCOPE = """
+            (a.patient_id IN (SELECT id FROM patient WHERE owner_user_id = :userId) OR a.booked_by_user_id = :userId)
+            """;
+
+    /** Lịch của hồ sơ thuộc tài khoản + lịch tài khoản đặt trên web; lịch đã qua / đã hủy chỉ lấy từ ngày since. */
+    @Query(value = MY_SELECT + " WHERE " + MY_SCOPE + """
+              AND (a.status IN ('BOOKED', 'CHECKED_IN', 'IN_PROGRESS') OR a.visit_date >= :since)
+            ORDER BY a.visit_date DESC, ws.start_time NULLS LAST, a.start_at NULLS LAST, a.id
+            """, nativeQuery = true)
+    List<MyAppointmentView> findMyRows(@Param("userId") Long userId, @Param("since") LocalDate since);
+
+    @Query(value = MY_SELECT + " WHERE a.id = :id AND " + MY_SCOPE, nativeQuery = true)
+    Optional<MyAppointmentView> findMyRow(@Param("userId") Long userId, @Param("id") Long id);
+
+    /** Lịch Đã đặt của hồ sơ vào đúng ngày (mã lịch tái khám — AC-34). */
+    Optional<Appointment> findFirstByPatientIdAndVisitDateAndStatusOrderByIdAsc(Long patientId, LocalDate visitDate,
+                                                                                 Appointment.Status status);
+
+    interface MyAppointmentView {
+        Long getId();
+        String getBookingCode();
+        String getVisitDate();
+        String getWorkShiftName();
+        String getWorkShiftStart();
+        String getWorkShiftEnd();
+        Instant getStartAt();
+        String getStatus();
+        String getChannel();
+        Boolean getDesignated();
+        BigDecimal getDesignationFee();
+        String getDoctorName();
+        String getSpecialtyName();
+        String getRoomName();
+        Short getQueueNumber();
+        Instant getCheckedInAt();
+        String getSymptoms();
+        String getCancelReason();
+        Instant getCancelledAt();
+        Instant getCreatedAt();
+        Long getPatientId();
+        String getPatientName();
+        String getRelation();
+        Boolean getOwned();
+        Boolean getHasRecord();
+    }
 
     /** Projection của read-model; tên getter khớp alias trong ROW_SELECT. timestamptz của native query về Instant. */
     interface AppointmentRowView {

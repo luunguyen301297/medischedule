@@ -10,14 +10,17 @@ import { LandingLayout } from '@/features/landing'
 /** Trang đăng nhập; đăng ký mở dạng dialog trên trang này (/register mở sẵn dialog). */
 export default function LoginPage() {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
   const { message } = App.useApp()
   const [loading, setLoading] = useState(false)
   const [registerOpen, setRegisterOpen] = useState(pathname === '/register')
 
   const enter = (res: TokenResponse) => {
     tokenStore.set(res.accessToken)
-    navigate(res.user.role === 'ADMIN' ? '/admin' : '/', { replace: true })
+    // Bệnh nhân mở khu /me/* khi chưa đăng nhập: quay lại đúng trang đó (AC-02); chỉ nhận đường dẫn nội bộ /me/
+    const from = (state as { from?: unknown } | null)?.from
+    const back = typeof from === 'string' && from.startsWith('/me/') && !from.startsWith('//') ? from : null
+    navigate(res.user.role === 'PATIENT' && back ? back : res.user.role === 'ADMIN' ? '/admin' : '/', { replace: true })
   }
 
   const closeRegister = () => {

@@ -208,6 +208,8 @@ class ReceptionDeskServiceTest {
 
         service.cancel(10L, new CancelRequest("Khách bận việc gấp xin về"));
         assertThat(checkedIn.getStatus()).isEqualTo(Appointment.Status.CANCELLED);
+        // Hồi quy patient-history: lễ tân vẫn hủy được lịch đã check-in, không áp hạn giờ, nay ghi thời điểm hủy
+        assertThat(checkedIn.getCancelledAt()).isNotNull();
 
         Appointment inProgress = new Appointment();
         inProgress.setId(11L);

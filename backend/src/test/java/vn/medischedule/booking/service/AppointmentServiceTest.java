@@ -204,6 +204,7 @@ class AppointmentServiceTest {
 
         assertThat(booked.getStatus()).isEqualTo(Appointment.Status.CANCELLED);
         assertThat(booked.getCancelReason()).isEqualTo("Khách bận");
+        assertThat(booked.getCancelledAt()).isNotNull();
 
         assertCode(() -> service.cancel(1L, new CancelRequest("lần hai")), "NOT_CANCELLABLE");
     }
@@ -235,7 +236,7 @@ class AppointmentServiceTest {
 
         verify(appointments).lockPhone(PHONE);
         verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.GUEST
-                && a.getCreatedByUserId() == null && a.getPatientId() == 77L && a.isDesignated()
+                && a.getCreatedByUserId() == null && a.getBookedByUserId() == null && a.getPatientId() == 77L && a.isDesignated()
                 && a.getDoctorId() == 50L && a.getShiftId() == 900L
                 && a.getStartAt().toLocalTime().equals(LocalTime.of(9, 30)) && "ho, sốt".equals(a.getSymptoms())));
     }
@@ -286,7 +287,8 @@ class AppointmentServiceTest {
         service.createByPatient(20L, new PatientBookingRequest(TODAY.plusDays(1), 1L, null, null, null, null));
 
         verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.WEB
-                && a.getPatientId() == 44L && a.getBookerPhone().equals(PHONE) && a.getCreatedByUserId() == null));
+                && a.getPatientId() == 44L && a.getBookerPhone().equals(PHONE) && a.getCreatedByUserId() == null
+                && Long.valueOf(20L).equals(a.getBookedByUserId())));
     }
 
     @Test
@@ -310,7 +312,8 @@ class AppointmentServiceTest {
         verify(appointments).lockPhone(other);
         verify(appointments).countByBookerPhoneAndStatus(other, Appointment.Status.BOOKED);
         verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.WEB
-                && a.getPatientId() == 55L && a.getBookerPhone().equals(other) && "đau đầu".equals(a.getSymptoms())));
+                && a.getPatientId() == 55L && a.getBookerPhone().equals(other) && "đau đầu".equals(a.getSymptoms())
+                && Long.valueOf(20L).equals(a.getBookedByUserId())));
     }
 
     private static GuestBookingRequest guest(LocalDate date, Long doctorUserId, String symptoms) {

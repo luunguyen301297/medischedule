@@ -54,10 +54,13 @@ export default function LandingLayout({
   const topDoctors = (booking.topDoctorIds ?? []).flatMap((id) => byId.get(id) ?? [])
   const shown = account ? [] : sections.filter((s) => s.active && s.title)
 
-  // Tải lại trang (F5) luôn mở ở đầu trang, không để trình duyệt khôi phục vị trí cuộn cũ
+  // Tải lại trang (F5) luôn mở ở đầu trang, không để trình duyệt khôi phục vị trí cuộn cũ. Mở kèm #id (vd. nút
+  // "Đặt lịch khám" ở khu bệnh nhân dẫn tới /#dat-lich) thì cuộn tới cụm đó.
   useEffect(() => {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
-    window.scrollTo(0, 0)
+    const id = window.location.hash.slice(1)
+    if (id && document.getElementById(id)) requestAnimationFrame(() => scrollToId(id))
+    else window.scrollTo(0, 0)
   }, [])
 
   return (

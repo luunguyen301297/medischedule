@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -124,6 +125,30 @@ public final class AppointmentDtos {
     public record WebBookingResponse(String bookingCode, LocalDate visitDate, String workShiftName, String workShiftStart,
                                      String workShiftEnd, OffsetDateTime startAt, String doctorName,
                                      String specialtyName, String patientName, String phone) {}
+
+    // ---------- Khu bệnh nhân: Lịch hẹn của tôi ----------
+
+    /**
+     * Một lịch trong "Lịch hẹn của tôi". relation: SELF / CHILD / PARENT / OTHER theo hồ sơ của tài khoản, BOOKED_FOR =
+     * người ngoài tài khoản được đặt hộ. hasRecord chỉ true với hồ sơ thuộc tài khoản có bệnh án đã ký (AC-10).
+     * cancellable / cancelDeadline do server tính (TL Action Item 3), web không tự tính giờ.
+     */
+    public record MyAppointment(Long id, String bookingCode, LocalDate visitDate, String workShiftName,
+                                String workShiftStart, String workShiftEnd, OffsetDateTime startAt, String status,
+                                String channel, boolean designated, BigDecimal designationFee, String doctorName,
+                                String specialtyName, String roomName, Short queueNumber, OffsetDateTime checkedInAt,
+                                String symptoms, String cancelReason, OffsetDateTime cancelledAt,
+                                OffsetDateTime createdAt, Long patientId, String patientName, String relation,
+                                boolean hasRecord, boolean cancellable, OffsetDateTime cancelDeadline) {}
+
+    /** Người khám trong bộ chọn hồ sơ: hồ sơ của tài khoản (SELF trước) rồi người được đặt hộ (BOOKED_FOR). */
+    public record MyPerson(Long patientId, String fullName, String relation) {}
+
+    /** cancelBeforeHours: số giờ tối thiểu trước giờ hẹn để tự hủy (booking.cancel_before_hours). */
+    public record MyAppointments(int cancelBeforeHours, List<MyPerson> people, List<MyAppointment> items) {}
+
+    public record PatientCancelRequest(
+            @NotBlank(message = "Nhập lý do hủy") @Size(max = 200, message = "Lý do tối đa 200 ký tự") String reason) {}
 
     /** Lưới giờ của bác sĩ trong một buổi. */
     public record SlotGrid(String doctorName, String specialtyName, String roomName, int slotMinutes, List<Slot> slots) {}

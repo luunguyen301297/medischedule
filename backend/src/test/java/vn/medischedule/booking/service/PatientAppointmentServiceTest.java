@@ -1,0 +1,263 @@
+package vn.medischedule.booking.service;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import vn.medischedule.auth.service.AuthService;
+import vn.medischedule.booking.domain.Appointment;
+import vn.medischedule.booking.dto.AppointmentDtos.MyAppointment;
+import vn.medischedule.booking.dto.AppointmentDtos.MyAppointments;
+import vn.medischedule.booking.dto.AppointmentDtos.MyPerson;
+import vn.medischedule.booking.dto.AppointmentDtos.PatientCancelRequest;
+import vn.medischedule.booking.repository.AppointmentRepository;
+import vn.medischedule.booking.repository.AppointmentRepository.MyAppointmentView;
+import vn.medischedule.clinic.service.ClinicCatalogService;
+import vn.medischedule.common.exception.ApiException;
+import vn.medischedule.patient.dto.PatientDtos.PatientProfile;
+import vn.medischedule.patient.service.PatientService;
+import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
+import vn.medischedule.schedule.service.WorkScheduleService;
+import vn.medischedule.system.service.SystemSettingService;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * Khu bệnh nhân "Lịch hẹn của tôi": danh sách, hạn hủy, tự hủy (TL Action Item 3, 4, 6). Không Spring, không DB.
+ * Bây giờ = 28/11/2026 09:00 giờ VN; tài khoản 20 sở hữu hồ sơ 44 (SELF), 45 (CHILD); hồ sơ 99 không thuộc tài khoản.
+ */
+class PatientAppointmentServiceTest {
+
+    AppointmentRepository appointments = mock(AppointmentRepository.class);
+    WorkScheduleService schedule = mock(WorkScheduleService.class);
+    ClinicCatalogService catalog = mock(ClinicCatalogService.class);
+    PatientService patients = mock(PatientService.class);
+    SystemSettingService settings = mock(SystemSettingService.class);
+    AuthService auth = mock(AuthService.class);
+    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth);
+
+    static final LocalDate TODAY = LocalDate.of(2026, 11, 28);
+    static final LocalDateTime NOW = TODAY.atTime(9, 0);
+    static final Long ME = 20L;
+    WorkShiftResponse afternoon = new WorkShiftResponse(2L, "Chiều", LocalTime.of(13, 0), LocalTime.of(17, 0), "#000000", true);
+
+    @BeforeEach
+    void setUp() {
+        service.clock = Clock.fixed(NOW.atZone(AppointmentService.CLINIC_ZONE).toInstant(), AppointmentService.CLINIC_ZONE);
+        when(settings.intValue(eq(AppointmentService.CANCEL_BEFORE_KEY), anyInt())).thenReturn(2);
+        when(schedule.shiftInfo(2L)).thenReturn(afternoon);
+        when(patients.isOwnedBy(44L, ME)).thenReturn(true);
+        when(patients.isOwnedBy(45L, ME)).thenReturn(true);
+        MyAppointmentView cancelled = view(1L, "CANCELLED", true, null, null, false);
+        when(appointments.findMyRow(eq(ME), anyLong())).thenReturn(Optional.of(cancelled));
+    }
+
+    // ---------- Hạn hủy (một hàm duy nhất) ----------
+
+    @Test
+    void deadlineIsStartMinusHoursOrShiftStartWhenUnassigned() {
+        OffsetDateTime start = at(TODAY.atTime(11, 0));
+        assertThat(AppointmentService.cancelDeadline(TODAY, start, LocalTime.of(7, 0), 2)).isEqualTo(at(TODAY.atTime(9, 0)));
+        // Chưa xếp giờ: mốc = đầu buổi của ngày khám (GĐ-04)
+        assertThat(AppointmentService.cancelDeadline(TODAY, null, LocalTime.of(13, 0), 2)).isEqualTo(at(TODAY.atTime(11, 0)));
+        assertThat(AppointmentService.cancelDeadline(TODAY, null, null, 2)).isNull();
+    }
+
+    @Test
+    void cancelExactlyAtDeadlineIsAllowed() {
+        Appointment a = booked(44L, at(TODAY.atTime(11, 0))); // hạn = 09:00 = bây giờ
+        when(appointments.lockById(1L)).thenReturn(Optional.of(a));
+
+        MyAppointment res = service.cancelByPatient(ME, 1L, new PatientCancelRequest("  Bận việc đột xuất "));
+
+        assertThat(a.getStatus()).isEqualTo(Appointment.Status.CANCELLED);
+        assertThat(a.getCancelReason()).isEqualTo("Bận việc đột xuất");
+        assertThat(a.getCancelledAt()).isEqualTo(at(NOW));
+        verify(appointments).flush();
+        assertThat(res.status()).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void cancelOneMinuteAfterDeadlineIsTooLate() {
+        Appointment a = booked(44L, at(TODAY.atTime(10, 59))); // hạn 08:59 < 09:00
+        when(appointments.lockById(1L)).thenReturn(Optional.of(a));
+
+        assertThatThrownBy(() -> service.cancelByPatient(ME, 1L, new PatientCancelRequest("x")))
+                .isInstanceOf(ApiException.class)
+                .extracting("code", "message")
+                .containsExactly("CANCEL_TOO_LATE", "Chỉ hủy được trước giờ hẹn 2 giờ. Vui lòng gọi phòng khám.");
+        assertThat(a.getStatus()).isEqualTo(Appointment.Status.BOOKED);
+    }
+
+    @Test
+    void unassignedAppointmentUsesShiftStart() {
+        // Buổi chiều 13:00 → hạn 11:00, bây giờ 09:00 → hủy được
+        Appointment a = booked(44L, null);
+        when(appointments.lockById(1L)).thenReturn(Optional.of(a));
+
+        service.cancelByPatient(ME, 1L, new PatientCancelRequest("Đã khỏi bệnh"));
+
+        assertThat(a.getStatus()).isEqualTo(Appointment.Status.CANCELLED);
+        verify(schedule).shiftInfo(2L);
+    }
+
+    @Test
+    void missingSettingFallsBackToTwoHours() {
+        when(settings.intValue(eq(AppointmentService.CANCEL_BEFORE_KEY), anyInt())).thenAnswer(i -> i.getArgument(1));
+        Appointment a = booked(44L, at(TODAY.atTime(10, 30))); // hạn 08:30 với mặc định 2 giờ
+        when(appointments.lockById(1L)).thenReturn(Optional.of(a));
+
+        assertCode(() -> service.cancelByPatient(ME, 1L, new PatientCancelRequest("x")), "CANCEL_TOO_LATE");
+        verify(settings).intValue(AppointmentService.CANCEL_BEFORE_KEY, 2);
+    }
+
+    // ---------- Thứ tự kiểm: khóa → phạm vi → trạng thái → hạn ----------
+
+    @Test
+    void notFoundWhenMissing() {
+        when(appointments.lockById(9L)).thenReturn(Optional.empty());
+        assertCode(() -> service.cancelByPatient(ME, 9L, new PatientCancelRequest("x")), "APPOINTMENT_NOT_FOUND");
+    }
+
+    @Test
+    void otherAccountsAppointmentIsNotFoundEvenWhenNotCancellable() {
+        // Lịch của tài khoản khác đã check-in: phải 404 (phạm vi) chứ không 409 (trạng thái) — không lộ tồn tại
+        Appointment a = booked(99L, at(TODAY.atTime(15, 0)));
+        a.setStatus(Appointment.Status.CHECKED_IN);
+        a.setBookedByUserId(21L);
+        when(appointments.lockById(1L)).thenReturn(Optional.of(a));
+
+        assertCode(() -> service.cancelByPatient(ME, 1L, new PatientCancelRequest("x")), "APPOINTMENT_NOT_FOUND");
+        verify(appointments, never()).flush();
+        assertThat(a.getStatus()).isEqualTo(Appointment.Status.CHECKED_IN);
+    }
+
+    @Test
+    void notBookedIsNotCancellableBeforeDeadlineCheck() {
+        Appointment a = booked(44L, at(TODAY.atTime(9, 30))); // vừa quá hạn vừa đã check-in → báo trạng thái
+        a.setStatus(Appointment.Status.CHECKED_IN);
+        when(appointments.lockById(1L)).thenReturn(Optional.of(a));
+        assertCode(() -> service.cancelByPatient(ME, 1L, new PatientCancelRequest("x")), "NOT_CANCELLABLE");
+
+        a.setStatus(Appointment.Status.CANCELLED); // lễ tân vừa hủy (AC-20)
+        assertCode(() -> service.cancelByPatient(ME, 1L, new PatientCancelRequest("x")), "NOT_CANCELLABLE");
+        verify(appointments, never()).flush();
+    }
+
+    @Test
+    void bookedForSomeoneOutsideAccountCanBeCancelledByBooker() {
+        Appointment a = booked(99L, at(TODAY.atTime(15, 0)));
+        a.setBookedByUserId(ME);
+        when(appointments.lockById(1L)).thenReturn(Optional.of(a));
+
+        service.cancelByPatient(ME, 1L, new PatientCancelRequest("Muốn đổi ngày khác"));
+
+        assertThat(a.getStatus()).isEqualTo(Appointment.Status.CANCELLED);
+        verify(patients, never()).isOwnedBy(99L, ME); // đủ phạm vi qua bookedBy
+    }
+
+    // ---------- Danh sách ----------
+
+    @Test
+    void myAppointmentsMapsScopeRelationRecordAndCancellable() {
+        when(patients.byOwner(ME)).thenReturn(List.of(profile(44L, "SELF", "Mẫu"), profile(45L, "CHILD", "Bé")));
+        MyAppointmentView soon = view(1L, "BOOKED", true, TODAY.atTime(10, 30), null, false);      // hạn 08:30 → hết
+        MyAppointmentView later = view(2L, "BOOKED", true, null, "13:00", false);                  // chưa xếp, hạn 11:00
+        MyAppointmentView done = view(3L, "DONE", true, TODAY.minusDays(3).atTime(8, 0), null, true);
+        MyAppointmentView forOther = view(4L, "DONE", false, TODAY.minusDays(2).atTime(8, 0), null, true);
+        MyAppointmentView forOtherFuture = view(5L, "BOOKED", false, TODAY.plusDays(2).atTime(8, 0), null, false);
+        for (MyAppointmentView v : List.of(forOther, forOtherFuture)) {
+            when(v.getPatientId()).thenReturn(99L);
+            when(v.getPatientName()).thenReturn("Lê Hộ");
+        }
+        when(appointments.findMyRows(ME, TODAY.minusMonths(24)))
+                .thenReturn(List.of(soon, later, done, forOther, forOtherFuture));
+
+        MyAppointments res = service.myAppointments(ME);
+
+        verify(appointments).findMyRows(ME, TODAY.minusMonths(24)); // chỉ phạm vi của tài khoản đang đăng nhập
+        assertThat(res.cancelBeforeHours()).isEqualTo(2);
+        assertThat(res.people()).extracting(MyPerson::patientId, MyPerson::relation)
+                .containsExactly(tuple(44L, "SELF"), tuple(45L, "CHILD"), tuple(99L, "BOOKED_FOR"));
+        List<MyAppointment> items = res.items();
+        assertThat(items.get(0).cancellable()).isFalse();
+        assertThat(items.get(0).cancelDeadline()).isEqualTo(at(TODAY.atTime(8, 30)));
+        assertThat(items.get(1).cancellable()).isTrue();
+        assertThat(items.get(1).cancelDeadline()).isEqualTo(at(TODAY.atTime(11, 0)));
+        assertThat(items.get(2).hasRecord()).isTrue();
+        assertThat(items.get(2).cancellable()).isFalse();
+        assertThat(items.get(2).cancelDeadline()).isNull();
+        // Người được đặt hộ ngoài tài khoản: không xem bệnh án (AC-10), quan hệ BOOKED_FOR, vẫn hủy được lịch sắp tới
+        assertThat(items.get(3).relation()).isEqualTo("BOOKED_FOR");
+        assertThat(items.get(3).hasRecord()).isFalse();
+        assertThat(items.get(4).cancellable()).isTrue();
+    }
+
+    @Test
+    void emptyAccountHasNoPeopleNoItems() {
+        when(patients.byOwner(ME)).thenReturn(List.of());
+        when(appointments.findMyRows(any(), any())).thenReturn(List.of());
+        MyAppointments res = service.myAppointments(ME);
+        assertThat(res.people()).isEmpty();
+        assertThat(res.items()).isEmpty();
+    }
+
+    // ---------- Hỗ trợ ----------
+
+    private static OffsetDateTime at(LocalDateTime t) {
+        return t.atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime();
+    }
+
+    private static Appointment booked(Long patientId, OffsetDateTime startAt) {
+        Appointment a = new Appointment();
+        a.setId(1L);
+        a.setPatientId(patientId);
+        a.setVisitDate(startAt == null ? TODAY : startAt.toLocalDate());
+        a.setWorkShiftId(2L);
+        a.setStartAt(startAt);
+        a.setStatus(Appointment.Status.BOOKED);
+        return a;
+    }
+
+    private static MyAppointmentView view(Long id, String status, boolean owned, LocalDateTime start, String shiftStart,
+                                          boolean hasRecord) {
+        MyAppointmentView v = mock(MyAppointmentView.class);
+        when(v.getId()).thenReturn(id);
+        when(v.getStatus()).thenReturn(status);
+        when(v.getOwned()).thenReturn(owned);
+        when(v.getHasRecord()).thenReturn(hasRecord);
+        when(v.getRelation()).thenReturn("SELF");
+        when(v.getPatientId()).thenReturn(44L);
+        when(v.getPatientName()).thenReturn("Mẫu");
+        LocalDate date = start == null ? TODAY : start.toLocalDate();
+        when(v.getVisitDate()).thenReturn(date.toString());
+        when(v.getStartAt()).thenReturn(start == null ? null : at(start).toInstant());
+        when(v.getWorkShiftStart()).thenReturn(shiftStart == null ? "07:00" : shiftStart);
+        return v;
+    }
+
+    private static PatientProfile profile(Long id, String relation, String name) {
+        return new PatientProfile(id, "BN" + id, relation, name, null, null, null, "0912000111", null, null, null, null,
+                null, "APP", null, null);
+    }
+
+    private static void assertCode(Runnable action, String code) {
+        assertThatThrownBy(action::run).isInstanceOf(ApiException.class).extracting("code").isEqualTo(code);
+    }
+}

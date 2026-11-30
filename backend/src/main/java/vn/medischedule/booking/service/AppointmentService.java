@@ -16,7 +16,11 @@ import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.CheckInRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.DoctorQueueCard;
 import vn.medischedule.booking.dto.AppointmentDtos.GuestBookingRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.MyAppointment;
+import vn.medischedule.booking.dto.AppointmentDtos.MyAppointments;
+import vn.medischedule.booking.dto.AppointmentDtos.MyPerson;
 import vn.medischedule.booking.dto.AppointmentDtos.NewPatient;
+import vn.medischedule.booking.dto.AppointmentDtos.PatientCancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientBookingRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.QueueItem;
 import vn.medischedule.booking.dto.AppointmentDtos.ReassignRequest;
@@ -29,12 +33,14 @@ import vn.medischedule.booking.dto.AppointmentDtos.WebBookingResponse;
 import vn.medischedule.booking.repository.AppointmentRepository;
 import vn.medischedule.booking.repository.AppointmentRepository.AppointmentRowView;
 import vn.medischedule.booking.repository.AppointmentRepository.DoctorShiftCountView;
+import vn.medischedule.booking.repository.AppointmentRepository.MyAppointmentView;
 import vn.medischedule.booking.repository.AppointmentRepository.QueueRowView;
 import vn.medischedule.clinic.dto.ClinicDtos.BookingDoctorInfo;
 import vn.medischedule.clinic.dto.ClinicDtos.DoctorOption;
 import vn.medischedule.clinic.service.ClinicCatalogService;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
+import vn.medischedule.patient.dto.PatientDtos.PatientProfile;
 import vn.medischedule.patient.service.PatientService;
 import vn.medischedule.schedule.dto.ScheduleDtos.ClinicShift;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
@@ -55,6 +61,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -77,6 +84,11 @@ public class AppointmentService {
     static final int MAX_PAGE_SIZE = 100;
     static final String MAX_PENDING_KEY = "booking.max_pending_per_phone";
     static final int MAX_PENDING_DEFAULT = 2;
+    static final String CANCEL_BEFORE_KEY = "booking.cancel_before_hours";
+    static final int CANCEL_BEFORE_DEFAULT = 2;
+    /** Tab Đã qua / Đã hủy của "Lịch hẹn của tôi" chỉ lấy lịch trong 24 tháng gần nhất (GĐ-13). */
+    static final int MY_HISTORY_MONTHS = 24;
+    static final String BOOKED_FOR = "BOOKED_FOR";
     static final String WAIT_WARNING_KEY = "queue.wait_warning_minutes";
     static final int WAIT_WARNING_DEFAULT = 30;
     static final long ENDING_SOON_MINUTES = 30;
@@ -197,7 +209,7 @@ public class AppointmentService {
             return patients.findOrCreateAtReception(np.fullName(), phone, np.dateOfBirth(), np.gender());
         };
         return row(place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), req.startTime(),
-                phone, Appointment.Channel.STAFF, staffUserId, null), patient));
+                phone, Appointment.Channel.STAFF, staffUserId, null, null), patient));
     }
 
     // ---------- Khách / bệnh nhân tự đặt trên trang chủ ----------
@@ -206,13 +218,14 @@ public class AppointmentService {
     public WebBookingResponse createByGuest(GuestBookingRequest req) {
         String phone = req.phone().trim();
         Long id = place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), null, phone,
-                Appointment.Channel.GUEST, null, req.symptoms()), () -> patients.findOrCreateGuest(req.fullName(), phone));
+                Appointment.Channel.GUEST, null, req.symptoms(), null), () -> patients.findOrCreateGuest(req.fullName(), phone));
         return webRow(id);
     }
 
     /**
      * Bệnh nhân đã đăng nhập, kênh WEB. Cho mình: hồ sơ SELF, họ tên/SĐT lấy từ tài khoản. Cho người khác: hồ sơ theo
-     * họ tên + SĐT người khám, không gắn tài khoản (GĐ-02); giới hạn lịch chờ tính theo SĐT người khám.
+     * họ tên + SĐT người khám, không gắn tài khoản (GĐ-02); giới hạn lịch chờ tính theo SĐT người khám. Lịch ghi
+     * bookedByUserId để hiện trong "Lịch hẹn của tôi" của tài khoản (AC-14).
      */
     public WebBookingResponse createByPatient(Long userId, PatientBookingRequest req) {
         String phone;
@@ -229,7 +242,7 @@ public class AppointmentService {
             patient = () -> patients.findOrCreateSelf(userId, me.fullName(), phone);
         }
         Long id = place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), null, phone,
-                Appointment.Channel.WEB, null, req.symptoms()), patient);
+                Appointment.Channel.WEB, null, req.symptoms(), userId), patient);
         return webRow(id);
     }
 
@@ -303,6 +316,7 @@ public class AppointmentService {
         a.setBookerPhone(phone);
         a.setChannel(d.channel());
         a.setCreatedByUserId(d.createdByUserId());
+        a.setBookedByUserId(d.bookedByUserId());
         a.setSymptoms(d.symptoms() == null || d.symptoms().isBlank() ? null : d.symptoms().trim());
         a = saveFlushCatchingSlotTaken(a);
         return a.getId();
@@ -531,8 +545,122 @@ public class AppointmentService {
         }
         a.setStatus(Appointment.Status.CANCELLED);
         a.setCancelReason(req.reason().trim());
+        a.setCancelledAt(OffsetDateTime.now(clock));
         appointments.flush();
         return row(id);
+    }
+
+    // ---------- Khu bệnh nhân: Lịch hẹn của tôi ----------
+
+    /**
+     * Lịch của mọi hồ sơ thuộc tài khoản + lịch tài khoản đã đặt trên web cho người khác (AC-04). Sắp tới lấy hết,
+     * đã qua / đã hủy lấy 24 tháng. Web lọc theo người khám và chia tab.
+     */
+    @Transactional(readOnly = true)
+    public MyAppointments myAppointments(Long userId) {
+        int hours = cancelBeforeHours();
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        List<MyAppointment> items = appointments.findMyRows(userId, LocalDate.now(clock).minusMonths(MY_HISTORY_MONTHS))
+                .stream().map(v -> toMine(v, hours, now)).toList();
+
+        Map<Long, MyPerson> people = new LinkedHashMap<>();
+        for (PatientProfile p : patients.byOwner(userId)) {
+            people.put(p.id(), new MyPerson(p.id(), p.fullName(), p.relation()));
+        }
+        for (MyAppointment a : items) {
+            if (BOOKED_FOR.equals(a.relation())) {
+                people.putIfAbsent(a.patientId(), new MyPerson(a.patientId(), a.patientName(), BOOKED_FOR));
+            }
+        }
+        return new MyAppointments(hours, List.copyOf(people.values()), items);
+    }
+
+    /**
+     * Bệnh nhân tự hủy. Thứ tự kiểm bắt buộc (TL Action Item 4): khóa dòng → phạm vi (404, không lộ lịch của tài khoản
+     * khác) → trạng thái (409 NOT_CANCELLABLE) → hạn giờ (409 CANCEL_TOO_LATE). Lễ tân dùng {@link #cancel}.
+     */
+    public MyAppointment cancelByPatient(Long userId, Long id, PatientCancelRequest req) {
+        Appointment a = appointments.lockById(id).orElseThrow(AppointmentService::myNotFound);
+        if (!userId.equals(a.getBookedByUserId()) && !patients.isOwnedBy(a.getPatientId(), userId)) {
+            throw myNotFound();
+        }
+        if (a.getStatus() != Appointment.Status.BOOKED) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_CANCELLABLE", "Lịch đã thay đổi trạng thái, vui lòng tải lại");
+        }
+        int hours = cancelBeforeHours();
+        LocalTime shiftStart = a.getStartAt() == null ? schedule.shiftInfo(a.getWorkShiftId()).startTime() : null;
+        OffsetDateTime deadline = cancelDeadline(a.getVisitDate(), a.getStartAt(), shiftStart, hours);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        if (deadline == null || now.isAfter(deadline)) {
+            throw new ApiException(HttpStatus.CONFLICT, "CANCEL_TOO_LATE", tooLateMessage(hours));
+        }
+        a.setStatus(Appointment.Status.CANCELLED);
+        a.setCancelReason(req.reason().trim());
+        a.setCancelledAt(now);
+        appointments.flush();
+        return appointments.findMyRow(userId, id).map(v -> toMine(v, hours, now)).orElseThrow(AppointmentService::myNotFound);
+    }
+
+    /** Dòng lịch hẹn cho hồ sơ khám (module emr kiểm quyền sở hữu sau đó). */
+    @Transactional(readOnly = true)
+    public Optional<AppointmentRow> rowForRecord(Long appointmentId) {
+        return appointments.findRow(appointmentId).map(AppointmentService::toRow);
+    }
+
+    /** Mã lịch Đã đặt của hồ sơ vào đúng ngày (AC-34), rỗng nếu chưa có. */
+    @Transactional(readOnly = true)
+    public Optional<String> bookedCodeOn(Long patientId, LocalDate date) {
+        return appointments.findFirstByPatientIdAndVisitDateAndStatusOrderByIdAsc(patientId, date,
+                Appointment.Status.BOOKED).map(Appointment::getBookingCode);
+    }
+
+    /**
+     * Hạn tự hủy — hàm duy nhất cho cả danh sách và API hủy (TL Action Item 3): mốc − hours. Mốc = giờ hẹn nếu đã xếp,
+     * ngược lại giờ bắt đầu buổi của ngày khám theo giờ phòng khám (GĐ-04). Thiếu cả hai thì null (không hủy được).
+     */
+    static OffsetDateTime cancelDeadline(LocalDate visitDate, OffsetDateTime startAt, LocalTime shiftStart, int hours) {
+        OffsetDateTime anchor;
+        if (startAt != null) {
+            anchor = startAt.atZoneSameInstant(CLINIC_ZONE).toOffsetDateTime();
+        } else if (visitDate != null && shiftStart != null) {
+            anchor = visitDate.atTime(shiftStart).atZone(CLINIC_ZONE).toOffsetDateTime();
+        } else {
+            return null;
+        }
+        return anchor.minusHours(hours);
+    }
+
+    static String tooLateMessage(int hours) {
+        return "Chỉ hủy được trước giờ hẹn %d giờ. Vui lòng gọi phòng khám.".formatted(hours);
+    }
+
+    private int cancelBeforeHours() {
+        return settings.intValue(CANCEL_BEFORE_KEY, CANCEL_BEFORE_DEFAULT);
+    }
+
+    private static ApiException myNotFound() {
+        return ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lịch hẹn không tồn tại");
+    }
+
+    private static MyAppointment toMine(MyAppointmentView v, int hours, OffsetDateTime now) {
+        boolean owned = Boolean.TRUE.equals(v.getOwned());
+        String status = v.getStatus();
+        LocalDate visitDate = LocalDate.parse(v.getVisitDate());
+        OffsetDateTime startAt = clinicTime(v.getStartAt());
+        OffsetDateTime deadline = null;
+        boolean cancellable = false;
+        if (Appointment.Status.BOOKED.name().equals(status)) {
+            LocalTime shiftStart = v.getWorkShiftStart() == null ? null : LocalTime.parse(v.getWorkShiftStart());
+            deadline = cancelDeadline(visitDate, startAt, shiftStart, hours);
+            cancellable = deadline != null && !now.isAfter(deadline);
+        }
+        return new MyAppointment(v.getId(), v.getBookingCode(), visitDate, v.getWorkShiftName(),
+                v.getWorkShiftStart(), v.getWorkShiftEnd(), startAt, status, v.getChannel(),
+                Boolean.TRUE.equals(v.getDesignated()), v.getDesignationFee(), v.getDoctorName(), v.getSpecialtyName(),
+                v.getRoomName(), v.getQueueNumber(), clinicTime(v.getCheckedInAt()), v.getSymptoms(),
+                v.getCancelReason(), clinicTime(v.getCancelledAt()), clinicTime(v.getCreatedAt()), v.getPatientId(),
+                v.getPatientName(), owned ? v.getRelation() : BOOKED_FOR,
+                owned && Boolean.TRUE.equals(v.getHasRecord()), cancellable, deadline);
     }
 
     /** Đổi bác sĩ cùng buổi hôm nay cho bệnh nhân đang CHECKED_IN; cấp STT mới ở cuối hàng đợi bác sĩ đích (AC-19, AC-20). */
@@ -712,7 +840,8 @@ public class AppointmentService {
 
     /** Dữ liệu một lịch cần lưu; startTime null + có bác sĩ = tự xếp giờ trống sớm nhất. */
     private record Draft(LocalDate date, Long workShiftId, Long specialtyId, Long doctorUserId, LocalTime startTime,
-                         String phone, Appointment.Channel channel, Long createdByUserId, String symptoms) {}
+                         String phone, Appointment.Channel channel, Long createdByUserId, String symptoms,
+                         Long bookedByUserId) {}
 
     /** Kiểm ngày, buổi, phân ca và thông tin bác sĩ dùng chung cho lưới giờ và đặt hộ. */
     private Context context(LocalDate date, Long workShiftId, Long doctorUserId) {

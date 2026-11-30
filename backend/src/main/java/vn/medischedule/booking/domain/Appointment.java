@@ -106,8 +106,17 @@ public class Appointment {
     /** Lý do hủy. */
     private String cancelReason;
 
+    /** Thời điểm hủy (lễ tân hoặc bệnh nhân); NULL với lịch chưa hủy hoặc hủy trước khi có cột này. */
+    private OffsetDateTime cancelledAt;
+
     /** users.id nhân viên đặt hộ; NULL = khách tự đặt. */
     private Long createdByUserId;
+
+    /**
+     * users.id tài khoản bệnh nhân đã đặt lịch trên web (cho mình hoặc người khác); NULL với khách, lễ tân, vãng lai.
+     * Lịch có cột này hiện trong "Lịch hẹn của tôi" của tài khoản đó.
+     */
+    private Long bookedByUserId;
 
     /** Thời điểm đặt lịch. */
     @CreationTimestamp
