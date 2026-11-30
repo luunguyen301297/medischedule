@@ -3,6 +3,7 @@ package vn.medischedule.booking.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.medischedule.auth.service.AuthService;
+import vn.medischedule.billing.service.PriceListService;
 import vn.medischedule.booking.domain.Appointment;
 import vn.medischedule.auth.dto.AuthDtos.UserResponse;
 import vn.medischedule.booking.dto.AppointmentDtos.BookingFor;
@@ -25,6 +26,7 @@ import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
 import vn.medischedule.schedule.service.WorkScheduleService;
 import vn.medischedule.system.service.SystemSettingService;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -50,7 +52,12 @@ class AppointmentServiceTest {
     PatientService patients = mock(PatientService.class);
     SystemSettingService settings = mock(SystemSettingService.class);
     AuthService auth = mock(AuthService.class);
-    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth);
+    PriceListService prices = mock(PriceListService.class);
+    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth, prices);
+
+    {
+        when(prices.designationFee(any())).thenReturn(BigDecimal.ZERO);
+    }
 
     static final LocalDate TODAY = LocalDate.of(2026, 11, 28);
     static final String PHONE = "0912000111";
@@ -167,6 +174,7 @@ class AppointmentServiceTest {
         verify(catalog, never()).bookingDoctor(any());
         verify(appointments).saveAndFlush(argThat(a -> a.getDoctorId() == null && a.getShiftId() == null
                 && a.getStartAt() == null && !a.isDesignated() && a.getSpecialtyId() == 3L
+                && a.getDesignationFee().signum() == 0
                 && a.getVisitDate().equals(TODAY.plusDays(1)) && a.getWorkShiftId() == 1L));
     }
 
@@ -185,8 +193,11 @@ class AppointmentServiceTest {
         assertCode(() -> service.createByStaff(5L, request(TODAY.plusDays(1), null, 77L, null)), "SLOT_REQUIRED");
 
         when(patients.requireActive(77L)).thenReturn(new PatientLite(77L, "BN000077", "Nguyễn A", null, null, PHONE));
+        when(prices.designationFee(3L)).thenReturn(BigDecimal.valueOf(100_000));
         service.createByStaff(5L, request(TODAY.plusDays(1), LocalTime.of(7, 30), 77L, null));
-        verify(appointments).saveAndFlush(argThat(a -> a.isDesignated() && a.getSpecialtyId() == 3L));
+        // Lễ tân đặt hộ theo bác sĩ khách chọn: phí chốt theo khoa bác sĩ (price-list AC-12)
+        verify(appointments).saveAndFlush(argThat(a -> a.isDesignated() && a.getSpecialtyId() == 3L
+                && a.getDesignationFee().compareTo(BigDecimal.valueOf(100_000)) == 0));
     }
 
     @Test

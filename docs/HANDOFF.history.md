@@ -1118,3 +1118,37 @@ Admin thêm/xem/xoá ảnh, PDF chứng chỉ và bằng cấp nhân viên (MinI
 - 2026-11-30 dev nit (sau CR LGTM): ImageThumb hiện ô lỗi khi tải blob hỏng; documentsApi.fileBlob đọc body lỗi Blob thành JSON (errorMessage đúng); tab PDF đặt opener=null; FileController.get chặn key không bắt đầu site/ hoặc chứa .. (404 FILE_NOT_FOUND) + FileControllerTest 2. Unit 45/45 xanh, typecheck sạch. ClinicCatalogIntegrationTest trên qa_staff_credentials (tạo lại): context lên, validate schema qua (gồm staff_document); 32 lỗi ở clean() có sẵn — DELETE FROM shift vướng FK appointment từ dữ liệu mock migration, không do task này. Chưa commit.
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Cài đặt > Bảng giá: giá dịch vụ khám + phí chỉ định bác sĩ theo khoa, áp vào đặt lịch (`price-list`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 4p | 0p | 4p |
+| tl-review | 1p | 0p | 1p |
+| dev | 15p | 0p | 15p |
+| qa-run | 1p | 0p | 1p |
+| **Cộng** | 23p | 0p | 23p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/price-list-ba-spec.md |
+| Tech Design | ⬜ | docs/design/price-list-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | docs/reviews/design-review-price-list.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/price-list-api-spec.md (khi needs_api_detail) |
+| DB Migration | ✅ | backend/src/main/resources/db/migration/V28__service_price_list.sql (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/price-list-ux-spec.md (không bắt buộc) |
+| Test cases | ✅ | docs/tests/price-list-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+- 2026-11-30 dev+review+qa: BE billing (PriceListService, /api/admin/services, /api/public/designation-fees), V28, booking gán designationFee; FE admin/pricing + phí trong BookingWidget/RescheduleDialog/BookingCreateDialog. Code review LGTM. Unit test xanh, typecheck sạch, QA UI/API trên qa_price_list đạt (docs/tests/price-list-test-cases.md).

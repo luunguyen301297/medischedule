@@ -3,6 +3,7 @@ import BookingPage from './booking/BookingPage'
 import HomepageSettingsPage from './homepage/HomepageSettingsPage'
 import ComingSoonPage from './placeholder/ComingSoonPage'
 import AdminLayout from './layout/AdminLayout'
+import PriceListPage from './pricing/PriceListPage'
 import ReceptionPage from './reception/ReceptionPage'
 import SpecialtyPage from './specialty/SpecialtyPage'
 import StaffPage from './staff/StaffPage'
@@ -24,6 +25,7 @@ export default function AdminRoutes() {
         <Route path="homepage" element={<HomepageSettingsPage />} />
         <Route path="specialties" element={<SpecialtyPage />} />
         <Route path="work-shifts" element={<WorkShiftPage />} />
+        <Route path="prices" element={<PriceListPage />} />
         <Route path="work-schedule" element={<WorkSchedulePage />} />
       </Route>
     </Routes>

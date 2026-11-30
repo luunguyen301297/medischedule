@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.medischedule.auth.dto.AuthDtos.UserResponse;
 import vn.medischedule.auth.service.AuthService;
+import vn.medischedule.billing.service.PriceListService;
 import vn.medischedule.booking.domain.Appointment;
 import vn.medischedule.booking.dto.AppointmentDtos.AppointmentRow;
 import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
@@ -110,6 +111,7 @@ public class AppointmentService {
     private final PatientService patients;
     private final SystemSettingService settings;
     private final AuthService auth;
+    private final PriceListService prices;
 
     /** Đổi được trong test. */
     Clock clock = Clock.system(CLINIC_ZONE);
@@ -302,6 +304,8 @@ public class AppointmentService {
             a.setSpecialtyId(c.doctor.specialtyId());
             a.setStartAt(date.atTime(time).atZone(CLINIC_ZONE).toOffsetDateTime());
             a.setDesignated(true);
+            // Phí chốt theo khoa của bác sĩ, không theo khoa lọc trong form (price-list AC-11, AC-12, AC-16)
+            a.setDesignationFee(prices.designationFee(c.doctor.specialtyId()));
         } else {
             // Không chọn bác sĩ: lịch chưa xếp (đổi lịch từ lịch có bác sĩ thì bỏ ca khám, bác sĩ, giờ cũ)
             WorkShiftResponse ws = checkDateAndShift(date, workShiftId);
@@ -317,11 +321,10 @@ public class AppointmentService {
             a.setStartAt(null);
             a.setDesignated(false);
             a.setSpecialtyId(specialtyId);
+            a.setDesignationFee(BigDecimal.ZERO);
         }
         a.setVisitDate(date);
         a.setWorkShiftId(workShiftId);
-        // Phụ phí chỉ định tính theo quy tắc đặt mới lúc xếp (chưa có bảng giá → 0) — spec đổi lịch GĐ-05
-        a.setDesignationFee(BigDecimal.ZERO);
     }
 
     /**
@@ -823,6 +826,8 @@ public class AppointmentService {
         a.setDoctorId(c.doctor.staffId());
         a.setSpecialtyId(c.doctor.specialtyId());
         a.setQueueNumber(nextQueue);
+        // Phòng khám đổi bác sĩ thì không thu phụ phí chỉ định (price-list AC-13)
+        a.setDesignationFee(BigDecimal.ZERO);
         saveFlushCatchingSlotTaken(a);
         return row(id);
     }

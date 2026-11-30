@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Empty, Form, Input, Modal, Radio, Select, Spin, type RefSelectProps } from 'antd'
 import dayjs from 'dayjs'
+import { useDesignationFee, vnd } from '@/features/landing'
 import { errorCode, errorMessage } from '@/shared/api/http'
 import { useEffect, useRef, useState } from 'react'
 import { receptionApi, type StaffBookingRequest } from './api'
@@ -159,6 +160,8 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
   }
 
   const doctorName = doctors.data?.find((d) => d.userId === doctorUserId)?.fullName
+  // Lễ tân báo khách phụ phí theo khoa bác sĩ khách chọn (price-list AC-19)
+  const fee = useDesignationFee(doctors.data?.find((d) => d.userId === doctorUserId)?.specialtyId)
   const shift = shifts.data?.find((s) => s.id === workShiftId)
   const specialtyName = specialties.data?.find((s) => s.id === specialtyId)?.name
   const day = date ? dayjs(date).format('DD/MM') : ''
@@ -262,7 +265,11 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
               options={specialties.data?.map((s) => ({ value: s.id, label: s.name }))}
             />
           </Form.Item>
-          <Form.Item name="doctorUserId" label="Bác sĩ khách chỉ định">
+          <Form.Item
+            name="doctorUserId"
+            label="Bác sĩ khách chỉ định"
+            extra={fee > 0 ? `Phụ phí chỉ định: ${vnd(fee)}` : undefined}
+          >
             <Select
               id="booking-doctor-pick"
               {...doctorDropdown}
