@@ -46,3 +46,17 @@ export const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`
 
 /** Đường dẫn form đặt lịch hiện có ở trang chủ (LandingLayout cuộn tới #dat-lich) */
 export const BOOKING_PATH = '/#dat-lich'
+
+/**
+ * Được đánh giá lượt khám đến hết ngày (ngày khám + 30). Trùng hằng số VisitReviewService.REVIEW_WINDOW_DAYS ở
+ * backend (nguồn sự thật, chặn cả khi gọi API trực tiếp) — đổi thì đổi cả hai.
+ */
+export const REVIEW_WINDOW_DAYS = 30
+
+/** Còn trong hạn đánh giá theo ngày lịch của máy người xem; chỉ để ẩn/hiện nút, server vẫn kiểm lại. */
+export const canReview = (visitDate: string, now: Date = new Date()) => {
+  const [y, m, d] = visitDate.slice(0, 10).split('-').map(Number)
+  const deadline = new Date(y, m - 1, d + REVIEW_WINDOW_DAYS)
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  return today <= deadline
+}

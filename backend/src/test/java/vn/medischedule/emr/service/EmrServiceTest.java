@@ -11,6 +11,7 @@ import vn.medischedule.emr.domain.MedicalRecord;
 import vn.medischedule.emr.dto.EmrDtos.LabValue;
 import vn.medischedule.emr.dto.EmrDtos.PatientHistory;
 import vn.medischedule.emr.dto.EmrDtos.RecordDetail;
+import vn.medischedule.emr.dto.EmrDtos.ReviewableVisit;
 import vn.medischedule.emr.repository.LabOrderRepository;
 import vn.medischedule.emr.repository.LabOrderRepository.LabOrderView;
 import vn.medischedule.emr.repository.MedicalRecordRepository;
@@ -165,6 +166,37 @@ class EmrServiceTest {
         assertThat(service.history(ME).profile()).isNull();
     }
 
+    // ---------- Đánh giá lượt khám (visit-review AC-12, TL Action Item 2) ----------
+
+    @Test
+    void reviewableVisitReturnsSnapshotForDoneSignedVisit() {
+        when(records.findById(APPT)).thenReturn(Optional.of(record(OffsetDateTime.now())));
+        when(appointments.doctorStaffId(APPT)).thenReturn(Optional.of(300L));
+        ReviewableVisit v = service.reviewableVisit(ME, APPT);
+        assertThat(v.appointmentId()).isEqualTo(APPT);
+        assertThat(v.patientId()).isEqualTo(44L);
+        assertThat(v.doctorStaffId()).isEqualTo(300L);
+        assertThat(v.visitDate()).isEqualTo(TODAY.minusDays(5));
+    }
+
+    @Test
+    void reviewableVisitRejectsVisitNotDone() {
+        when(records.findById(APPT)).thenReturn(Optional.of(record(OffsetDateTime.now())));
+        when(appointments.rowForRecord(APPT)).thenReturn(Optional.of(row(44L, "IN_PROGRESS")));
+        assertCode(() -> service.reviewableVisit(ME, APPT), "RECORD_NOT_FOUND");
+        // detail không đổi hành vi: vẫn xem được bệnh án đã ký dù lịch chưa DONE
+        assertThat(service.detail(ME, APPT).visit().appointmentId()).isEqualTo(APPT);
+    }
+
+    @Test
+    void reviewableVisitRejectsUnsignedOrOtherAccount() {
+        when(records.findById(APPT)).thenReturn(Optional.of(record(null)));
+        assertCode(() -> service.reviewableVisit(ME, APPT), "RECORD_NOT_FOUND");
+        when(records.findById(APPT)).thenReturn(Optional.of(record(OffsetDateTime.now())));
+        when(appointments.rowForRecord(APPT)).thenReturn(Optional.of(row(99L)));
+        assertCode(() -> service.reviewableVisit(ME, APPT), "RECORD_NOT_FOUND");
+    }
+
     // ---------- File kết quả ----------
 
     @Test
@@ -205,8 +237,12 @@ class EmrServiceTest {
     }
 
     private static AppointmentRow row(Long patientId) {
+        return row(patientId, "DONE");
+    }
+
+    private static AppointmentRow row(Long patientId, String status) {
         return new AppointmentRow(APPT, "MAU24AAA", TODAY.minusDays(5), 1L, "Sáng", "07:00", "11:30", null, null,
-                "DONE", "WEB", false, patientId, "BN000044", "Mẫu", "0912000111", null, 100L, "BS A", 3L, "Nội",
+                status, "WEB", false, patientId, "BN000044", "Mẫu", "0912000111", null, 100L, "BS A", 3L, "Nội",
                 "P101", (short) 3, null, null, null, null, null, (short) 0);
     }
 

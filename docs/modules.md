@@ -24,7 +24,7 @@ vi ghi ở `package-info.java`. Module khác chỉ gọi qua service, không dù
 | `emr` | `medical_record`, `lab_order` | D1, D5, P3 | Có code (chỉ đọc cho bệnh nhân): Lịch sử khám, Hồ sơ một lượt khám, file kết quả xét nghiệm (`/api/patient/records`); gọi booking / patient / pharmacy / storage |
 | `pharmacy` | `drug`, `drug_batch`, `prescription`, `prescription_item` | D2, DS1–DS3, A2 | Có code: đọc đơn thuốc đã ký / đã phát của lượt khám (`PrescriptionService.forAppointment`, emr gọi) |
 | `billing` | `service` (MedicalService), `invoice`, `invoice_item` | R2, A2, DS3 | Mới có entity |
-| `aftercare` | `feedback`, `care_plan`, `health_measurement` | P5, P6, D6, A6 | Mới có entity |
+| `aftercare` | `feedback`, `care_plan`, `health_measurement` | P5, P6, D6, A6 | Có code: đánh giá lượt khám của bệnh nhân (`/api/patient/visit-reviews`) |
 | `commission` | `commission_policy`, `doctor_commission` | A5, D7 | Mới có entity |
 | `notification` | `notification` | P1, P4, R3 (gửi Push / Zalo / SMS) | Mới có entity |
 | `system` | `system_setting`, `audit_log` | A4 | Mới có entity |
@@ -40,7 +40,7 @@ Chia theo vai trò, mỗi khu một thư mục `features/<khu>` export route t�
 |---|---|---|---|
 | Khách (chưa đăng nhập) | `features/landing` | cms, booking, clinic | Có code: trang giới thiệu, BookingWidget |
 | Mọi vai trò | `features/auth`, `features/home` | auth | Có code: đăng nhập, đăng ký, trang sau đăng nhập |
-| Khách & Bệnh nhân | `features/patient` (`/me/*`) | patient, booking, emr, aftercare, ai, notification | Có code: Lịch hẹn của tôi (xem, tự hủy), Lịch sử khám, Hồ sơ khám (chỉ đọc) |
+| Khách & Bệnh nhân | `features/patient` (`/me/*`) | patient, booking, emr, aftercare, ai, notification | Có code: Lịch hẹn của tôi (xem, tự hủy), Lịch sử khám (kèm đánh giá lượt khám), Hồ sơ khám (chỉ đọc) |
 | Bác sĩ | `features/doctor` | schedule, booking, emr, pharmacy, aftercare, commission, ai | Chưa tạo |
 | Lễ tân | `features/admin/booking`, `features/admin/reception` | booking, patient, schedule, clinic | Có code: Lịch hẹn (`/admin/bookings`) & Tiếp đón check-in, vãng lai, hàng đợi, yêu cầu bác sĩ (`/admin/reception`) |
 | Dược sĩ | `features/pharmacy` | pharmacy, billing | Chưa tạo |

@@ -714,6 +714,12 @@ public class AppointmentService {
         return appointments.findRow(appointmentId).map(AppointmentService::toRow);
     }
 
+    /** staff.id bác sĩ phụ trách lượt khám (module aftercare ghi vào đánh giá); rỗng nếu chưa xếp bác sĩ. */
+    @Transactional(readOnly = true)
+    public Optional<Long> doctorStaffId(Long appointmentId) {
+        return appointments.findById(appointmentId).map(Appointment::getDoctorId);
+    }
+
     /** Mã lịch Đã đặt của hồ sơ vào đúng ngày (AC-34), rỗng nếu chưa có. */
     @Transactional(readOnly = true)
     public Optional<String> bookedCodeOn(Long patientId, LocalDate date) {

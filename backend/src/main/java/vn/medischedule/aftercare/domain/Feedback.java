@@ -32,8 +32,17 @@ public class Feedback {
     /** appointment.id; mỗi lượt khám một phiếu. */
     private Long appointmentId;
 
-    /** Điểm sẵn sàng giới thiệu (0–10). */
-    private short nps;
+    /** patient.id; ghi lúc gửi đánh giá lượt khám. */
+    private Long patientId;
+
+    /** staff.id bác sĩ phụ trách lượt khám, ghi lúc gửi (NULL nếu lượt khám không có bác sĩ). */
+    private Long doctorId;
+
+    /** Điểm sẵn sàng giới thiệu (0–10); NULL với đánh giá lượt khám (V31). */
+    private Short nps;
+
+    /** Điểm dịch vụ phòng khám nói chung (1–5) của đánh giá lượt khám. */
+    private Short scoreService;
 
     /** Điểm tiếp đón (1–5). */
     private Short scoreReception;

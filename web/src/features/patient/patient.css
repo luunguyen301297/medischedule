@@ -80,8 +80,6 @@
 /* Lịch sử khám */
 .pt-split { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
 .pt-split-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
-.pt-filters { padding: 16px 20px; display: flex; gap: 16px; flex-wrap: wrap; }
-.pt-field { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--ms-ink-soft); }
 .pt-year { margin: 8px 0 0; font-size: 18px; font-weight: 700; }
 .pt-visit { display: flex; gap: 12px 20px; padding: 20px 24px; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--ms-border); }
 .pt-visit:first-child { border-top: 0; }
@@ -97,6 +95,13 @@
   display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 14px;
   border: 1px solid var(--ms-border); background: var(--ms-surface); font-size: 13px; color: var(--ms-ink-soft);
 }
+/* Đánh giá lượt khám (chỉ đọc) */
+.pt-review { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px; border-radius: 8px; background: var(--ms-primary-tint); }
+.pt-review-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ms-ink-soft); }
+.pt-review-row > span:first-child { min-width: 64px; }
+.pt-review .ant-rate { font-size: 16px; }
+.pt-review-comment { margin: 4px 0 0; font-size: 14px; color: var(--ms-ink); white-space: pre-line; overflow-wrap: anywhere; }
+.pt-visit-act { display: flex; gap: 8px; flex-wrap: wrap; }
 .pt-pill-warn { border-color: var(--ms-warning); color: var(--ms-warning); }
 .pt-summary { flex: 1 1 300px; padding: 24px; box-sizing: border-box; }
 .pt-summary-head { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }

@@ -1,37 +1,38 @@
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Avatar, Button, Empty, Select, Spin } from 'antd'
+import { Alert, Avatar, Button, Empty, Rate, Spin } from 'antd'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { errorMessage } from '@/shared/api/http'
-import { patientApi, type HistoryVisit, type PatientCard } from '../api'
-import { BOOKING_PATH, dmy } from '../labels'
+import { patientApi, VISIT_REVIEWS_KEY, type HistoryVisit, type PatientCard, type VisitReview } from '../api'
+import ReviewDialog from '../components/ReviewDialog'
+import { BOOKING_PATH, canReview, dmy } from '../labels'
 
-const ALL = 'all'
-
-/** "Lịch sử khám" (AC-21…AC-26): hồ sơ của tài khoản (mỗi tài khoản một hồ sơ), lượt khám có bệnh án đã ký, lọc chuyên khoa / năm. */
+/**
+ * "Lịch sử khám" (AC-21…AC-26): hồ sơ của tài khoản (mỗi tài khoản một hồ sơ), lượt khám có bệnh án đã ký, nhóm theo
+ * năm. Mỗi lượt khám được đánh giá một lần trong hạn (visit-review AC-03…AC-09).
+ */
 export default function HistoryPage() {
   const navigate = useNavigate()
-  const [specialty, setSpecialty] = useState<string>(ALL)
-  const [year, setYear] = useState<string>(ALL)
+  const [reviewing, setReviewing] = useState<HistoryVisit | null>(null)
 
   const history = useQuery({ queryKey: ['patient', 'records'], queryFn: patientApi.history })
+  // Lỗi tải đánh giá: không hiện nút lẫn khối đánh giá, không chặn danh sách.
+  const reviews = useQuery({
+    queryKey: VISIT_REVIEWS_KEY,
+    queryFn: patientApi.visitReviews,
+    enabled: !!history.data?.profile,
+  })
 
-  const visits = history.data?.visits ?? []
-  const specialtyOptions = useMemo(() => {
-    const names = [...new Set(visits.map((v) => v.specialtyName).filter((n): n is string => !!n))]
-    return [{ value: ALL, label: 'Tất cả chuyên khoa' }, ...names.map((n) => ({ value: n, label: n }))]
-  }, [visits])
-  const yearOptions = useMemo(() => {
-    const years = [...new Set(visits.map((v) => v.visitDate.slice(0, 4)))]
-    return [{ value: ALL, label: 'Tất cả' }, ...years.map((y) => ({ value: y, label: y }))]
-  }, [visits])
-  const shown = visits.filter((v) => (specialty === ALL || v.specialtyName === specialty)
-    && (year === ALL || v.visitDate.startsWith(year)))
+  const visits = history.data?.visits
   const groups = useMemo(() => {
     const m = new Map<string, HistoryVisit[]>()
-    shown.forEach((v) => m.set(v.visitDate.slice(0, 4), [...(m.get(v.visitDate.slice(0, 4)) ?? []), v]))
+    for (const v of visits ?? []) m.set(v.visitDate.slice(0, 4), [...(m.get(v.visitDate.slice(0, 4)) ?? []), v])
     return [...m.entries()] // backend đã sắp mới nhất trước
-  }, [shown])
+  }, [visits])
+  const reviewOf = useMemo(
+    () => new Map((reviews.data ?? []).map((r) => [r.appointmentId, r])),
+    [reviews.data],
+  )
 
   const book = () => navigate(BOOKING_PATH)
 
@@ -53,32 +54,30 @@ export default function HistoryPage() {
       <PageHead />
       <div className="pt-split">
         <div className="pt-split-main">
-          <form className="pt-card pt-filters" aria-label="Lọc lịch sử khám" onSubmit={(e) => e.preventDefault()}>
-            <label className="pt-field" htmlFor="ph-specialty">Chuyên khoa
-              <Select id="ph-specialty" size="large" value={specialty} onChange={setSpecialty} options={specialtyOptions} />
-            </label>
-            <label className="pt-field" htmlFor="ph-year">Năm
-              <Select id="ph-year" size="large" value={year} onChange={setYear} options={yearOptions} />
-            </label>
-          </form>
-
-          {visits.length === 0 ? (
+          {groups.length === 0 ? (
             <Empty className="pt-empty" description="Chưa có lần khám nào">
               <Button type="primary" size="large" onClick={book}>Đặt lịch khám</Button>
             </Empty>
-          ) : shown.length === 0 ? (
-            <Empty className="pt-empty" description="Không có lượt khám khớp bộ lọc" />
           ) : groups.map(([y, list]) => (
             <div key={y} className="pt-stack">
               <h2 className="pt-year">{y}</h2>
               <section className="pt-card">
-                {list.map((v) => <VisitItem key={v.appointmentId} v={v} />)}
+                {list.map((v) => (
+                  <VisitItem
+                    key={v.appointmentId}
+                    v={v}
+                    reviewsReady={reviews.isSuccess}
+                    review={reviewOf.get(v.appointmentId)}
+                    onReview={() => setReviewing(v)}
+                  />
+                ))}
               </section>
             </div>
           ))}
         </div>
         <Summary p={history.data.profile} visitCount={history.data.visitCount} last={history.data.lastVisitDate} />
       </div>
+      <ReviewDialog visit={reviewing} onClose={() => setReviewing(null)} />
     </div>
   )
 }
@@ -94,7 +93,15 @@ function PageHead() {
   )
 }
 
-function VisitItem({ v }: { v: HistoryVisit }) {
+interface VisitItemProps {
+  v: HistoryVisit
+  /** false khi danh sách đánh giá chưa tải xong hoặc lỗi: không hiện nút lẫn khối đánh giá. */
+  reviewsReady: boolean
+  review: VisitReview | undefined
+  onReview: () => void
+}
+
+function VisitItem({ v, reviewsReady, review, onReview }: VisitItemProps) {
   return (
     <article className="pt-visit">
       <span className="pt-dot" aria-hidden="true" />
@@ -113,9 +120,26 @@ function VisitItem({ v }: { v: HistoryVisit }) {
           )}
           {v.followUpDate && <span className="pt-pill pt-pill-warn">Tái khám {dmy(v.followUpDate)}</span>}
         </div>
+        {review && <ReviewView r={review} />}
       </div>
-      <Link to={`/me/records/${v.appointmentId}`} className="pt-btn-link">Xem hồ sơ</Link>
+      <div className="pt-visit-act">
+        {reviewsReady && !review && canReview(v.visitDate) && (
+          <Button size="large" onClick={onReview}>Đánh giá</Button>
+        )}
+        <Link to={`/me/records/${v.appointmentId}`} className="pt-btn-link">Xem hồ sơ</Link>
+      </div>
     </article>
+  )
+}
+
+/** Đánh giá đã gửi, chỉ đọc — không sửa / xoá (AC-08). */
+function ReviewView({ r }: { r: VisitReview }) {
+  return (
+    <div className="pt-review" aria-label="Đánh giá của bạn">
+      <div className="pt-review-row"><span>Dịch vụ</span><Rate disabled value={r.serviceScore} /></div>
+      <div className="pt-review-row"><span>Bác sĩ</span><Rate disabled value={r.doctorScore} /></div>
+      {r.comment && <p className="pt-review-comment">{r.comment}</p>}
+    </div>
   )
 }
 

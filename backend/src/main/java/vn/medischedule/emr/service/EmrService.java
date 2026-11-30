@@ -18,6 +18,7 @@ import vn.medischedule.emr.dto.EmrDtos.LabValue;
 import vn.medischedule.emr.dto.EmrDtos.PatientCard;
 import vn.medischedule.emr.dto.EmrDtos.PatientHistory;
 import vn.medischedule.emr.dto.EmrDtos.RecordDetail;
+import vn.medischedule.emr.dto.EmrDtos.ReviewableVisit;
 import vn.medischedule.emr.dto.EmrDtos.VisitInfo;
 import vn.medischedule.emr.dto.EmrDtos.VitalSigns;
 import vn.medischedule.emr.repository.LabOrderRepository;
@@ -111,6 +112,20 @@ public class EmrService {
         String type = baseType(obj.contentType());
         boolean inline = INLINE_TYPES.contains(type);
         return new LabFile(obj.bytes(), inline ? type : "application/octet-stream", inline);
+    }
+
+    /**
+     * Lượt khám nằm trong Lịch sử khám của tài khoản (bệnh án đã ký + lịch DONE, cùng điều kiện findHistoryRows) để đánh
+     * giá; sai bất kỳ điều kiện nào → 404 RECORD_NOT_FOUND (visit-review AC-12). Không sửa requireRecord vì detail /
+     * labFile đang dùng (TL Action Item 2).
+     */
+    public ReviewableVisit reviewableVisit(Long userId, Long appointmentId) {
+        Owned o = requireRecord(userId, appointmentId);
+        if (!"DONE".equals(o.row.status())) {
+            throw recordNotFound();
+        }
+        return new ReviewableVisit(o.row.id(), o.row.patientId(),
+                appointments.doctorStaffId(appointmentId).orElse(null), o.row.visitDate());
     }
 
     // ---------- Nội bộ ----------
