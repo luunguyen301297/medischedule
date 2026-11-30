@@ -73,12 +73,13 @@ migration mới) + web :5175, trình duyệt dựng sẵn. Tài khoản `benhnha
 
 | AC / TC | Luồng | KQ |
 |---|---|---|
-| AC-01 / TC-03 | Đặt hộ `Z7M7VRN6` (01/12 Sáng, Cơ xương khớp) → thẻ có "Đổi lịch" + "Còn 2 lần đổi lịch" | Đạt |
+| AC-01 / TC-03 | (Đi lại sau cập nhật UI 30/11) Đặt hộ `JK4EZUSB` (02/12 Tối) → "Đổi lịch" và "Hủy lịch" cùng một hàng (cùng `top`), cả hai bấm được; dòng phụ "Tự đổi, hủy được đến 15:30 ngày 02/12/2026" (= 17:30 − 2 giờ); không còn dòng "Còn N lần đổi lịch" | Đạt |
 | AC-05 / TC-15 | Bấm "Đổi lịch" → hộp: mã lịch, ngày, buổi, "Chưa xếp bác sĩ · Cơ xương khớp · người khám (Đặt hộ)"; chọn chuyên khoa, ngày 30/11 → 06/12 (7 ngày), buổi, bác sĩ (không bắt buộc); mặc định = lịch hiện tại | Đạt |
-| AC-09 | Không đổi gì → "Xác nhận đổi" → "Lịch mới trùng lịch hiện tại", hộp không đóng, "Còn 2 lần" giữ nguyên | Đạt |
-| AC-07/08 / TC-19 | Đổi sang 02/12 buổi Chiều → "Đã đổi lịch Z7M7VRN6: Thứ Tư 02/12/2026 · buổi chiều, phòng khám xếp bác sĩ khi bạn check-in"; thẻ cập nhật không F5, giữ mã, người khám, triệu chứng; "Còn 1 lần đổi lịch"; hạn hủy theo mốc mới (11:00 02/12) | Đạt |
-| AC-02 / TC-06 | Đổi lần 2 sang Da liễu → nút khóa (`disabled`) + "Đã đổi lịch 2 lần, không đổi thêm được. Muốn đổi, vui lòng hủy và đặt lịch mới." | Đạt |
-| AC-03 / TC-09 | Đặt hộ `X76N2R7L` hôm nay buổi Chiều 13:00 lúc 11:30 (quá mốc 11:00) → nút khóa + "Chỉ đổi được trước giờ hẹn 2 giờ. Vui lòng gọi phòng khám." | Đạt |
+| AC-09 | Không đổi gì → "Xác nhận đổi" → "Lịch mới trùng lịch hiện tại", hộp không đóng, số lần đổi không tăng | Đạt |
+| AC-07/08 / TC-19 | Đổi sang 02/12 buổi Chiều → "Đã đổi lịch Z7M7VRN6: Thứ Tư 02/12/2026 · buổi chiều, phòng khám xếp bác sĩ khi bạn check-in"; thẻ cập nhật không F5, giữ mã, người khám, triệu chứng; hạn đổi/hủy theo mốc mới (11:00 02/12) | Đạt |
+| AC-02 / TC-06 | Đổi lần 2 sang Da liễu → (sau cập nhật UI) "Đổi lịch" `disabled`, "Hủy lịch" vẫn bấm được, cùng hàng; dòng phụ "Đã đổi lịch 2 lần, không đổi thêm được; muốn đổi vui lòng hủy và đặt lịch mới." | Đạt |
+| AC-03 / TC-09 | Đặt hộ `X76N2R7L` hôm nay buổi Chiều 13:00 lúc 11:30 (quá mốc 11:00) → (sau cập nhật UI) cả hai nút `disabled`, cùng hàng; dòng phụ "Chỉ đổi, hủy được trước giờ hẹn 2 giờ. Vui lòng gọi phòng khám." | Đạt |
+| AC-16 (thẻ) | Sau cập nhật UI, 375px: ba thẻ đều có hai nút cùng hàng, cao 46px, `scrollWidth` 375 | Đạt |
 | AC-16 / TC-35 | 375×812, hộp đổi lịch `XEW7QG6Y`: 4 ô chọn một cột (cùng left 32, rộng 311), ô chọn và nút cao 46px, `scrollWidth` 375 = viewport | Đạt |
 | AC-14 / TC-30 | Hộp đổi lịch đang mở, lễ tân hủy `XEW7QG6Y` qua API, bấm xác nhận → "Lịch đã thay đổi trạng thái, vui lòng tải lại", hộp đóng, danh sách tải lại | Đạt |
 | AC-15 / TC-34 | `letan` → `/admin/bookings` lọc 30/11–02/12: dòng `Z7M7VRN6` ở 02/12 Chiều, Da liễu, "Đã đổi lịch 2 lần"; lịch chưa đổi không có nhãn | Đạt |
@@ -97,6 +98,7 @@ không thuộc diff này).
 **Dữ liệu QA để lại trên DB dev** (tài khoản `benhnhan`, đặt hộ, SĐT `097700089x`):
 - `Z7M7VRN6` — Đã đặt, 02/12 Chiều, Da liễu, đã đổi 2 lần.
 - `X76N2R7L` — Đã đặt, 30/11 Chiều (hôm nay), Cơ xương khớp.
+- `JK4EZUSB` — Đã đặt, 02/12 Tối, Cơ xương khớp (kiểm lại thẻ sau cập nhật UI).
 - `XEW7QG6Y` — Đã hủy bởi lễ tân ("Lễ tân hủy (QA chạy thật đổi lịch)").
 - Từ task trước: `B3AWBAUL`, `9JR2VTJ2` (đã hủy).
 

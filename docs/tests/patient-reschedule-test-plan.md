@@ -47,13 +47,13 @@ Ký hiệu: **U** Unit · **I** Integration (HTTP) · **M** Thủ công. **A** =
 |---|---|---|---|
 | TC-01 | U | `myAppointments` với lịch BOOKED còn hạn, count 0 / 1 / 2; lịch quá hạn; lịch CHECKED_IN | `reschedulable` = true / true / false; false; false. `rescheduleCount` trả đúng; `reschedulable` dùng cùng `cancelDeadline` với `cancellable` |
 | TC-02 | I | A đặt hộ lịch ngày mai → `GET /api/patient/appointments` | Dòng có `rescheduleCount = 0`, `reschedulable = true` |
-| TC-03 | M | Thẻ lịch Sắp tới đủ điều kiện | Nút "Đổi lịch" + dòng "Còn 2 lần đổi lịch" (sau 1 lần: "Còn 1 lần đổi lịch") |
+| TC-03 | M | Thẻ lịch Sắp tới đủ điều kiện | Nút "Đổi lịch" và "Hủy lịch" cùng một hàng, cả hai bấm được; dòng phụ "Tự đổi, hủy được đến HH:mm ngày dd/MM/yyyy"; không còn dòng "Còn N lần đổi lịch" (cập nhật UI 30/11) |
 | TC-04 | U | `rescheduleByPatient` khi `rescheduleCount = 2` | 409 `RESCHEDULE_LIMIT`; không gọi `assignSchedule`, count không đổi |
 | TC-05 | I | A đổi thành công 2 lần liên tiếp (qua HTTP) rồi đổi lần 3 | Lần 1, 2: 200, count 1 → 2; lần 3: 409 `RESCHEDULE_LIMIT`; danh sách: `reschedulable = false`, lịch giữ ngày/buổi lần 2 |
-| TC-06 | M | Thẻ lịch đã đổi 2 lần | Nút khóa + "Đã đổi lịch 2 lần, không đổi thêm được. Muốn đổi, vui lòng hủy và đặt lịch mới." |
+| TC-06 | M | Thẻ lịch đã đổi 2 lần (còn hạn) | "Đổi lịch" khóa, "Hủy lịch" vẫn bấm được; dòng phụ "Đã đổi lịch 2 lần, không đổi thêm được; muốn đổi vui lòng hủy và đặt lịch mới." |
 | TC-07 | U | Hạn đổi (`Clock` cố định, `cancel_before_hours = 2`): (a) now = deadline đúng phút; (b) deadline + 1 phút; (c) lịch chưa xếp giờ → mốc đầu buổi của lịch HIỆN TẠI; (d) lịch cũ thiếu cả `start_at` và `work_shift_id` | (a) cho đổi; (b) 409 `RESCHEDULE_TOO_LATE` message "Chỉ đổi được trước giờ hẹn 2 giờ. Vui lòng gọi phòng khám."; (c) đúng theo đầu buổi cũ (không theo ngày mới); (d) 409 `RESCHEDULE_TOO_LATE`, không 500 |
 | TC-08 | I | Đặt `booking.cancel_before_hours = 500` → A đổi lịch ngày mai | 409 `RESCHEDULE_TOO_LATE` "…500 giờ…"; danh sách `reschedulable = false`; lịch không đổi |
-| TC-09 | M | Lịch quá hạn đổi (setting lớn trên DB dev) | Nút khóa + "Chỉ đổi được trước giờ hẹn N giờ. Vui lòng gọi phòng khám." |
+| TC-09 | M | Lịch quá hạn (setting lớn trên DB dev, hoặc lịch hôm nay đã qua mốc giờ hẹn − N) | Cả "Đổi lịch" và "Hủy lịch" khóa; dòng phụ "Chỉ đổi, hủy được trước giờ hẹn N giờ. Vui lòng gọi phòng khám." |
 | TC-10 | U | Trạng thái CHECKED_IN / IN_PROGRESS / DONE / NO_SHOW / CANCELLED (thuộc tài khoản) | 409 `NOT_RESCHEDULABLE` "Lịch đã thay đổi trạng thái, vui lòng tải lại" |
 | TC-11 | U | Thứ tự kiểm (TL item 3): lịch tài khoản khác ở CHECKED_IN + count 2 + quá hạn; id không tồn tại; lịch của mình CHECKED_IN + count 2 | Hai ca đầu: 404 `APPOINTMENT_NOT_FOUND` (phạm vi trước mọi kiểm khác); ca 3: 409 `NOT_RESCHEDULABLE` (trạng thái trước số lần); `lockById` gọi đầu tiên |
 | TC-12 | I | B đổi lịch BOOKED của A; B đổi id không tồn tại; A đổi lịch NO_SHOW `MAU24AAE` của B | Cả 3: 404 cùng body; lịch không đổi |
@@ -68,7 +68,7 @@ Ký hiệu: **U** Unit · **I** Integration (HTTP) · **M** Thủ công. **A** =
 | TC-16 | I | A đặt chưa xếp bác sĩ ngày mai → đổi sang `bacsi` ngày kia, buổi X | 200: `doctorName` = bác sĩ, `designated = true`, `startAt` = giờ trống sớm nhất của bác sĩ trong buổi X (so với `GET /api/reception/slots`), `visitDate` mới; `designationFee` theo quy tắc đặt mới (0) |
 | TC-17 | U | Đổi có chọn bác sĩ / không chọn bác sĩ | Có: gọi `assignSchedule` với doctor, `designated = true`; không: `shiftId`, `doctorId`, `startAt` = null, `designated = false`, `specialtyId` theo lựa chọn |
 | TC-18 | I | A đặt có bác sĩ (giờ G) → đổi sang ngày kia không chọn bác sĩ, chọn chuyên khoa | 200: `doctorName = null`, `startAt = null`, `designated = false`, `specialtyName` mới; DB `shift_id`, `doctor_id` NULL |
-| TC-19 | M | Thành công | `message.success` nêu ngày, buổi, giờ (nếu có), bác sĩ mới; thẻ cập nhật không F5; "Còn 1 lần đổi lịch" |
+| TC-19 | M | Thành công | `message.success` nêu ngày, buổi, giờ (nếu có), bác sĩ mới; thẻ cập nhật không F5; dòng phụ "Tự đổi, hủy được đến …" theo mốc giờ mới |
 | TC-20 | I | Sau TC-16/TC-18: đọc lại danh sách + DB | `bookingCode`, `patientId`, `symptoms`, `channel` giữ nguyên; `rescheduleCount` +1; **giờ G cũ của `bacsi` trống lại**: lễ tân đặt `bacsi` đúng giờ G ngày cũ qua `POST /api/reception/appointments` → 201 (trước khi đổi → 409 `SLOT_TAKEN`) |
 | TC-21 | U | So trùng (TL item 4): cùng ngày+buổi+bác sĩ; cùng ngày+buổi, không bác sĩ, cùng chuyên khoa; lịch có bác sĩ → đổi không chọn bác sĩ cùng ngày+buổi; khác chuyên khoa | 400 `SAME_SCHEDULE` "Lịch mới trùng lịch hiện tại"; 400; **không** chặn (chuyển sang chưa xếp); không chặn |
 | TC-22 | I | A gửi đổi trùng lịch hiện tại | 400 `SAME_SCHEDULE`; `reschedule_count` không tăng |
@@ -80,7 +80,7 @@ Ký hiệu: **U** Unit · **I** Integration (HTTP) · **M** Thủ công. **A** =
 | TC-28 | I | Race (AC-13): `bacsi` còn đúng 1 giờ trống trong buổi; luồng 1 A đổi lịch sang bác sĩ đó, luồng 2 khách đặt cùng bác sĩ (`CountDownLatch`, lặp 3 vòng) | Không có 2 lịch cùng `(doctor_id, start_at)` khác CANCELLED; một bên được giờ đó, bên kia được giờ kế tiếp hoặc 409 `DOCTOR_FULL`/`SLOT_TAKEN`; nếu A thua thì lịch A giữ nguyên + count không tăng |
 | TC-29 | I | A lấy danh sách (`reschedulable = true`) → `letan` hủy lịch đó → A đổi; tương tự với check-in (SQL, vì check-in chỉ làm hôm nay) | 409 `NOT_RESCHEDULABLE`; lịch giữ trạng thái/lý do của lễ tân |
 | TC-30 | M | Mở hộp đổi lịch, lễ tân hủy lịch đó, bấm xác nhận | Báo "Lịch đã thay đổi trạng thái, vui lòng tải lại", danh sách tải lại |
-| TC-31 | M | Hộp thoại: lỗi kín lịch / trùng lịch / quá giới hạn ngày | Thông báo tiếng Việt từ server, hộp thoại không đóng mất lựa chọn (hoặc đóng và thẻ giữ nguyên), "Còn N lần" không đổi |
+| TC-31 | M | Hộp thoại: lỗi kín lịch / trùng lịch / quá giới hạn ngày | Thông báo tiếng Việt từ server, hộp thoại không đóng mất lựa chọn (hoặc đóng và thẻ giữ nguyên), số lần đổi không tăng |
 
 ### 1.3 Phía phòng khám (AC-15)
 
