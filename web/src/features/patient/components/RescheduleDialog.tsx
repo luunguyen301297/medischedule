@@ -5,7 +5,7 @@ import { useEffect } from 'react'
 import { bookingApi, contentApi, DateStrip, SessionTiles } from '@/features/landing'
 import { errorCode, errorMessage } from '@/shared/api/http'
 import { APPOINTMENTS_KEY, patientApi, type MyAppointment } from '../api'
-import { dayParts, dmy, hhmm, RELATION_LABEL } from '../labels'
+import { dayParts, dmy, hhmm, personLabel } from '../labels'
 
 /** Lịch đã đổi trạng thái / hết hạn / hết lượt / không còn: tải lại danh sách và đóng hộp (AC-02, AC-03, AC-14). */
 const STALE = ['NOT_RESCHEDULABLE', 'RESCHEDULE_TOO_LATE', 'RESCHEDULE_LIMIT', 'APPOINTMENT_NOT_FOUND']
@@ -108,7 +108,7 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
           </div>
           <div className="pt-muted pt-small">
             {a.doctorName ?? 'Chưa xếp bác sĩ'}{a.specialtyName ? ` · ${a.specialtyName}` : ''}
-            {' · '}{a.patientName} ({RELATION_LABEL[a.relation]})
+            {' · '}{a.patientName} ({personLabel(a.forSelf)})
           </div>
         </div>
       )}

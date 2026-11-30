@@ -12,7 +12,7 @@ public final class EmrDtos {
     private EmrDtos() {}
 
     /** Tóm tắt hồ sơ (AC-26); bhytExpired = hạn thẻ trước hôm nay. */
-    public record PatientCard(Long id, String patientCode, String fullName, String relation, LocalDate dateOfBirth,
+    public record PatientCard(Long id, String patientCode, String fullName, LocalDate dateOfBirth,
                               String gender, String bhytNumber, Short bhytRate, LocalDate bhytValidTo,
                               boolean bhytExpired, String allergyNote) {}
 

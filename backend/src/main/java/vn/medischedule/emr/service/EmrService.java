@@ -69,17 +69,11 @@ public class EmrService {
     /** File kết quả xét nghiệm; inline = được mở trong trình duyệt. */
     public record LabFile(byte[] bytes, String contentType, boolean inline) {}
 
-    /** patientId null → hồ sơ bản thân, không có thì hồ sơ đầu tiên; tài khoản chưa có hồ sơ → profile null. */
-    public PatientHistory history(Long userId, Long patientId) {
-        PatientProfile profile;
-        if (patientId == null) {
-            List<PatientProfile> mine = patients.byOwner(userId); // SELF đứng đầu
-            if (mine.isEmpty()) {
-                return new PatientHistory(null, 0, null, List.of());
-            }
-            profile = mine.get(0);
-        } else {
-            profile = patients.requireOwned(patientId, userId);
+    /** Lịch sử khám của hồ sơ thuộc tài khoản (mỗi tài khoản một hồ sơ); chưa có hồ sơ → profile null. */
+    public PatientHistory history(Long userId) {
+        PatientProfile profile = patients.ownedBy(userId).orElse(null);
+        if (profile == null) {
+            return new PatientHistory(null, 0, null, List.of());
         }
         List<HistoryVisit> visits = records.findHistoryRows(profile.id()).stream().map(EmrService::toVisit).toList();
         return new PatientHistory(card(profile), visits.size(), visits.isEmpty() ? null : visits.get(0).visitDate(),
@@ -144,7 +138,7 @@ public class EmrService {
 
     private PatientCard card(PatientProfile p) {
         boolean expired = p.bhytValidTo() != null && p.bhytValidTo().isBefore(LocalDate.now(clock));
-        return new PatientCard(p.id(), p.patientCode(), p.fullName(), p.relation(), p.dateOfBirth(), p.gender(),
+        return new PatientCard(p.id(), p.patientCode(), p.fullName(), p.dateOfBirth(), p.gender(),
                 p.bhytNumber(), p.bhytRate(), p.bhytValidTo(), expired, p.allergyNote());
     }
 

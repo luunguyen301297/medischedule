@@ -380,9 +380,8 @@ class WebBookingIntegrationTest {
         assertThat(a.get("symptoms")).isEqualTo("Ho khan");
         assertThat(a.get("created_by_user_id")).isNull();
         // Hồ sơ bản thân được tạo từ tài khoản (AC-07)
-        Map<String, Object> p = jdbc.queryForMap("SELECT id, relation, source, full_name, phone FROM patient "
+        Map<String, Object> p = jdbc.queryForMap("SELECT id, source, full_name, phone FROM patient "
                 + "WHERE owner_user_id = ?", patientUserId);
-        assertThat(p.get("relation")).isEqualTo("SELF");
         assertThat(p.get("source")).isEqualTo("APP");
         assertThat(p.get("full_name")).isEqualTo(account);
         assertThat(p.get("phone")).isEqualTo(ACCOUNT_PHONE);
@@ -459,6 +458,33 @@ class WebBookingIntegrationTest {
         assertThat(body(third)).contains("TOO_MANY_PENDING");
         // Giới hạn tính theo SĐT người khám: đặt cho mình (SĐT tài khoản) vẫn được
         assertThat(patient(token, patientBody(null, null)).getStatus()).isEqualTo(201);
+    }
+
+    /** remove-patient-relatives AC-07, AC-10: đặt hộ không SĐT → lịch không hồ sơ, giới hạn lịch chờ theo SĐT tài khoản. */
+    @Test
+    void patientBooksForSomeoneWithoutPhoneCreatesNoProfileAndCountsAccountPhone() throws Exception {
+        String token = bearer("benhnhan");
+        long patientsBefore = jdbc.queryForObject("SELECT count(*) FROM patient", Long.class);
+        var res = patient(token, patientBody(Map.of("fullName", " Bé Không Số ", "phone", ""), "Sốt"));
+        assertThat(res.getStatus()).as(body(res)).isEqualTo(201);
+        JsonNode row = json.readTree(body(res));
+        assertThat(row.get("patientName").asText()).isEqualTo("Bé Không Số");
+        assertThat(row.get("phone").asText()).isEqualTo(ACCOUNT_PHONE);
+        Map<String, Object> a = jdbc.queryForMap("SELECT patient_id, patient_name, booker_phone, booked_by_user_id "
+                + "FROM appointment WHERE booking_code = ?", row.get("bookingCode").asText());
+        assertThat(a.get("patient_id")).isNull();
+        assertThat(a.get("patient_name")).isEqualTo("Bé Không Số");
+        assertThat(a.get("booker_phone")).isEqualTo(ACCOUNT_PHONE);
+        assertThat(((Number) a.get("booked_by_user_id")).longValue()).isEqualTo(patientUserId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM patient", Long.class)).isEqualTo(patientsBefore);
+
+        // Giới hạn 2 lịch chờ tính theo SĐT tài khoản: thêm lịch cho mình được, lịch thứ ba (đặt hộ không SĐT) bị chặn
+        assertThat(patient(token, patientBody(null, null)).getStatus()).isEqualTo(201);
+        Map<String, Object> noPhone = new LinkedHashMap<>();
+        noPhone.put("fullName", "Bé Không Số"); // bỏ hẳn field phone
+        var third = patient(token, patientBody(noPhone, null));
+        assertThat(third.getStatus()).as(body(third)).isEqualTo(409);
+        assertThat(body(third)).contains("TOO_MANY_PENDING");
     }
 
     @Test

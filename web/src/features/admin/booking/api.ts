@@ -39,8 +39,9 @@ export interface AppointmentRow {
   channel: AppointmentChannel
   /** Khách chỉ định bác sĩ */
   designated: boolean
-  patientId: number
-  patientCode: string
+  /** null = lịch đặt hộ không SĐT, chưa có hồ sơ; lễ tân tạo hồ sơ lúc check-in */
+  patientId: number | null
+  patientCode: string | null
   patientName: string
   phone: string
   allergyNote: string | null

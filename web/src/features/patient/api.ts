@@ -3,7 +3,6 @@ import { http } from '@/shared/api/http'
 // Khu bệnh nhân (/me/*): Lịch hẹn của tôi, Lịch sử khám, Hồ sơ khám. Backend: /api/patient/**
 // Ngày dạng 'YYYY-MM-DD', thời điểm ISO có múi giờ phòng khám (+07:00).
 
-export type Relation = 'SELF' | 'CHILD' | 'PARENT' | 'OTHER' | 'BOOKED_FOR'
 export type AppointmentStatus = 'BOOKED' | 'CHECKED_IN' | 'IN_PROGRESS' | 'DONE' | 'CANCELLED' | 'NO_SHOW'
 
 export interface MyAppointment {
@@ -28,9 +27,13 @@ export interface MyAppointment {
   cancelReason: string | null
   cancelledAt: string | null
   createdAt: string | null
-  patientId: number
+  /** null = đặt hộ không SĐT, chưa có hồ sơ (lễ tân tạo lúc check-in) */
+  patientId: number | null
   patientName: string
-  relation: Relation
+  /** true = lịch của hồ sơ tài khoản; false = đặt hộ */
+  forSelf: boolean
+  /** Khớp MyPerson.key để lọc theo người khám */
+  personKey: string
   /** Có bệnh án đã ký và hồ sơ thuộc tài khoản */
   hasRecord: boolean
   /** Server tính theo booking.cancel_before_hours; web không tự tính giờ */
@@ -57,9 +60,9 @@ export interface RescheduleBody {
 export const MAX_RESCHEDULES = 2
 
 export interface MyPerson {
-  patientId: number
+  key: string
   fullName: string
-  relation: Relation
+  forSelf: boolean
 }
 
 export interface MyAppointments {
@@ -68,18 +71,10 @@ export interface MyAppointments {
   items: MyAppointment[]
 }
 
-export interface PatientProfile {
-  id: number
-  patientCode: string
-  relation: Relation
-  fullName: string
-}
-
 export interface PatientCard {
   id: number
   patientCode: string
   fullName: string
-  relation: Relation
   dateOfBirth: string | null
   gender: string | null
   bhytNumber: string | null
@@ -191,9 +186,7 @@ export const patientApi = {
     http.post<MyAppointment>(`/patient/appointments/${id}/cancel`, { reason }).then((r) => r.data),
   reschedule: (id: number, body: RescheduleBody) =>
     http.post<MyAppointment>(`/patient/appointments/${id}/reschedule`, body).then((r) => r.data),
-  profiles: () => http.get<PatientProfile[]>('/patient/profiles').then((r) => r.data),
-  history: (patientId?: number) =>
-    http.get<PatientHistory>('/patient/records', { params: { patientId } }).then((r) => r.data),
+  history: () => http.get<PatientHistory>('/patient/records').then((r) => r.data),
   record: (appointmentId: number) => http.get<RecordDetail>(`/patient/records/${appointmentId}`).then((r) => r.data),
   /** File kết quả qua JWT (không dùng link công khai) */
   labFile: (appointmentId: number, labOrderId: number) =>

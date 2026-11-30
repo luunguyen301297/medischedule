@@ -282,7 +282,6 @@ class PatientRescheduleServiceTest {
 
     @Test
     void listMarksReschedulableByCountAndDeadline() {
-        when(patients.byOwner(ME)).thenReturn(List.of());
         MyAppointmentView ok = listView(1L, (short) 1, TOMORROW.atTime(8, 0));
         MyAppointmentView full = listView(2L, (short) 2, TOMORROW.atTime(8, 0));
         MyAppointmentView late = listView(3L, (short) 0, TODAY.atTime(10, 0));
@@ -318,7 +317,6 @@ class PatientRescheduleServiceTest {
         when(v.getId()).thenReturn(id);
         when(v.getStatus()).thenReturn("BOOKED");
         when(v.getOwned()).thenReturn(true);
-        when(v.getRelation()).thenReturn("SELF");
         when(v.getPatientId()).thenReturn(44L);
         when(v.getVisitDate()).thenReturn(start.toLocalDate().toString());
         when(v.getStartAt()).thenReturn(at(start).toInstant());

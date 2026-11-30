@@ -15,9 +15,9 @@ import vn.medischedule.patient.repository.PatientRepository;
 
 import java.text.Normalizer;
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,13 +30,18 @@ public class PatientService {
 
     private final PatientRepository patients;
 
-    /** Hồ sơ của tài khoản: hồ sơ bản thân (SELF) trước, rồi người thân theo thứ tự tạo. */
+    /** Hồ sơ của tài khoản (mỗi tài khoản tối đa một hồ sơ). */
+    @Transactional(readOnly = true)
+    public Optional<PatientProfile> ownedBy(Long userId) {
+        return patients.findByOwnerUserIdAndMergedIntoIsNullOrderByIdAsc(userId).stream()
+                .findFirst()
+                .map(PatientProfile::of);
+    }
+
+    /** Như {@link #ownedBy} nhưng dạng danh sách (0 hoặc 1 phần tử) cho API liệt kê hồ sơ của tài khoản. */
     @Transactional(readOnly = true)
     public List<PatientProfile> byOwner(Long userId) {
-        return patients.findByOwnerUserIdAndMergedIntoIsNullOrderByIdAsc(userId).stream()
-                .sorted(Comparator.comparing(p -> p.getRelation() != Patient.Relation.SELF))
-                .map(PatientProfile::of)
-                .toList();
+        return ownedBy(userId).stream().toList();
     }
 
     /**
@@ -59,7 +64,7 @@ public class PatientService {
                 .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ bệnh nhân không tồn tại"));
     }
 
-    /** Admin thêm hồ sơ cho tài khoản; mã BN sinh theo id (BN000123). */
+    /** Admin tạo hồ sơ cho tài khoản chưa có hồ sơ; mã BN sinh theo id (BN000123). Đã có → 409 PROFILE_EXISTS. */
     public PatientProfile create(PatientRequest req) {
         if (req.ownerUserId() == null) {
             throw ApiException.badRequest("OWNER_REQUIRED", "Thiếu tài khoản sở hữu hồ sơ");
@@ -121,17 +126,28 @@ public class PatientService {
                 .orElseGet(() -> PatientLite.of(createUnowned(fullName, phone, null, null, Patient.Source.GUEST)));
     }
 
-    /** Hồ sơ bản thân (SELF) của tài khoản; chưa có thì tạo từ họ tên + SĐT tài khoản, nguồn APP. */
+    /**
+     * Lễ tân gắn hồ sơ cho lịch chưa có hồ sơ (đặt hộ không SĐT) lúc check-in: hồ sơ cùng SĐT + họ tên thì dùng lại và
+     * cập nhật thông tin vừa nhập, không có thì tạo mới như khách vãng lai.
+     */
+    public PatientLite findOrCreateFromReception(ReceptionPatientRequest req) {
+        String name = normalizeName(req.fullName());
+        return patients.findTop20ByPhoneAndMergedIntoIsNullOrderByIdAsc(req.phone().trim()).stream()
+                .filter(p -> normalizeName(p.getFullName()).equals(name))
+                .findFirst()
+                .map(p -> updateAtReception(p.getId(), req))
+                .orElseGet(() -> createAtReceptionFull(req));
+    }
+
+    /** Hồ sơ của tài khoản; chưa có thì tạo từ họ tên + SĐT tài khoản, nguồn APP. */
     public PatientLite findOrCreateSelf(Long userId, String fullName, String phone) {
         return patients.findByOwnerUserIdAndMergedIntoIsNullOrderByIdAsc(userId).stream()
-                .filter(p -> p.getRelation() == Patient.Relation.SELF)
                 .findFirst()
                 .map(PatientLite::of)
                 .orElseGet(() -> {
                     Patient p = new Patient();
                     p.setOwnerUserId(userId);
                     p.setSource(Patient.Source.APP);
-                    p.setRelation(Patient.Relation.SELF);
                     p.setPatientCode("TMP" + UUID.randomUUID().toString().substring(0, 16));
                     p.setFullName(fullName.trim());
                     p.setPhone(phone.trim());
@@ -154,7 +170,6 @@ public class PatientService {
     private Patient createUnowned(String fullName, String phone, LocalDate dateOfBirth, String gender, Patient.Source source) {
         Patient p = new Patient();
         p.setSource(source);
-        p.setRelation(Patient.Relation.SELF);
         p.setPatientCode("TMP" + UUID.randomUUID().toString().substring(0, 16));
         p.setFullName(fullName.trim());
         p.setPhone(phone.trim());
@@ -183,7 +198,7 @@ public class PatientService {
         return requireActive(id);
     }
 
-    /** Lễ tân cập nhật nhanh CCCD, BHYT, địa chỉ, dị ứng tại quầy mà không đổi chủ sở hữu hay quan hệ (AC-11, AC-12). */
+    /** Lễ tân cập nhật nhanh CCCD, BHYT, địa chỉ, dị ứng tại quầy mà không đổi chủ sở hữu (AC-11, AC-12). */
     public PatientLite updateAtReception(Long id, ReceptionPatientRequest req) {
         Patient p = patients.findById(id)
                 .filter(x -> x.getMergedInto() == null)
@@ -204,7 +219,6 @@ public class PatientService {
         }
         Patient p = new Patient();
         p.setSource(Patient.Source.RECEPTION);
-        p.setRelation(Patient.Relation.SELF);
         p.setPatientCode("TMP" + UUID.randomUUID().toString().substring(0, 16));
         applyReception(p, req);
         save(p);
@@ -241,7 +255,6 @@ public class PatientService {
         if (r.bhytRate() != null && !BHYT_RATES.contains(r.bhytRate())) {
             throw ApiException.badRequest("BHYT_RATE_INVALID", "Mức hưởng BHYT: 80, 95 hoặc 100");
         }
-        p.setRelation(r.relation());
         p.setFullName(r.fullName().trim());
         p.setDateOfBirth(r.dateOfBirth());
         p.setGender(blankToNull(r.gender()));
@@ -255,7 +268,7 @@ public class PatientService {
         p.setAvatarUrl(blankToNull(r.avatarUrl()));
     }
 
-    /** Index unique (CCCD, một hồ sơ SELF / tài khoản) chặn ở DB, đổi thành lỗi nghiệp vụ. */
+    /** Index unique (CCCD, một hồ sơ / tài khoản) chặn ở DB, đổi thành lỗi nghiệp vụ. */
     private Patient save(Patient p) {
         try {
             return patients.saveAndFlush(p);
@@ -264,8 +277,8 @@ public class PatientService {
             if (msg.contains("national_id")) {
                 throw new ApiException(HttpStatus.CONFLICT, "NATIONAL_ID_EXISTS", "CCCD đã thuộc hồ sơ khác");
             }
-            if (msg.contains("uq_patient_owner_self")) {
-                throw new ApiException(HttpStatus.CONFLICT, "SELF_EXISTS", "Tài khoản đã có hồ sơ bản thân");
+            if (msg.contains("uq_patient_owner")) {
+                throw new ApiException(HttpStatus.CONFLICT, "PROFILE_EXISTS", "Tài khoản đã có hồ sơ bệnh nhân");
             }
             throw e;
         }

@@ -29,3 +29,4 @@
 {"task": "pending-limit", "flow": "C", "closed": "2026-11-30T10:41:31+07:00", "phases": {"ba": {"wall": 180, "wait": 0}}}
 {"task": "pending-per-day", "flow": "C", "closed": "2026-11-30T10:59:27+07:00", "phases": {"ba": {"wall": 38, "wait": 0}, "dev": {"wall": 175, "wait": 0}}}
 {"task": "patient-reschedule", "flow": "C", "closed": "2026-11-30T11:35:07+07:00", "phases": {"ba": {"wall": 336, "wait": 0}, "tl-review": {"wall": 31, "wait": 0}, "dev": {"wall": 481, "wait": 0}, "code-review": {"wall": 150, "wait": 0}, "qa-run": {"wall": 766, "wait": 0}}}
+{"task": "remove-patient-relatives", "flow": "C", "closed": "2026-11-30T14:10:27+07:00", "phases": {"ba": {"wall": 226, "wait": 0}, "tl-review": {"wall": 80, "wait": 0}, "dev": {"wall": 998, "wait": 0}, "qa-run": {"wall": 267, "wait": 0}}}

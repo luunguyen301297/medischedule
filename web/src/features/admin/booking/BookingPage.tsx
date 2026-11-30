@@ -114,7 +114,7 @@ export default function BookingPage() {
         <div>
           <b>{a.patientName}</b>
           {a.allergyNote && <Tag color="error" className="ws-tag">Dị ứng: {a.allergyNote}</Tag>}
-          <div className="appt-sub">{a.phone} · {a.patientCode}</div>
+          <div className="appt-sub">{a.phone} · {a.patientCode ?? 'Chưa có hồ sơ'}</div>
         </div>
       ),
     },

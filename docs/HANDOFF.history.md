@@ -1045,3 +1045,35 @@ Flow C: bệnh nhân tự đổi lịch (ngày/buổi/bác sĩ hoặc chuyên kh
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Bỏ hồ sơ người thân: mỗi tài khoản một hồ sơ, đặt hộ có SĐT = BN riêng (`remove-patient-relatives`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 3p | 0p | 3p |
+| tl-review | 1p | 0p | 1p |
+| dev | 16p | 0p | 16p |
+| qa-run | 4p | 0p | 4p |
+| **Cộng** | 26p | 0p | 26p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/remove-patient-relatives-ba-spec.md |
+| Tech Design | ✅ | docs/design/remove-patient-relatives-tech-design.md |
+| TL Review | ✅ | docs/reviews/design-review-remove-patient-relatives.md |
+| API Spec | ⬜ | docs/api/remove-patient-relatives-api-spec.md (khi needs_api_detail) |
+| DB Migration | ✅ | backend/src/main/resources/db/migration/V26__remove_patient_relation.sql |
+| UX Spec | ⬜ | docs/design/remove-patient-relatives-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/remove-patient-relatives-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)

@@ -25,8 +25,6 @@ import java.time.OffsetDateTime;
 @NoArgsConstructor
 public class Patient {
 
-    public enum Relation { SELF, CHILD, PARENT, OTHER }
-
     public enum Source { GUEST, APP, RECEPTION }
 
     /** Khóa chính. */
@@ -37,12 +35,8 @@ public class Patient {
     /** Mã bệnh nhân in trên giấy tờ, duy nhất (vd. BN000123). */
     private String patientCode;
 
-    /** users.id của tài khoản quản lý hồ sơ; NULL với khách đặt bằng SĐT chưa đăng ký. */
+    /** users.id của tài khoản sở hữu hồ sơ (mỗi tài khoản tối đa một hồ sơ); NULL với khách / người được đặt hộ. */
     private Long ownerUserId;
-
-    /** Quan hệ với chủ tài khoản; mỗi tài khoản tối đa một hồ sơ SELF. */
-    @Enumerated(EnumType.STRING)
-    private Relation relation = Relation.SELF;
 
     /** Họ tên người đi khám. */
     private String fullName;
