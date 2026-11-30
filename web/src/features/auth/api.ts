@@ -1,6 +1,6 @@
 import { http } from '@/shared/api/http'
 
-export type Role = 'ADMIN' | 'DOCTOR' | 'RECEPTIONIST' | 'PHARMACIST' | 'PATIENT'
+export type Role = 'ADMIN' | 'DOCTOR' | 'RECEPTIONIST' | 'PHARMACIST' | 'PATIENT' | 'SUPPORT'
 
 export interface UserResponse {
   id: number

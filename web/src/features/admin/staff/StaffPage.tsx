@@ -15,6 +15,7 @@ const ROLE_COLOR: Record<Role, string> = {
   RECEPTIONIST: 'cyan',
   PHARMACIST: 'green',
   PATIENT: 'default',
+  SUPPORT: 'purple',
 }
 
 /** Mật khẩu tạm 12 ký tự, tránh ký tự dễ nhầm (0/O, 1/l). */

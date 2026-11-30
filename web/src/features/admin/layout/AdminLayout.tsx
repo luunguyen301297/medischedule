@@ -1,20 +1,24 @@
-import { ApartmentOutlined, BellOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, BellOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, MessageOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Menu, Spin, Tooltip } from 'antd'
-import { useEffect, useState } from 'react'
+import { Badge, Button, Menu, Spin, Tooltip } from 'antd'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { authApi, ROLE_LABEL } from '@/features/auth'
 import { contentApi } from '@/features/landing'
+import { StaffChatWidget, useStaffUnread, useSupportStream } from '@/features/support'
 import { tokenStore } from '@/shared/api/http'
 import '../admin.css'
 
-type MenuItem = { key: string; icon: JSX.Element; label: string; children?: MenuItem[] }
+type MenuItem = { key: string; icon: JSX.Element; label: ReactNode; children?: MenuItem[] }
 
 const BOOKINGS = '/admin/bookings'
 const RECEPTION = '/admin/reception'
 const FOLLOW_UPS = '/admin/follow-ups'
+const SUPPORT = '/admin/support'
 /** Trang lễ tân được vào; các trang khác của khu quản trị chỉ ADMIN */
 const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION, FOLLOW_UPS]
+/** Vai trò dùng chat CSKH (AC-24, AC-26); CSKH chỉ có trang Chat CSKH (GĐ-07) */
+const CHAT_ROLES = ['ADMIN', 'SUPPORT']
 
 const MENU: MenuItem[] = [
   { key: BOOKINGS, icon: <ScheduleOutlined />, label: 'Lịch hẹn' },
@@ -23,6 +27,7 @@ const MENU: MenuItem[] = [
   { key: '/admin/pharmacy', icon: <ExperimentOutlined />, label: 'Dược sĩ' },
   { key: '/admin/work-schedule', icon: <CalendarOutlined />, label: 'Lịch làm việc' },
   { key: FOLLOW_UPS, icon: <BellOutlined />, label: 'Nhắc tái khám' },
+  { key: SUPPORT, icon: <MessageOutlined />, label: 'Chat CSKH' },
   {
     key: 'accounts',
     icon: <SafetyCertificateOutlined />,
@@ -45,8 +50,15 @@ const MENU: MenuItem[] = [
   },
 ]
 
-/** Lễ tân chỉ thấy Lịch hẹn, Lễ tân, Nhắc tái khám; quản trị viên thấy đủ. */
-const menuFor = (role: string) => (role === 'RECEPTIONIST' ? MENU.filter((m) => RECEPTIONIST_PAGES.includes(m.key)) : MENU)
+/** Lễ tân chỉ thấy Lịch hẹn, Lễ tân, Nhắc tái khám; CSKH chỉ thấy Chat CSKH; quản trị viên thấy đủ. Mục Chat CSKH kèm số hội thoại chưa đọc. */
+function menuFor(role: string, unread: number): MenuItem[] {
+  const items = role === 'RECEPTIONIST' ? MENU.filter((m) => RECEPTIONIST_PAGES.includes(m.key))
+    : role === 'SUPPORT' ? MENU.filter((m) => m.key === SUPPORT)
+    : MENU
+  return items.map((m) => (m.key === SUPPORT && unread > 0
+    ? { ...m, label: <span className="admin-menu-badge">{m.label}<Badge count={unread} size="small" /></span> }
+    : m))
+}
 
 /** Mục lá đang khớp đường dẫn, kèm key menu cha (nếu có) để mở sẵn. */
 function findActive(pathname: string) {
@@ -61,7 +73,7 @@ function findActive(pathname: string) {
   return { key: '', parent: undefined }
 }
 
-/** Khung khu quản trị: ADMIN vào đủ; RECEPTIONIST chỉ vào Lịch hẹn, Lễ tân, Nhắc tái khám. */
+/** Khung khu quản trị: ADMIN vào đủ; RECEPTIONIST chỉ vào Lịch hẹn, Lễ tân, Nhắc tái khám; SUPPORT chỉ vào Chat CSKH. */
 export default function AdminLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -74,13 +86,18 @@ export default function AdminLayout() {
   const [collapsed, setCollapsed] = useState(true)
   // Menu cha mặc định đóng; đổi trang thì chỉ mở menu cha chứa trang đang active
   useEffect(() => setOpenKeys(active.parent ? [active.parent] : []), [active.parent])
+  // Một kết nối SSE cho cả khu quản trị, dùng chung cho trang Chat CSKH và ô chat nổi
+  const canChat = !!me && CHAT_ROLES.includes(me.role)
+  useSupportStream(canChat)
+  const unread = useStaffUnread(canChat)
 
   if (isLoading) return <Spin fullscreen />
   if (!me) return <Navigate to="/login" replace />
-  if (me.role !== 'ADMIN' && me.role !== 'RECEPTIONIST') return <Navigate to="/" replace />
+  if (me.role !== 'ADMIN' && me.role !== 'RECEPTIONIST' && me.role !== 'SUPPORT') return <Navigate to="/" replace />
   if (me.role === 'RECEPTIONIST' && !RECEPTIONIST_PAGES.some((p) => pathname.startsWith(p))) {
     return <Navigate to={BOOKINGS} replace />
   }
+  if (me.role === 'SUPPORT' && !pathname.startsWith(SUPPORT)) return <Navigate to={SUPPORT} replace />
 
   const logout = () => {
     tokenStore.clear()
@@ -115,7 +132,7 @@ export default function AdminLayout() {
           selectedKeys={[active.key]}
           // Thu gọn thì menu con hiện dạng popup, không ép openKeys để popup tự đóng
           {...(collapsed ? {} : { openKeys, onOpenChange: setOpenKeys })}
-          items={menuFor(me.role)}
+          items={menuFor(me.role, unread)}
           onClick={(e) => {
             navigate(e.key)
             setCollapsed(true)
@@ -140,6 +157,12 @@ export default function AdminLayout() {
       <main className="admin-main">
         <Outlet />
       </main>
+      {/* Ô chat nổi chỉ cho ADMIN (người đi lại giữa nhiều trang); CSKH đã ở sẵn trang Chat CSKH (GĐ-07) */}
+      {me.role === 'ADMIN' && (
+        <Suspense fallback={null}>
+          <StaffChatWidget />
+        </Suspense>
+      )}
     </div>
   )
 }

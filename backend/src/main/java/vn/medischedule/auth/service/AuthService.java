@@ -15,6 +15,7 @@ import vn.medischedule.auth.dto.AuthDtos.RegisterRequest;
 import vn.medischedule.auth.dto.AuthDtos.StaffAccount;
 import vn.medischedule.auth.dto.AuthDtos.TokenResponse;
 import vn.medischedule.auth.dto.AuthDtos.UpdateUserRequest;
+import vn.medischedule.auth.dto.AuthDtos.UserBrief;
 import vn.medischedule.auth.dto.AuthDtos.UserCreatedEvent;
 import vn.medischedule.auth.dto.AuthDtos.UserUpdatedEvent;
 import vn.medischedule.auth.dto.AuthDtos.UserResponse;
@@ -24,7 +25,11 @@ import vn.medischedule.auth.security.JwtService;
 import vn.medischedule.common.exception.ApiException;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.Optional;
 
 @Service
@@ -113,6 +118,17 @@ public class AuthService {
     @Transactional(readOnly = true)
     public UserResponse get(Long id) {
         return UserResponse.of(find(id));
+    }
+
+    /** Thông tin rút gọn theo id (bỏ qua id không tồn tại), một truy vấn cho cả danh sách. */
+    @Transactional(readOnly = true)
+    public Map<Long, UserBrief> briefs(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        return users.findAllById(ids).stream()
+                .map(u -> new UserBrief(u.getId(), u.getFullName(), u.getPhone(), u.getEmail()))
+                .collect(Collectors.toMap(UserBrief::id, Function.identity()));
     }
 
     /** Admin sửa họ tên, email, tên đăng nhập (chỉ nhân viên), SĐT (bắt buộc với bệnh nhân vì dùng đăng nhập). */
