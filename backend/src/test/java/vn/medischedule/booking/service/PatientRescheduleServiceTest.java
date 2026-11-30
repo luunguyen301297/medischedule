@@ -190,6 +190,14 @@ class PatientRescheduleServiceTest {
         assertThat(a.getDoctorId()).isNull();
     }
 
+    @Test
+    void invalidDoctorOnSameDayGetsBookingErrorNotSameSchedule() {
+        when(catalog.bookingDoctor(102L))
+                .thenThrow(ApiException.badRequest("DOCTOR_UNAVAILABLE", "Bác sĩ hiện không nhận đặt lịch"));
+        assertCode(() -> service.rescheduleByPatient(ME, 1L, req(TOMORROW, 1L, null, 102L)), "DOCTOR_UNAVAILABLE");
+        assertUnchanged();
+    }
+
     // ---------- Thành công ----------
 
     @Test

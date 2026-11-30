@@ -675,7 +675,14 @@ public class AppointmentService {
             return false;
         }
         if (req.doctorUserId() != null) {
-            return a.getDoctorId() != null && a.getDoctorId().equals(catalog.bookingDoctor(req.doctorUserId()).staffId());
+            if (a.getDoctorId() == null) {
+                return false;
+            }
+            try {
+                return a.getDoctorId().equals(catalog.bookingDoctor(req.doctorUserId()).staffId());
+            } catch (ApiException e) {
+                return false; // bác sĩ không hợp lệ: để assignSchedule báo lỗi như đặt mới
+            }
         }
         return a.getDoctorId() == null && Objects.equals(a.getSpecialtyId(), req.specialtyId());
     }

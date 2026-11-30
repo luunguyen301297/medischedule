@@ -49,12 +49,12 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
     })
   }, [a, form])
 
-  // Bác sĩ đã chọn không trực ngày / buổi / chuyên khoa mới thì bỏ chọn
-  useEffect(() => {
-    if (doctorUserId != null && doctorsQ.data && !doctorsQ.data.some((d) => d.userId === doctorUserId)) {
-      form.setFieldValue('doctorUserId', undefined)
-    }
-  }, [doctorsQ.data, doctorUserId, form])
+  // Bác sĩ đang chọn không có trong danh sách của ngày / buổi / chuyên khoa này (không trực hoặc đã kín): KHÔNG tự bỏ
+  // chọn (sẽ lặng lẽ thành lịch chưa xếp bác sĩ) — cảnh báo và khóa nút xác nhận tới khi bệnh nhân chọn rõ.
+  const doctorPending = doctorUserId != null && (doctorsQ.isLoading || doctorsQ.isFetching)
+  const doctorMissing = doctorUserId != null && !doctorPending && !!doctorsQ.data
+    && !doctorsQ.data.some((d) => d.userId === doctorUserId)
+  const missingName = a && doctorUserId === a.doctorUserId && a.doctorName ? a.doctorName : 'Bác sĩ đã chọn'
 
   const save = useMutation({
     mutationFn: (v: Values) => patientApi.reschedule(a!.id, v),
@@ -76,10 +76,14 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
   })
 
   const days = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => dayjs().add(i, 'day'))
-  const doctorOptions = (doctorsQ.data ?? []).map((d) => ({
+  const doctorOptions: { value: number; label: string; disabled?: boolean }[] = (doctorsQ.data ?? []).map((d) => ({
     value: d.userId,
     label: d.specialtyName ? `${d.fullName} · ${d.specialtyName}` : d.fullName,
   }))
+  // Bác sĩ của lịch hiện tại vẫn hiện tên trong ô dù không có trong danh sách (để cảnh báo, không hiện số id)
+  if (a?.doctorUserId != null && a.doctorName && !doctorOptions.some((o) => o.value === a.doctorUserId)) {
+    doctorOptions.push({ value: a.doctorUserId, label: a.doctorName, disabled: true })
+  }
 
   return (
     <Modal
@@ -87,7 +91,7 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
       title="Đổi lịch hẹn"
       okText="Xác nhận đổi"
       cancelText="Giữ lịch cũ"
-      okButtonProps={{ loading: save.isPending, size: 'large' }}
+      okButtonProps={{ loading: save.isPending, size: 'large', disabled: doctorMissing || doctorPending }}
       cancelButtonProps={{ size: 'large' }}
       onOk={() => form.submit()}
       onCancel={onClose}
@@ -135,6 +139,10 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
         <Form.Item
           name="doctorUserId"
           label="Bác sĩ"
+          validateStatus={doctorMissing ? 'warning' : undefined}
+          help={doctorMissing
+            ? `${missingName} không khám hoặc đã kín buổi này — chọn bác sĩ khác hoặc bỏ chọn để phòng khám xếp.`
+            : undefined}
           extra="Không chọn: phòng khám xếp bác sĩ khi bạn check-in. Chọn bác sĩ: hệ thống xếp giờ trống sớm nhất."
         >
           <Select
