@@ -17,8 +17,8 @@ spring:
       hibernate.jdbc.time_zone: Asia/Ho_Chi_Minh
   servlet:
     multipart:
-      max-file-size: 5MB
-      max-request-size: 6MB
+      max-file-size: 10MB
+      max-request-size: 11MB
   flyway:
     enabled: true
     # db/migration: schema + dữ liệu bắt buộc (vai trò). db/seed: dữ liệu dev dùng chung (nội dung trang chủ, tài khoản demo).

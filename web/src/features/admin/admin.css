@@ -159,3 +159,43 @@
 
 /* Dòng bảng bấm được để mở chi tiết */
 .admin-row-clickable { cursor: pointer; }
+
+/* ================= Dialog hồ sơ nhân viên ================= */
+.staff-profile { display: grid; gap: 20px; margin-top: 12px; }
+.staff-profile-form { display: grid; gap: 20px; }
+.staff-profile-head { display: flex; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--ms-border); border-radius: 8px; background: var(--ms-primary-tint); }
+.staff-profile-avatar { flex: none; }
+.staff-profile-ident { min-width: 0; display: grid; gap: 6px; }
+.staff-profile-name { font-size: 18px; font-weight: 700; color: var(--ms-ink); overflow-wrap: anywhere; }
+.staff-profile-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.staff-profile-tags .ant-tag { margin: 0; }
+.staff-profile-role.ant-tag { background: var(--ms-surface); border-color: var(--ms-primary); color: var(--ms-primary); }
+.staff-profile-sub { color: var(--ms-ink-soft); font-size: 14px; }
+.staff-profile-group { display: grid; gap: 10px; }
+.staff-profile-group-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; }
+.staff-profile-group-head h3 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ms-ink-soft); }
+.staff-profile-note { color: var(--ms-ink-soft); padding: 12px; border: 1px dashed var(--ms-border); border-radius: 8px; }
+@media (max-width: 575px) {
+  .staff-profile-head { flex-direction: column; align-items: flex-start; }
+}
+
+/* Lưới giấy tờ: ảnh thu nhỏ 4:3, PDF là biểu tượng; nút xoá hiện khi rê chuột hoặc focus */
+.staff-doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.staff-doc-card { position: relative; display: flex; flex-direction: column; border: 1px solid var(--ms-border); border-radius: 8px; overflow: hidden; background: var(--ms-surface); }
+.staff-doc-preview { aspect-ratio: 4 / 3; display: flex; align-items: center; justify-content: center; background: var(--ms-primary-tint); overflow: hidden; }
+.staff-doc-preview .staff-doc-img-root, .staff-doc-preview .ant-image { width: 100%; height: 100%; }
+.staff-doc-preview .staff-doc-img { width: 100%; height: 100%; object-fit: cover; cursor: zoom-in; }
+.staff-doc-pdf { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 0; background: transparent; color: var(--ms-primary); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.staff-doc-pdf .anticon { font-size: 36px; }
+.staff-doc-error { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; text-align: center; color: var(--ms-ink-soft); font-size: 12.5px; }
+.staff-doc-error .anticon { font-size: 22px; color: var(--ms-error); }
+.staff-doc-pdf:focus-visible { outline: 2px solid var(--ms-primary); outline-offset: -2px; }
+.staff-doc-meta { display: grid; gap: 4px; padding: 8px 10px 10px; }
+.staff-doc-type.ant-tag { justify-self: start; margin: 0; background: var(--ms-primary-tint); border-color: var(--ms-border); color: var(--ms-primary); }
+.staff-doc-name { font-weight: 600; color: var(--ms-ink); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.staff-doc-date { font-size: 12.5px; color: var(--ms-ink-soft); }
+.staff-doc-remove.ant-btn { position: absolute; top: 6px; right: 6px; opacity: 0; transition: opacity 0.15s; }
+.staff-doc-card:hover .staff-doc-remove, .staff-doc-card:focus-within .staff-doc-remove, .staff-doc-remove.ant-btn-loading { opacity: 1; }
+@media (hover: none) {
+  .staff-doc-remove.ant-btn { opacity: 1; }
+}

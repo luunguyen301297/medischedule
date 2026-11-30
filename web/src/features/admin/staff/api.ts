@@ -79,6 +79,52 @@ export const profilesApi = {
   updatePatient: (id: number, body: PatientRequest) => http.put<PatientProfile>(`/admin/patients/${id}`, body).then((r) => r.data),
 }
 
+export type StaffDocumentType = 'LICENSE' | 'DEGREE' | 'OTHER'
+
+export const DOCUMENT_TYPE_LABEL: Record<StaffDocumentType, string> = {
+  LICENSE: 'Chứng chỉ hành nghề',
+  DEGREE: 'Bằng cấp',
+  OTHER: 'Khác',
+}
+
+/** Giấy tờ chuyên môn của nhân viên; file đọc qua documentsApi.fileBlob (cần JWT, không dùng thẳng làm src). */
+export interface StaffDocument {
+  id: number
+  type: StaffDocumentType
+  name: string
+  contentType: string
+  sizeBytes: number
+  uploadedAt: string
+}
+
+export const documentsApi = {
+  list: (userId: number) => http.get<StaffDocument[]>(`/admin/staff-profiles/${userId}/documents`).then((r) => r.data),
+  add: (userId: number, body: { type: StaffDocumentType; name: string; file: File }) => {
+    const fd = new FormData()
+    fd.append('type', body.type)
+    fd.append('name', body.name)
+    fd.append('file', body.file)
+    return http.post<StaffDocument>(`/admin/staff-profiles/${userId}/documents`, fd).then((r) => r.data)
+  },
+  fileBlob: (id: number) =>
+    http
+      .get<Blob>(`/admin/staff-documents/${id}/file`, { responseType: 'blob' })
+      .then((r) => r.data)
+      .catch(async (e) => {
+        // responseType blob: body lỗi {code, message} cũng là Blob, đọc lại thành JSON để errorMessage/errorCode dùng được
+        const data = e?.response?.data
+        if (data instanceof Blob) {
+          try {
+            e.response.data = JSON.parse(await data.text())
+          } catch {
+            e.response.data = { message: e.response.status === 404 ? 'Không tìm thấy giấy tờ' : 'Không tải được file' }
+          }
+        }
+        throw e
+      }),
+  remove: (id: number) => http.delete<void>(`/admin/staff-documents/${id}`),
+}
+
 export const usersApi = {
   list: (p: { group?: UserGroup; role?: Role; q?: string; page: number; size: number }) =>
     http.get<Page<UserResponse>>('/admin/users', { params: p }).then((r) => r.data),
