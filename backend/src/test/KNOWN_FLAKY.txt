@@ -2,6 +2,5 @@
 # Mỗi dòng: <Lớp>[#method] | ngày phát hiện | lý do
 
 [đỏ sẵn]
-ClinicCatalogIntegrationTest | 2026-11-30 | Trên DB qa_* tạo mới, clean() chạy DELETE FROM shift vướng FK appointment_shift_id_doctor_id_fkey do lịch hẹn mock của V24; đỏ cả 32 test trên main sạch bfdc78d. DB qa đã dọn lịch hẹn mock thì xanh.
 
 [chập chờn]
