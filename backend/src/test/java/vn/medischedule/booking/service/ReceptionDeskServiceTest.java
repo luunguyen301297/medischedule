@@ -3,6 +3,7 @@ package vn.medischedule.booking.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.medischedule.auth.service.AuthService;
+import vn.medischedule.billing.service.PriceListService;
 import vn.medischedule.booking.domain.Appointment;
 import vn.medischedule.booking.domain.DoctorRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
@@ -28,6 +29,7 @@ import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
 import vn.medischedule.schedule.service.WorkScheduleService;
 import vn.medischedule.system.service.SystemSettingService;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -60,7 +62,12 @@ class ReceptionDeskServiceTest {
     SystemSettingService settings = mock(SystemSettingService.class);
     AuthService auth = mock(AuthService.class);
 
-    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth);
+    PriceListService prices = mock(PriceListService.class);
+    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth, prices);
+
+    {
+        when(prices.designationFee(any())).thenReturn(BigDecimal.ZERO);
+    }
     DoctorRequestService requestService = new DoctorRequestService(doctorRequests, catalog, schedule, auth, service);
 
     static final LocalDate TODAY = LocalDate.of(2026, 11, 28);
@@ -262,6 +269,8 @@ class ReceptionDeskServiceTest {
         a.setChannel(Appointment.Channel.STAFF);
         a.setStatus(Appointment.Status.CHECKED_IN);
         a.setQueueNumber((short) 2);
+        a.setDesignated(true);
+        a.setDesignationFee(BigDecimal.valueOf(100_000));
         when(appointments.lockById(10L)).thenReturn(Optional.of(a));
         when(appointments.maxQueueNumber(901L)).thenReturn(6);
 
@@ -274,6 +283,8 @@ class ReceptionDeskServiceTest {
         assertThat(a.getDoctorId()).isEqualTo(51L);
         assertThat(a.getShiftId()).isEqualTo(901L);
         assertThat(a.getQueueNumber()).isEqualTo((short) 7);
+        // Phòng khám đổi bác sĩ thì bỏ phụ phí chỉ định (price-list AC-13)
+        assertThat(a.getDesignationFee()).isEqualByComparingTo(BigDecimal.ZERO);
     }
 
     @Test

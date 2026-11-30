@@ -3,6 +3,7 @@ package vn.medischedule.booking.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.medischedule.auth.service.AuthService;
+import vn.medischedule.billing.service.PriceListService;
 import vn.medischedule.booking.domain.Appointment;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientRescheduleRequest;
 import vn.medischedule.booking.repository.AppointmentRepository;
@@ -51,7 +52,12 @@ class PatientRescheduleServiceTest {
     PatientService patients = mock(PatientService.class);
     SystemSettingService settings = mock(SystemSettingService.class);
     AuthService auth = mock(AuthService.class);
-    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth);
+    PriceListService prices = mock(PriceListService.class);
+    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth, prices);
+
+    {
+        when(prices.designationFee(any())).thenReturn(BigDecimal.ZERO);
+    }
 
     static final LocalDate TODAY = LocalDate.of(2026, 11, 28);
     static final LocalDate TOMORROW = TODAY.plusDays(1);
@@ -202,6 +208,7 @@ class PatientRescheduleServiceTest {
 
     @Test
     void doctorToOtherDoctorGetsEarliestFreeSlotKeepsCodeAndCounts() {
+        when(prices.designationFee(3L)).thenReturn(BigDecimal.valueOf(120_000));
         when(appointments.findTakenStartAt(eq(51L), any(), any()))
                 .thenReturn(List.of(at(TODAY.plusDays(2).atTime(7, 0))));
 
@@ -217,7 +224,8 @@ class PatientRescheduleServiceTest {
         assertThat(a.getPatientId()).isEqualTo(44L);
         assertThat(a.getSymptoms()).isEqualTo("Ho");
         assertThat(a.getChannel()).isEqualTo(Appointment.Channel.WEB);
-        assertThat(a.getDesignationFee()).isEqualByComparingTo(BigDecimal.ZERO);
+        // Phí tính lại theo mức đang áp dụng của khoa bác sĩ mới (price-list AC-16)
+        assertThat(a.getDesignationFee()).isEqualByComparingTo(BigDecimal.valueOf(120_000));
         verify(appointments).lockPhone(PHONE);
         verify(appointments).countPendingOnExcluding(PHONE, TODAY.plusDays(2), 1L);
         verify(appointments, never()).countPendingOn(anyString(), any());

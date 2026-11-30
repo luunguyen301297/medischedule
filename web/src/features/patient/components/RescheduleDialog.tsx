@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Form, Modal, Select } from 'antd'
+import { Alert, App, Form, Modal, Select } from 'antd'
 import dayjs from 'dayjs'
 import { useEffect } from 'react'
-import { bookingApi, contentApi, DateStrip, SessionTiles } from '@/features/landing'
+import { bookingApi, contentApi, DateStrip, SessionTiles, useDesignationFee, vnd } from '@/features/landing'
 import { errorCode, errorMessage } from '@/shared/api/http'
 import { APPOINTMENTS_KEY, patientApi, type MyAppointment } from '../api'
 import { dayParts, dmy, hhmm, personLabel } from '../labels'
@@ -32,6 +32,8 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
     queryFn: () => bookingApi.doctors(date, workShiftId, specialtyId),
     enabled: !!a && !!date && !!workShiftId,
   })
+  // Phụ phí tính lại theo khoa bác sĩ mới khi đổi lịch (price-list AC-16, AC-17)
+  const fee = useDesignationFee(doctorsQ.data?.find((d) => d.userId === doctorUserId)?.specialtyId)
 
   // Mở hộp: điền sẵn theo lịch hiện tại (AC-05)
   useEffect(() => {
@@ -151,6 +153,7 @@ export default function RescheduleDialog({ appointment: a, onClose }: { appointm
             notFoundContent={doctorsQ.isError ? 'Không tải được danh sách bác sĩ' : 'Chưa có bác sĩ trực buổi này'}
           />
         </Form.Item>
+        {fee > 0 && <Alert type="info" showIcon role="status" message={`Phụ phí chỉ định bác sĩ: ${vnd(fee)}`} />}
       </Form>
     </Modal>
   )

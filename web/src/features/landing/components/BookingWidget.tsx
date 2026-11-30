@@ -9,6 +9,7 @@ import 'dayjs/locale/vi'
 import { type ReactNode, useEffect, useState } from 'react'
 import { errorCode, errorMessage, fieldErrors } from '@/shared/api/http'
 import { bookingApi, type WebBookingResult } from '../api'
+import { useDesignationFee, vnd } from '../useDesignationFee'
 import { DateStrip, hhmm, SessionTiles } from './BookingPickers'
 
 interface BookingForm {
@@ -123,6 +124,8 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
     enabled: !!date && !!shiftId,
   })
   const doctors = doctorsQ.data ?? []
+  // Phụ phí theo khoa của bác sĩ đã chọn (price-list AC-17)
+  const fee = useDesignationFee(doctors.find((d) => d.userId === doctorUserId)?.specialtyId)
 
   // Ca mặc định là ca đầu tiên khi danh sách ca tải xong
   useEffect(() => {
@@ -195,6 +198,7 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
           {phone && <Descriptions.Item label="Số điện thoại">{phone}</Descriptions.Item>}
           <Descriptions.Item label="Chuyên khoa">{specialty ?? 'Chưa chọn'}</Descriptions.Item>
           <Descriptions.Item label="Bác sĩ">{doctor ?? 'Phòng khám sắp xếp'}</Descriptions.Item>
+          {doctor && fee > 0 && <Descriptions.Item label="Phụ phí chỉ định">{vnd(fee)}</Descriptions.Item>}
           <Descriptions.Item label="Ngày khám">{day}</Descriptions.Item>
           <Descriptions.Item label="Buổi">
             {shift ? `${shift.name} (${hhmm(shift.startTime)} – ${hhmm(shift.endTime)})` : ''}
@@ -257,6 +261,7 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
               />
             </Form.Item>
           </div>
+          {fee > 0 && <p className="booking-fee" role="status">Phụ phí chỉ định bác sĩ: <b>{vnd(fee)}</b></p>}
 
           <Form.Item name="date" label="Ngày khám" rules={[{ required: true, message: 'Chọn ngày khám' }]}>
             <DateStrip />

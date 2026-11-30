@@ -3,6 +3,7 @@ package vn.medischedule.booking.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.medischedule.auth.service.AuthService;
+import vn.medischedule.billing.service.PriceListService;
 import vn.medischedule.booking.domain.Appointment;
 import vn.medischedule.booking.dto.AppointmentDtos.MyAppointment;
 import vn.medischedule.booking.dto.AppointmentDtos.MyAppointments;
@@ -18,6 +19,7 @@ import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
 import vn.medischedule.schedule.service.WorkScheduleService;
 import vn.medischedule.system.service.SystemSettingService;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -50,7 +52,12 @@ class PatientAppointmentServiceTest {
     PatientService patients = mock(PatientService.class);
     SystemSettingService settings = mock(SystemSettingService.class);
     AuthService auth = mock(AuthService.class);
-    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth);
+    PriceListService prices = mock(PriceListService.class);
+    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth, prices);
+
+    {
+        when(prices.designationFee(any())).thenReturn(BigDecimal.ZERO);
+    }
 
     static final LocalDate TODAY = LocalDate.of(2026, 11, 28);
     static final LocalDateTime NOW = TODAY.atTime(9, 0);

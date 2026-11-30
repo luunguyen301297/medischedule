@@ -1,4 +1,4 @@
-import { ApartmentOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Menu, Spin, Tooltip } from 'antd'
 import { useEffect, useState } from 'react'
@@ -38,6 +38,7 @@ const MENU: MenuItem[] = [
       { key: '/admin/homepage', icon: <LayoutOutlined />, label: 'Trang chủ' },
       { key: '/admin/specialties', icon: <ApartmentOutlined />, label: 'Chuyên khoa' },
       { key: '/admin/work-shifts', icon: <ClockCircleOutlined />, label: 'Ca làm việc' },
+      { key: '/admin/prices', icon: <DollarOutlined />, label: 'Bảng giá' },
     ],
   },
 ]

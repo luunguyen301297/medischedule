@@ -88,6 +88,8 @@
 .booking-card .ant-form-item-label, .booking-modal .ant-form-item-label { padding-bottom: 6px; }
 .booking-card .ant-form-item-label > label, .booking-modal .ant-form-item-label > label { font-weight: 600; font-size: 14px; }
 .booking-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.booking-fee { margin: -8px 0 14px; font-size: 14px; color: var(--ms-ink-soft); }
+.booking-fee b { color: var(--ms-primary); }
 .booking-divider { border-top: 1px dashed var(--ms-border); margin: 4px 0 16px; }
 
 /* Nút chọn chuyên khoa (mở hộp thoại) */
