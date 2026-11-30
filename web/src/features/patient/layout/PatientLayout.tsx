@@ -5,7 +5,6 @@ import { authApi } from '@/features/auth'
 import { UserMenu } from '@/features/home'
 import { contentApi, SiteNav } from '@/features/landing'
 import { tokenStore } from '@/shared/api/http'
-import NotificationBell from '../components/NotificationBell'
 import '../patient.css'
 
 /** Khung khu bệnh nhân: chỉ vai trò PATIENT; vai trò khác về trang sau đăng nhập của mình (AC-03). */
@@ -34,7 +33,7 @@ export default function PatientLayout() {
         hotline={homepage?.intro.hotline}
         onHome={() => navigate('/')}
         homeLabel="Về trang chủ"
-        right={<><NotificationBell /><UserMenu me={me} onLogout={logout} /></>}
+        right={<UserMenu me={me} onLogout={logout} />}
       >
         <Link to="/#dat-lich">Đặt lịch khám</Link>
         <NavLink to="/me/appointments" className={({ isActive }) => (isActive ? 'on' : undefined)}>Lịch hẹn của tôi</NavLink>
