@@ -1,0 +1,17 @@
+/* Chuông thông báo ở header khu bệnh nhân (NotificationBell). Màu chỉ dùng var(--ms-*). */
+.nb-trigger { display: inline-flex; align-items: center; justify-content: center; }
+.nb-icon { font-size: 20px; color: var(--ms-ink); }
+
+.nb-panel { width: min(360px, calc(100vw - 32px)); }
+.nb-head { font-weight: 600; padding: 4px 4px 8px; border-bottom: 1px solid var(--ms-border); }
+.nb-state { padding: 24px 8px; text-align: center; color: var(--ms-ink-soft); }
+
+.nb-list { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+.nb-item { display: flex; gap: 8px; padding: 10px 4px; border-bottom: 1px solid var(--ms-border); }
+.nb-item:last-child { border-bottom: none; }
+.nb-item.is-unread { background: var(--ms-primary-soft); }
+.nb-dot { flex: none; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--ms-primary); }
+.nb-body { flex: 1; min-width: 0; }
+.nb-text { margin: 0 0 6px; color: var(--ms-ink); line-height: 1.45; }
+.nb-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px;
+  color: var(--ms-ink-soft); }

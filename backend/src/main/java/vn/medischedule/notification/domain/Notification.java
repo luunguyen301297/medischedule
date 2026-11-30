@@ -11,10 +11,12 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.OffsetDateTime;
 
-/** Hàng đợi gửi Push / Zalo / SMS; phone dùng cho khách không có tài khoản. */
+/** Hàng đợi gửi Push / Zalo / SMS (phone dùng cho khách không có tài khoản) và thông báo trong ứng dụng (IN_APP). */
 @Entity
 @Table(name = "notification")
 @Getter
@@ -22,7 +24,9 @@ import java.time.OffsetDateTime;
 @NoArgsConstructor
 public class Notification {
 
-    public enum Channel { PUSH, ZALO, SMS }
+    public enum Channel { PUSH, ZALO, SMS, IN_APP }
+
+    public enum Type { FOLLOW_UP }
 
     public enum Status { QUEUED, SENT, FAILED }
 
@@ -37,7 +41,7 @@ public class Notification {
     /** SĐT nhận (Zalo/SMS); ít nhất một trong userId hoặc phone. */
     private String phone;
 
-    /** PUSH (FCM), ZALO, SMS. */
+    /** PUSH (FCM), ZALO, SMS, IN_APP (chuông khu bệnh nhân). */
     @Enumerated(EnumType.STRING)
     private Channel channel;
 
@@ -54,4 +58,21 @@ public class Notification {
 
     /** Thời điểm gửi thành công. */
     private OffsetDateTime sentAt;
+
+    /** Loại thông báo; NULL với bản ghi cũ. */
+    @Enumerated(EnumType.STRING)
+    private Type type;
+
+    /** Id đối tượng gốc (đa hình); FOLLOW_UP = medical_record.appointment_id. */
+    private Long refId;
+
+    /** JSON dựng nút hành động, vd {patientId, patientName, followUpDate}. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private String payload;
+
+    /** Thời điểm người nhận đã đọc; NULL = chưa đọc. */
+    private OffsetDateTime readAt;
+
+    /** Người gửi (audit, không hiện ở giao diện). */
+    private Long createdByUserId;
 }

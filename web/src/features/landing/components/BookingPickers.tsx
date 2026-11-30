@@ -6,11 +6,20 @@ import './booking-pickers.css'
 const WEEKDAY = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
 export const hhmm = (t: string) => t.slice(0, 5)
 
+const STRIP_DAYS = 7
+
+/** Ngày (YYYY-MM-DD) có nằm trong dải ngày của DateStrip (hôm nay → +6) không. */
+export const dateSelectable = (date: string) => {
+  const d = dayjs(date)
+  const today = dayjs().startOf('day')
+  return d.isValid() && !d.isBefore(today) && d.diff(today, 'day') < STRIP_DAYS
+}
+
 /** Dải 7 ngày tới để chọn nhanh. `current`: ngày của lịch đang đổi (hộp đổi lịch) — viền đứt, vẫn chọn được. */
 export function DateStrip({ id, value, onChange, current }: {
   id?: string; value?: string; onChange?: (v: string) => void; current?: string
 }) {
-  const days = Array.from({ length: 7 }, (_, i) => dayjs().add(i, 'day'))
+  const days = Array.from({ length: STRIP_DAYS }, (_, i) => dayjs().add(i, 'day'))
   return (
     <div className="date-strip" role="radiogroup" aria-label="Ngày khám">
       {days.map((d, i) => {

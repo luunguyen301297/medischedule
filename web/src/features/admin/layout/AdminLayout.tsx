@@ -1,4 +1,4 @@
-import { ApartmentOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, BellOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Menu, Spin, Tooltip } from 'antd'
 import { useEffect, useState } from 'react'
@@ -12,8 +12,9 @@ type MenuItem = { key: string; icon: JSX.Element; label: string; children?: Menu
 
 const BOOKINGS = '/admin/bookings'
 const RECEPTION = '/admin/reception'
+const FOLLOW_UPS = '/admin/follow-ups'
 /** Trang lễ tân được vào; các trang khác của khu quản trị chỉ ADMIN */
-const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION]
+const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION, FOLLOW_UPS]
 
 const MENU: MenuItem[] = [
   { key: BOOKINGS, icon: <ScheduleOutlined />, label: 'Lịch hẹn' },
@@ -21,6 +22,7 @@ const MENU: MenuItem[] = [
   { key: '/admin/doctor', icon: <MedicineBoxOutlined />, label: 'Bác sĩ' },
   { key: '/admin/pharmacy', icon: <ExperimentOutlined />, label: 'Dược sĩ' },
   { key: '/admin/work-schedule', icon: <CalendarOutlined />, label: 'Lịch làm việc' },
+  { key: FOLLOW_UPS, icon: <BellOutlined />, label: 'Nhắc tái khám' },
   {
     key: 'accounts',
     icon: <SafetyCertificateOutlined />,
@@ -43,7 +45,7 @@ const MENU: MenuItem[] = [
   },
 ]
 
-/** Lễ tân chỉ thấy Lịch hẹn và Lễ tân; quản trị viên thấy đủ. */
+/** Lễ tân chỉ thấy Lịch hẹn, Lễ tân, Nhắc tái khám; quản trị viên thấy đủ. */
 const menuFor = (role: string) => (role === 'RECEPTIONIST' ? MENU.filter((m) => RECEPTIONIST_PAGES.includes(m.key)) : MENU)
 
 /** Mục lá đang khớp đường dẫn, kèm key menu cha (nếu có) để mở sẵn. */
@@ -59,7 +61,7 @@ function findActive(pathname: string) {
   return { key: '', parent: undefined }
 }
 
-/** Khung khu quản trị: ADMIN vào đủ; RECEPTIONIST chỉ vào Lịch hẹn và Lễ tân. */
+/** Khung khu quản trị: ADMIN vào đủ; RECEPTIONIST chỉ vào Lịch hẹn, Lễ tân, Nhắc tái khám. */
 export default function AdminLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
