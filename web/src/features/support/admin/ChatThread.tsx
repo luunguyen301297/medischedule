@@ -1,7 +1,7 @@
 import { ArrowLeftOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Spin, Tag } from 'antd'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
 import {
   customerName,
@@ -13,7 +13,8 @@ import {
   type StaffMessages,
 } from '../api'
 import Composer from '../Composer'
-import MessageBubble, { fmtTime } from '../MessageBubble'
+import MessageBubble, { ChatNotice, layoutMessages } from '../MessageBubble'
+import Avatar from './Avatar'
 
 const STATUS_COLOR = { NEW: 'gold', OPEN: 'blue', CLOSED: 'default' } as const
 
@@ -109,10 +110,13 @@ export default function ChatThread({ conversationId, onBack }: { conversationId:
       <header className="sc-thread-head">
         <div className="sc-thread-who">
           {onBack && <Button type="text" size="small" icon={<ArrowLeftOutlined />} onClick={onBack} aria-label="Quay lại danh sách" />}
-          <div>
-            <b>{customerName(conv)}</b>{' '}
-            <Tag>{customer.kind === 'PATIENT' ? 'Bệnh nhân' : 'Khách vãng lai'}</Tag>
-            <Tag color={STATUS_COLOR[conv.status]}>{STATUS_LABEL[conv.status]}</Tag>
+          <Avatar name={customerName(conv)} visitor={customer.kind !== 'PATIENT'} />
+          <div className="sc-head-text">
+            <div className="sc-thread-title">
+              <b>{customerName(conv)}</b>
+              <Tag bordered={false}>{customer.kind === 'PATIENT' ? 'Bệnh nhân' : 'Khách vãng lai'}</Tag>
+              <Tag bordered={false} color={STATUS_COLOR[conv.status]}>{STATUS_LABEL[conv.status]}</Tag>
+            </div>
             <div className="sc-thread-sub">
               {customer.kind === 'PATIENT'
                 ? [customer.phone, customer.email].filter(Boolean).join(' · ') || 'Chưa có liên hệ'
@@ -131,14 +135,17 @@ export default function ChatThread({ conversationId, onBack }: { conversationId:
           <Button size="small" type="link" className="sc-older" onClick={() => void loadOlder()}>Xem tin cũ hơn</Button>
         )}
         {msgs.isLoading && <Spin className="sc-empty" />}
-        {all.map((m) => (
-          <MessageBubble
-            key={m.id}
-            mine={m.sender === 'STAFF'}
-            author={m.sender === 'STAFF' ? (m.staffName ?? 'Nhân viên') : customerName(conv)}
-            body={m.body}
-            meta={fmtTime(m.createdAt)}
-          />
+        {layoutMessages(all, (m) => (m.sender === 'STAFF' ? `STAFF:${m.staffId}` : 'CUSTOMER')).map(({ m, first, day }) => (
+          <Fragment key={m.id}>
+            {day && <ChatNotice>{day}</ChatNotice>}
+            <MessageBubble
+              mine={m.sender === 'STAFF'}
+              first={first}
+              author={m.sender === 'STAFF' ? (m.staffName ?? 'Nhân viên') : null}
+              body={m.body}
+              time={m.createdAt}
+            />
+          </Fragment>
         ))}
       </div>
       <Composer

@@ -54,6 +54,9 @@ export default function Composer({
       </div>
       <Button
         type="primary"
+        shape="circle"
+        size="large"
+        className="sc-send"
         icon={<SendOutlined />}
         onClick={() => void submit()}
         disabled={!trimmed || tooLong}

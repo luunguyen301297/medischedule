@@ -31,6 +31,10 @@ export const palette = {
   inkSoft: '#3d5a64',        // chữ mô tả (tương phản > 7:1 trên trắng)
   border: '#d5e7ec',
   surface: '#ffffff',
+  // Khung chat CSKH (bố cục kiểu ứng dụng nhắn tin): nền khung, bong bóng tin của mình, nút/vạch trên nền khung
+  chatWall: '#e7f2f4',
+  chatMine: '#cdeef4',       // chữ ink trên nền này đạt > 12:1
+  chatDot: '#d3e6ea',
   font: "'Be Vietnam Pro', 'Segoe UI', system-ui, sans-serif",
 } as const
 

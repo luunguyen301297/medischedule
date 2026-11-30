@@ -1,13 +1,13 @@
 import { CloseOutlined, CustomerServiceOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Badge, Button } from 'antd'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { authApi } from '@/features/auth'
 import { errorMessage, tokenStore } from '@/shared/api/http'
 import { openEventStream } from '@/shared/api/sse'
 import { customerSupportApi, visitorHeaders, type CustomerMessage, type CustomerThread } from './api'
 import Composer from './Composer'
-import MessageBubble, { fmtTime } from './MessageBubble'
+import MessageBubble, { ChatNotice, layoutMessages } from './MessageBubble'
 import { visitorStore } from './visitor'
 import './support.css'
 
@@ -149,7 +149,8 @@ function CustomerChat({ identity }: { identity: string }) {
       {open && (
         <section className="sc-panel" role="dialog" aria-label="Chat với chăm sóc khách hàng">
           <header className="sc-panel-head">
-            <div>
+            <span className="sc-avatar is-brand" aria-hidden><CustomerServiceOutlined /></span>
+            <div className="sc-head-text">
               <b>{STAFF_LABEL}</b>
               <div className="sc-panel-sub">Hỏi đáp về lịch khám, bác sĩ, chi phí</div>
             </div>
@@ -166,22 +167,26 @@ function CustomerChat({ identity }: { identity: string }) {
               author={STAFF_LABEL}
               body="Xin chào! MediSchedule có thể giúp gì cho bạn? Bạn cứ nhắn câu hỏi, nhân viên sẽ trả lời ngay tại đây."
             />
-            {all.map((m) => (
-              <MessageBubble
-                key={m.id}
-                mine={m.sender === 'CUSTOMER'}
-                author={m.sender === 'STAFF' ? STAFF_LABEL : undefined}
-                body={m.body}
-                meta={fmtTime(m.createdAt)}
-              />
+            {layoutMessages(all, (m) => m.sender).map(({ m, first, day }) => (
+              <Fragment key={m.id}>
+                {day && <ChatNotice>{day}</ChatNotice>}
+                <MessageBubble
+                  mine={m.sender === 'CUSTOMER'}
+                  first={first}
+                  author={m.sender === 'STAFF' ? STAFF_LABEL : undefined}
+                  body={m.body}
+                  time={m.createdAt}
+                />
+              </Fragment>
             ))}
-            {pending.map((p) => (
+            {pending.map((p, i) => (
               <MessageBubble
                 key={p.key}
                 mine
+                first={i === 0 && all[all.length - 1]?.sender !== 'CUSTOMER'}
                 body={p.body}
                 error={p.status === 'failed'}
-                meta={p.status === 'sending' ? 'Đang gửi…' : (
+                status={p.status === 'sending' ? 'Đang gửi…' : (
                   <>
                     Gửi lỗi{p.error ? `: ${p.error}` : ''} ·{' '}
                     <button type="button" className="sc-link" onClick={() => void send(p.body, p.key)}>Gửi lại</button>
@@ -190,7 +195,7 @@ function CustomerChat({ identity }: { identity: string }) {
               />
             ))}
             {customerWrote && !staffReplied && (
-              <p className="sc-hint">Nhân viên sẽ trả lời sớm nhất có thể.</p>
+              <ChatNotice>Nhân viên sẽ trả lời sớm nhất có thể.</ChatNotice>
             )}
           </div>
           <Composer id="support-customer-input" onSend={(b) => void send(b)} />

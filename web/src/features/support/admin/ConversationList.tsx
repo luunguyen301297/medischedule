@@ -1,8 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { Badge, Button, Empty, Segmented, Spin } from 'antd'
+import { Button, Empty, Spin } from 'antd'
 import { useState } from 'react'
 import { customerName, staffSupportApi, STATUS_LABEL, supportKeys, type ConversationFilter } from '../api'
 import { fmtTime } from '../MessageBubble'
+import Avatar from './Avatar'
 
 const FILTERS: { value: ConversationFilter; label: string }[] = [
   { value: 'ACTIVE', label: 'Chưa đóng' },
@@ -31,17 +32,21 @@ export default function ConversationList({
 
   return (
     <div className="sc-list">
-      <div className="sc-list-filter">
-        <Segmented
-          size="small"
-          block
-          options={FILTERS}
-          value={filter}
-          onChange={(v) => {
-            setFilter(v as ConversationFilter)
-            setPage(0)
-          }}
-        />
+      <div className="sc-chips" role="group" aria-label="Lọc hội thoại">
+        {FILTERS.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            className={f.value === filter ? 'sc-chip is-on' : 'sc-chip'}
+            aria-pressed={f.value === filter}
+            onClick={() => {
+              setFilter(f.value)
+              setPage(0)
+            }}
+          >
+            {f.label}
+          </button>
+        ))}
       </div>
       <div className="sc-list-items">
         {isLoading ? (
@@ -56,18 +61,23 @@ export default function ConversationList({
             onClick={() => onSelect(c.id)}
             aria-current={c.id === selectedId}
           >
-            <span className="sc-row-top">
-              <span className="sc-row-name">{customerName(c)}</span>
-              <span className="sc-row-time">{fmtTime(c.lastMessageAt)}</span>
-            </span>
-            <span className="sc-row-top">
-              <span className="sc-row-preview">{c.lastMessagePreview ?? '—'}</span>
-              <Badge count={c.staffUnread} size="small" />
-            </span>
-            <span className="sc-row-sub">
-              <span>{STATUS_LABEL[c.status]}</span>
-              <span className="sc-row-assignee">
-                {c.assignee ? `Phụ trách: ${c.assignee.fullName ?? `#${c.assignee.id}`}` : 'Chưa có người phụ trách'}
+            <Avatar name={customerName(c)} visitor={c.customerKind !== 'PATIENT'} />
+            <span className="sc-row-main">
+              <span className="sc-row-top">
+                <span className="sc-row-name">{customerName(c)}</span>
+                <span className={c.staffUnread > 0 ? 'sc-row-time is-unread' : 'sc-row-time'}>{fmtTime(c.lastMessageAt)}</span>
+              </span>
+              <span className="sc-row-top">
+                <span className="sc-row-preview">{c.lastMessagePreview ?? '—'}</span>
+                {c.staffUnread > 0 && (
+                  <span className="sc-unread" aria-label={`${c.staffUnread} tin chưa đọc`}>{c.staffUnread > 99 ? '99+' : c.staffUnread}</span>
+                )}
+              </span>
+              <span className="sc-row-sub">
+                <span className={`sc-status is-${c.status.toLowerCase()}`}>{STATUS_LABEL[c.status]}</span>
+                <span className="sc-row-assignee">
+                  {c.assignee ? `Phụ trách: ${c.assignee.fullName ?? `#${c.assignee.id}`}` : 'Chưa có người phụ trách'}
+                </span>
               </span>
             </span>
           </button>
