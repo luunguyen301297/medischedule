@@ -58,8 +58,10 @@ jobs:
       POSTGRES_USER: ci
       POSTGRES_PASSWORD: ci-only
       JWT_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only-ci-only
-      # MinioClient không cho khóa rỗng; test không gọi MinIO nên khóa giả là đủ
-      MINIO_ROOT_PASSWORD: ci-only
+      # MinIO tạm cho StaffDocumentIntegrationTest (cổng 9010 như docker-compose); MinIO đòi mật khẩu >= 8 ký tự
+      MINIO_ROOT_USER: medischedule
+      MINIO_ROOT_PASSWORD: ci-only-minio
+      MINIO_BUCKET: medical-files
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -69,5 +71,13 @@ jobs:
           cache: maven
       - name: Extension như infra/postgres/init.sql
         run: psql "postgresql://ci:ci-only@localhost:5432/qa_ci" -v ON_ERROR_STOP=1 -f infra/postgres/init.sql
+      # Service container không truyền được lệnh `server /data`, nên chạy MinIO bằng docker run (image như docker-compose)
+      - name: MinIO tạm + bucket
+        run: |
+          docker run -d --name minio -p 9010:9000 -e MINIO_ROOT_USER -e MINIO_ROOT_PASSWORD \
+            pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
+          for i in $(seq 1 30); do docker exec minio mc ready local >/dev/null 2>&1 && break; sleep 2; done
+          docker exec minio mc alias set ci http://localhost:9000 "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD"
+          docker exec minio mc mb --ignore-existing "ci/$MINIO_BUCKET"
       - run: ./mvnw -B verify
         working-directory: backend
