@@ -91,11 +91,13 @@ function OptionPicker({ id, icon, title, placeholder, emptyText, options, blocke
  * Gửi: khách → POST /api/public/bookings; bệnh nhân (cho mình hoặc `asPatient` = người khác) → POST /api/bookings.
  * Chọn bác sĩ thì máy chủ tự xếp giờ trống sớm nhất và trả về giờ khám.
  */
-export default function BookingWidget({ specialties, loadFailed, note, booker, asPatient = false, title = 'Đặt lịch khám', formName = 'booking', confirmFirst = !!booker }: {
+export default function BookingWidget({ specialties, loadFailed, note, booker, asPatient = false, accountPhone, title = 'Đặt lịch khám', formName = 'booking', confirmFirst = !!booker }: {
   specialties?: { id: number; name: string }[]; loadFailed: boolean; note: string
   booker?: Booker
   /** Form "đặt cho người khác" của bệnh nhân đã đăng nhập: nhập họ tên + SĐT người khám nhưng gửi bằng tài khoản */
   asPatient?: boolean
+  /** SĐT tài khoản (form `asPatient`): để trống SĐT người khám thì lịch dùng số này */
+  accountPhone?: string | null
   title?: string; formName?: string
   /** Hiện hộp xác nhận thông tin trước khi gửi (người đã đăng nhập), tránh bấm nhầm / gửi lặp */
   confirmFirst?: boolean
@@ -184,7 +186,8 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
     if (!confirmFirst) return send(v, summary)
 
     const name = booker?.fullName ?? v.fullName
-    const phone = booker ? booker.phone : v.phone
+    // Đặt hộ để trống SĐT: máy chủ dùng SĐT tài khoản, hộp xác nhận hiện đúng số đó
+    const phone = booker ? booker.phone : v.phone?.trim() || accountPhone
     modal.confirm({
       title: 'Xác nhận đặt lịch khám',
       icon: <CalendarOutlined style={{ color: 'var(--ms-primary)' }} />,
@@ -285,7 +288,6 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
               name="phone"
               // Đặt hộ: SĐT người khám không bắt buộc — để trống thì lịch chưa có hồ sơ, phòng khám liên lạc qua SĐT tài khoản
               rules={[{ required: !asPatient, message: 'Nhập số điện thoại' }, { pattern: /^0\d{9}$/, message: '10 số, bắt đầu bằng 0' }]}
-              extra={asPatient ? 'Để trống nếu người khám không có số điện thoại' : undefined}
             >
               <Input
                 size="large"
@@ -332,7 +334,7 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
       )}
       {booker && (
         <Modal open={forOther} onCancel={() => setForOther(false)} footer={null} width={600} centered destroyOnClose className="booking-modal">
-          <BookingWidget specialties={specialties} loadFailed={loadFailed} note={note} asPatient title="Đặt lịch cho người khác" formName="booking-other" confirmFirst />
+          <BookingWidget specialties={specialties} loadFailed={loadFailed} note={note} asPatient accountPhone={booker.phone} title="Đặt lịch cho người khác" formName="booking-other" confirmFirst />
         </Modal>
       )}
     </div>

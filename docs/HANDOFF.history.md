@@ -1258,3 +1258,32 @@ Lịch sử khám: bỏ cụm lọc; bệnh nhân đánh giá lượt khám (sao
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### B — Đặt cho người khác: bỏ gợi ý SĐT, mặc định SĐT tài khoản (`booking-other-phone`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 1p | 0p | 1p |
+| **Cộng** | 1p | 0p | 1p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/booking-other-phone-ba-spec.md |
+| Tech Design | ⬜ | docs/design/booking-other-phone-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-booking-other-phone.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/booking-other-phone-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/booking-other-phone-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/booking-other-phone-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
