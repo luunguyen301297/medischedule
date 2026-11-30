@@ -429,3 +429,66 @@ trong JSON, UI không hiện gì, nên AC-22 vẫn đạt.
 - Server QA :8095/:5185 đã dừng.
 - Đã gỡ junction `web/node_modules` và cấu hình vite tạm, đã khôi phục `.claude/launch.json`.
 - DB `qa_support_chat` còn giữ, chờ phiên task chấp nhận báo cáo rồi chạy `qa_db.py drop support_chat`.
+
+---
+
+# BÁO CÁO TEST — VÒNG 2 (sau sửa lỗi, 30/11/2026)
+
+- **Code được test:** nhánh dev `claude/support-chat-dev-3f39b4` @ `c0d5612`, merge vào nhánh QA (merge commit `86861f7`).
+  Thay đổi so với vòng 1:
+  - merge `origin/main` (5bb6f7e: có V36 `notification_in_app`, V37 `follow_up_reminder_mock`);
+  - migration support đổi thành `V38__support_chat.sql`;
+  - `web/src/shared/api/sse.ts` thêm watchdog: stream im lặng quá 60 s thì abort rồi nối lại;
+  - `support.css` cho nhãn Segmented xuống hàng.
+- **Verdict: PASSED.**
+  - Test tự động: 64/64.
+  - TC-57, TC-58: đạt.
+  - TC-36: đạt.
+  - TC-83: lỗi có sẵn trên `main`, không do diff.
+
+## A2. Test tự động
+
+DB `qa_support_chat` được drop rồi tạo lại, `DB_URL=jdbc:postgresql://localhost:5435/qa_support_chat`. Lệnh giống vòng 1,
+thêm `clean`:
+
+```
+(set -a; . /d/medischedule/.env; set +a; export DB_URL="$(python .claude/scripts/qa_db.py url support_chat | tail -1)"; cd backend && ./mvnw clean test -Dtest='SupportChatIntegrationTest,SupportChatStreamIntegrationTest,SupportChatServiceTest,SupportEventHubTest,VisitorRateLimiterTest,SupportCustomerIdentityTest,AuthServiceTest' -Dsurefire.failIfNoSpecifiedTests=false)
+```
+
+```
+Tests run: 4,  Failures: 0, Errors: 0 -- AuthServiceTest
+Tests run: 16, Failures: 0, Errors: 0 -- SupportChatServiceTest
+Tests run: 4,  Failures: 0, Errors: 0 -- SupportEventHubTest
+Tests run: 2,  Failures: 0, Errors: 0 -- VisitorRateLimiterTest
+Tests run: 27, Failures: 0, Errors: 0 -- SupportChatIntegrationTest   (gồm schemaConstraintsRejectInvalidRows, supportRoleSeededAndManagedByAdmin trên V38)
+Tests run: 7,  Failures: 0, Errors: 0 -- SupportChatStreamIntegrationTest
+Tests run: 4,  Failures: 0, Errors: 0 -- SupportCustomerIdentityTest
+Tests run: 64, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
+```
+
+- `flyway_schema_history` của DB test: `37 follow up reminder mock` → `38 support chat` (success).
+- `npm run typecheck`: sạch.
+- Lần chạy đầu không có `clean` báo 34 lỗi `Found more than one migration with version 36`. Nguyên nhân: `target/classes`
+  của worktree QA còn sót file `V36__support_chat.sql` từ vòng 1 (Maven không xoá resource cũ khi file nguồn đổi tên).
+  Đây là lỗi môi trường build cục bộ, không phải lỗi sản phẩm: source chỉ có `V38__support_chat.sql`, và CI build sạch
+  sẽ không gặp. Ai đã build nhánh này trước khi đổi tên cần chạy `mvnw clean` một lần.
+
+## B2. Chạy thật (qua proxy Vite :5185 → backend :8095, DB `qa_support_chat`)
+
+| TC | Kết quả | Ghi chú |
+|---|---|---|
+| TC-58 | **Đạt** | Khách vãng lai mở ô chat, gửi tin → tắt rồi bật backend → 18:13:08 nhân viên trả lời (API) → 18:13:47 tin hiện trong ô chat, không F5 (script theo dõi chạy liên tục, trang không tải lại) |
+| TC-57 | **Đạt** | ADMIN mở `/admin/support` → tắt rồi bật backend → 18:14:11 khách mới gửi (API) → 18:14:59 hội thoại "Khách #57" lên danh sách và menu "Chat CSKH" hiện badge `1`, không F5 (khoảng 64 s sau lần nhận byte cuối, khớp watchdog 60 s) |
+| TC-36 | **Đạt** | Ở viewport 800×600 đủ 5 nhãn "Chưa đóng", "Mới", "Đang xử lý", "Đã đóng", "Của tôi", không nhãn nào bị cắt (`scrollWidth ≤ clientWidth`) |
+| TC-83 | Lỗi có sẵn, ngoài diff | Đã dựng `origin/main` @ `ee7b1b4` (không có code chat, `LandingLayout` không có `CustomerChatWidget`) ở :5186, kiểm ở 375×812. Triệu chứng giống hệt nhánh support: hero `h1` `width 0`, `opacity 0`, nút "Đăng nhập" trên header bị cắt. Kết luận: lỗi responsive trang chủ có sẵn trên `main`, không do diff support-chat. Ô chat ở màn hẹp nằm gọn (vòng 1). Không sửa theo yêu cầu |
+
+## C2. Lỗi còn mở
+
+Không còn lỗi mở trong phạm vi task. Ghi để biết (ngoài phạm vi): trang chủ trên màn hẹp 360/375 px hiển thị trống và
+header bị tràn. Lỗi này có sẵn trên `main`, nên mở task riêng nếu cần.
+
+## D2. Dọn dẹp
+
+- Đã dừng server QA :8095/:5185 và bản `main` tạm :5186.
+- Đã gỡ worktree tạm `origin/main`, các junction `node_modules` và cấu hình vite tạm; `.claude/launch.json` đã khôi phục.
+- Đã chạy `python .claude/scripts/qa_db.py drop support_chat` (đã xoá `qa_support_chat`).
