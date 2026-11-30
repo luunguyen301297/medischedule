@@ -1,8 +1,8 @@
 # TEST REPORT: Đánh giá lượt khám và bỏ cụm lọc Lịch sử khám (`visit-review`)
 
-- **Verdict (đề xuất):** test tự động xanh 52/52, 16/16 AC có test; **chạy thật chưa đủ** — luồng đánh giá trên giao
-  diện (TC-01/02/06–09/11–20) chưa kiểm được vì không đăng nhập được tài khoản mẫu V24 (xem 2d). Phần backend của các AC
-  đó đã có test tích hợp xanh.
+- **Verdict (đề xuất):** PASSED — test tự động xanh 52/52, 16/16 AC có test, chạy thật 22/23 TC đạt, không lỗi mở.
+  TC-20 chưa chạy thật được vì trên DB dev không còn lượt nào trong hạn để gửi (phần server đã phủ bằng test tự động).
+  Có 1 nit giao diện, xem mục 4.
 - **Kịch bản:** phiên task duyệt 30/11/2026 (mục 1). **Diff đã test:** `origin/main..80d4dcf` (nhánh
   `claude/visit-review-b0faa4`) + test QA.
 - **Chỉnh theo phiên task:** TC-42 — Jackson mặc định ép `4.5` → 4 nên chỉ khẳng định "không 500"; `"abc"` vẫn 400.
@@ -121,21 +121,21 @@ PAI = `patient/PatientAreaIntegrationTest` (hồi quy, có sẵn). Tầng: U = u
 
 | AC | Tầng | Test | KQ |
 |---|---|---|---|
-| AC-01 | I + T | VRIT `createThenListOwnReview` (GET `/api/patient/records`: 3 lượt, thứ tự, trước/sau khi đánh giá); PAI `qaSampleHistoryCountsProfilesAndOwnership`; Chạy thật: không còn cụm lọc | ✅ (UI có dữ liệu chưa kiểm — 2d) |
+| AC-01 | I + T | VRIT `createThenListOwnReview` (GET `/api/patient/records`: 3 lượt, thứ tự, trước/sau khi đánh giá); PAI `qaSampleHistoryCountsProfilesAndOwnership`; Chạy thật: không còn cụm lọc | ✅ |
 | AC-02 | T | Chạy thật TC-04, TC-05 | ✅ |
-| AC-03 | T | Chạy thật TC-11 | ⚠️ chưa kiểm (2d) |
-| AC-04 | T | Chạy thật TC-13 | ⚠️ chưa kiểm (2d) |
-| AC-05 | U + I + T | VRST `createsReviewWithSnapshotAndTrimmedComment`; VRIT `createThenListOwnReview` | ✅ (UI chưa kiểm) |
-| AC-06 | T | Chạy thật TC-14/15; server phủ ở AC-13 | ⚠️ chưa kiểm (2d) |
-| AC-07 | U + I | VRST `createsReviewWithSnapshotAndTrimmedComment`, `blankCommentIsStoredAsNull`; VRIT `createThenListOwnReview`, `blankCommentIsNull` | ✅ |
-| AC-07b | T | Chạy thật TC-18/19; 409 server ở AC-10 | ⚠️ chưa kiểm (2d) |
-| AC-08 | U + I | VRST `mineListsReviewsOfOwnedProfile`, `mineIsEmptyWithoutProfile`; VRIT `createThenListOwnReview`, `listIsScopedToAccount` | ✅ (UI chưa kiểm) |
-| AC-09 | T | Chạy thật TC-12; server ở AC-11 | ⚠️ chưa kiểm (2d) |
+| AC-03 | T | Chạy thật TC-11 | ✅ |
+| AC-04 | T | Chạy thật TC-13 | ✅ |
+| AC-05 | U + I + T | VRST `createsReviewWithSnapshotAndTrimmedComment`; VRIT `createThenListOwnReview` | ✅ |
+| AC-06 | T | Chạy thật TC-14/15; server phủ ở AC-13 | ✅ |
+| AC-07 | U + I | VRST `createsReviewWithSnapshotAndTrimmedComment`, `blankCommentIsStoredAsNull`; VRIT `createThenListOwnReview`, `blankCommentIsNull` (TC-20 UI chưa chạy thật — 2d) | ✅ |
+| AC-07b | T | Chạy thật TC-18/19; 409 server ở AC-10 | ✅ |
+| AC-08 | U + I | VRST `mineListsReviewsOfOwnedProfile`, `mineIsEmptyWithoutProfile`; VRIT `createThenListOwnReview`, `listIsScopedToAccount` | ✅ |
+| AC-09 | T | Chạy thật TC-12; server ở AC-11 | ✅ |
 | AC-10 | U + I | VRST `existingReviewIsConflict`, `raceOnUniqueAppointmentIsConflict`, `otherIntegrityErrorIsRethrown`; VRIT `secondReviewIs409`, `concurrentReviewsOnlyOneWins` (5 vòng, mỗi vòng đúng 201 + 409) | ✅ |
 | AC-11 | U + I | VRST `lastDayOfWindowIsAccepted` (clock 23:30 giờ VN ngày 30 — phủ TC-31), `dayAfterWindowIsExpired`; VRIT `expiredVisitIs422` (ngày 31 + AAB) | ✅ |
 | AC-12 | U + I | EST `reviewableVisitReturnsSnapshotForDoneSignedVisit`, `reviewableVisitRejectsVisitNotDone`, `reviewableVisitRejectsUnsignedOrOtherAccount`; VRST `notReviewableVisitPropagatesNotFound`; VRIT `foreignUnsignedNotDoneAndMissingAreSame404` (body giống hệt id không tồn tại) | ✅ |
 | AC-13 | I | VRIT `validationErrorsHaveFields` (0/6, thiếu trường, 1001/1000 ký tự, "abc", 4.5), `migrationV31Schema` (CHECK ở DB) | ✅ |
-| AC-14 | I + T | VRIT `anonymous401AndStaffRoles403` (2 endpoint × ADMIN/DOCTOR/RECEPTIONIST/PHARMACIST) | ✅ (TC-45 UI chưa chạy — guard không đổi) |
+| AC-14 | I + T | VRIT `anonymous401AndStaffRoles403` (2 endpoint × ADMIN/DOCTOR/RECEPTIONIST/PHARMACIST) | ✅ |
 | AC-15 | U + I | VRST `createsReviewWithSnapshotAndTrimmedComment`; VRIT `createThenListOwnReview` (đọc DB: patient_id, doctor_id, điểm, nps NULL, created_at), `doctorIsSnapshotAtSubmit`, `migrationV31Schema` | ✅ |
 
 ## 2c. Output thật của test runner
@@ -176,21 +176,33 @@ Backend **bản worktree** chạy ở `:8095` (script nạp `.env` gốc, tự d
 | — | AC-08 | Network trang trên | `GET /api/patient/records` 200, `GET /api/patient/visit-reviews` 200 |
 | typecheck | — | `npm run typecheck` | exit 0 |
 
-**Chưa kiểm được:** TC-01/02/06–09 (trang có lượt khám), TC-11–20 (nút "Đánh giá", hộp đánh giá, lỗi tại chỗ, gửi,
-khối chỉ đọc, giữ giá trị khi lỗi), TC-45. Lý do: chỉ tài khoản mẫu V24 `benhnhan.mau@example.com` có lượt khám đã ký
-(chưa có API bác sĩ ký bệnh án); mật khẩu của nó ngẫu nhiên, QA đặt lại `password_hash` trên DB dev **bị chặn quyền**
-(như task `patient-history`). Dữ liệu DB dev hôm nay: `MAU24AAC` ngày khám 31/10/2026 = hôm nay − 30 (còn nút đến hết
-30/11/2026), `AAB` 02/08 và `AAA` 03/02 (quá hạn). Cách mở: user chạy trên DB dev
+**Lượt 2** — phiên task (được user cho phép) đặt mật khẩu tài khoản mẫu `benhnhan.mau@example.com` bằng mật khẩu demo của
+seed trên DB dev. Dữ liệu: `MAU24AAC` 31/10/2026 = hôm nay − 30 (biên ngày 30), `AAB` 02/08, `AAA` 03/02.
 
-```sql
-UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE username='benhnhan') WHERE email='benhnhan.mau@example.com';
-```
+| TC | AC | Luồng | KQ |
+|---|---|---|---|
+| TC-01 | AC-01 | Mở `/me/history` | Đạt — không `.pt-filters`, 0 `ant-select`; 3 lượt AAC → AAB → AAA |
+| TC-02 | AC-01 | Tiêu đề năm | Đạt — một nhóm "2026" (cả 3 lượt cùng năm; nhiều năm đã phủ bằng API) |
+| TC-06 | hồi quy | Khung tóm tắt | Đạt — Nguyễn Thị Mẫu · BN000003, 12/04/1988 · Nữ, BHYT DN40… hưởng 80% hạn 29/05/2027, dị ứng Penicillin, "3 lượt · gần nhất 31/10/2026" |
+| TC-08 | hồi quy | Dòng lượt khám | Đạt — ngày · buổi · bác sĩ · chuyên khoa, ICD + chẩn đoán, pill chỉ định / đơn thuốc / tái khám như trước |
+| TC-11 | AC-03 | Lượt AAC (ngày thứ 30) | Đạt — có nút "Đánh giá" |
+| TC-12 | AC-09 | AAB, AAA (quá hạn) | Đạt — không nút, không dòng nhắc; vẫn có "Xem hồ sơ" |
+| TC-13 | AC-04 | Bấm "Đánh giá" | Đạt — "Ngày khám 31/10/2026 · BS. Trần Minh Khoa · Nhi", "Dịch vụ phòng khám" 5 sao, "Bác sĩ BS. Trần Minh Khoa" 5 sao, "Nhận xét (không bắt buộc)" `0 / 1000` (maxlength 1000), "Đánh giá gửi rồi sẽ không sửa được." (nit nhãn: mục 4) |
+| TC-14 | AC-06 | Gửi khi chưa chọn sao | Đạt — "Vui lòng chọn số sao" dưới cả hai phần, không có request POST |
+| TC-15 | AC-06 | Chỉ chọn 4 sao dịch vụ | Đạt — chỉ phần Bác sĩ báo lỗi, không POST |
+| TC-19 | AC-07b | Tab 1: 4/5 sao + nhận xét, chặn mạng (XHR POST trỏ sang cổng đóng), gửi | Đạt — hộp vẫn mở, giữ 4/5 sao và nhận xét, thông báo "Không kết nối được máy chủ" |
+| TC-16 | AC-05, AC-08 | Tab 2: 4/5 sao, nhận xét "␣␣Bác sĩ tận tâm (QA)␣␣", gửi | Đạt — hộp đóng, "Cảm ơn bạn đã đánh giá"; lượt AAC hiện khối chỉ đọc (`ant-rate-disabled`) 4 / 5 sao + "Bác sĩ tận tâm (QA)" đã bỏ khoảng trắng; không còn nút nào trong lượt |
+| TC-18 | AC-07b | Tab 1 (hộp mở từ trước), bấm gửi lần nữa | Đạt — POST 409, hộp vẫn mở, giữ nguyên giá trị, thông báo "Lượt khám này đã được đánh giá"; GET visit-reviews tải lại, lượt phía sau hiện đánh giá của tab 2 |
+| TC-17 | AC-08 | Tải lại trang | Đạt — vẫn hiện 4/5 sao + nhận xét, không nút |
+| TC-07 | hồi quy | "Xem hồ sơ" ở lượt đã đánh giá | Đạt — mở `/me/records/6` (MAU24AAC, "Bác sĩ đã ký"); link 3 lượt `/me/records/6,5,4` |
+| TC-09 | hồi quy | 360×800 | Đạt — `scrollWidth` 360, khối đánh giá xuống dòng gọn (ảnh lúc chạy) |
+| TC-45 | AC-14 | `letan` mở `/me/history` | Đạt — bị đưa về `/admin/bookings`, không thấy Lịch sử khám / hộp đánh giá |
+| DB | AC-15 | Đọc `feedback` trên DB dev | Đạt — `appointment_id` 6, `patient_id`/`doctor_id` = của lịch, 4 / 5, comment đã trim, `nps` NULL, `created_at` 16:03 +07 |
+| TC-20 | AC-07 | Nhận xét chỉ khoảng trắng | Chưa chạy thật — DB dev không còn lượt trong hạn chưa đánh giá; đã phủ bằng VRST `blankCommentIsStoredAsNull` + VRIT `blankCommentIsNull` |
 
-rồi QA đăng nhập `:5176` đi tiếp TC-01…TC-20. Sau 30/11/2026 `AAC` hết hạn — khi đó cần đổi `visit_date` của `AAC`
-trên DB dev để còn lượt trong hạn.
-
-Dữ liệu QA để lại trên DB dev: tài khoản bệnh nhân `qa.visitreview@example.com` (hồ sơ BN000015, SĐT 0977000891,
-mật khẩu = mật khẩu demo của seed); schema V31 (đúng mục đích). Chưa gửi đánh giá nào trên DB dev.
+Dữ liệu QA để lại trên DB dev: đánh giá của lượt `MAU24AAC` (4/5, "Bác sĩ tận tâm (QA)" — bất biến, không có API xoá);
+tài khoản bệnh nhân `qa.visitreview@example.com` (hồ sơ BN000015, SĐT 0977000891, mật khẩu = mật khẩu demo của seed);
+mật khẩu tài khoản mẫu đã đổi (phiên task); schema V31. Đã dừng server `:8095`/`:5176`, xoá file tạm `web/vite.qa.config.ts`.
 
 ## 3. Regression Check
 
@@ -201,8 +213,9 @@ mật khẩu = mật khẩu demo của seed); schema V31 (đúng mục đích). 
 
 ## 4. Open Issues
 
-- Không có lỗi code. Còn mở: phần chạy thật UI đánh giá (2d) — chờ user mở khoá tài khoản mẫu, hoặc phiên task chấp
-  nhận để user tự kiểm.
+- Không có lỗi chặn.
+- Nit (không chặn, AC-04): nhãn sao bác sĩ hiện "Bác sĩ BS. Trần Minh Khoa" (lặp vì `doctorName` đã có tiền tố "BS.").
+  Spec ghi "Bác sĩ <tên>"; nếu muốn gọn thì bỏ tiền tố hoặc chỉ hiện `doctorName` — để phiên task quyết.
 
 ## 5. Tự chấm cổng kịch bản (qa-process.md §3.4)
 
