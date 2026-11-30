@@ -58,25 +58,17 @@ export function UpcomingCard({ a, highlight, cancelBeforeHours, onCancel, onResc
           {fee > 0 && <div><dt>Phụ phí chỉ định</dt><dd>{money(fee)}</dd></div>}
           {a.symptoms && <div><dt>Triệu chứng đã khai</dt><dd>{a.symptoms}</dd></div>}
         </dl>
+        {/* Đổi lịch + Hủy lịch cùng một hàng; không hiện số lần đổi còn lại, chỉ nói lý do khi nút bị khóa */}
         {a.status === 'BOOKED' && (
           <div className="pt-line">
             <Button size="large" disabled={!a.reschedulable} onClick={() => onReschedule(a)}>Đổi lịch</Button>
-            <span className="pt-muted pt-small">
-              {left <= 0
-                ? `Đã đổi lịch ${MAX_RESCHEDULES} lần, không đổi thêm được. Muốn đổi, vui lòng hủy và đặt lịch mới.`
-                : a.reschedulable
-                  ? `Còn ${left} lần đổi lịch`
-                  : `Chỉ đổi được trước giờ hẹn ${cancelBeforeHours} giờ. Vui lòng gọi phòng khám.`}
-            </span>
-          </div>
-        )}
-        {a.status === 'BOOKED' && (
-          <div className="pt-line">
             <Button size="large" danger disabled={!a.cancellable} onClick={() => onCancel(a)}>Hủy lịch</Button>
             <span className="pt-muted pt-small">
-              {a.cancellable
-                ? `Tự hủy được đến ${hhmm(a.cancelDeadline)} ngày ${dmy(a.cancelDeadline)}`
-                : `Chỉ hủy được trước giờ hẹn ${cancelBeforeHours} giờ. Vui lòng gọi phòng khám.`}
+              {!a.cancellable
+                ? `Chỉ đổi, hủy được trước giờ hẹn ${cancelBeforeHours} giờ. Vui lòng gọi phòng khám.`
+                : left <= 0
+                  ? `Đã đổi lịch ${MAX_RESCHEDULES} lần, không đổi thêm được; muốn đổi vui lòng hủy và đặt lịch mới.`
+                  : `Tự đổi, hủy được đến ${hhmm(a.cancelDeadline)} ngày ${dmy(a.cancelDeadline)}`}
             </span>
           </div>
         )}
