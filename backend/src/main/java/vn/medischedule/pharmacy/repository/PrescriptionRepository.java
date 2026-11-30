@@ -6,6 +6,7 @@ import org.springframework.data.repository.query.Param;
 import vn.medischedule.pharmacy.domain.Prescription;
 import vn.medischedule.pharmacy.domain.PrescriptionItem;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,4 +24,16 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
             order by i.id
             """)
     List<PrescriptionItem> findItems(@Param("prescriptionId") Long prescriptionId);
+
+    /** Dòng thuốc của các đơn đã ký / đã phát thuộc nhiều lượt khám, một query (tổng hợp bệnh án). */
+    @Query("""
+            select i from PrescriptionItem i
+            join fetch i.prescription rx
+            join fetch i.drug
+            left join fetch i.substituteDrug
+            where rx.appointmentId in :appointmentIds
+              and rx.status <> vn.medischedule.pharmacy.domain.Prescription.Status.DRAFT
+            order by i.id
+            """)
+    List<PrescriptionItem> findIssuedItemsForAppointments(@Param("appointmentIds") Collection<Long> appointmentIds);
 }

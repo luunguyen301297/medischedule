@@ -193,6 +193,73 @@ export interface CreateVisitReview {
   comment?: string
 }
 
+/** Hồ sơ bệnh nhân đầy đủ của tài khoản (tab Hồ sơ bệnh án). bhytRate null + có số thẻ = chờ quầy xác nhận. */
+export interface MyProfile {
+  id: number
+  patientCode: string
+  fullName: string
+  dateOfBirth: string | null
+  gender: string | null
+  nationalId: string | null
+  phone: string | null
+  address: string | null
+  bhytNumber: string | null
+  bhytValidTo: string | null
+  bhytRate: number | null
+  allergyNote: string | null
+}
+
+/** Bệnh nhân tự cập nhật: không có mã BN, mức hưởng BHYT (quầy xác nhận). Họ tên + SĐT đồng bộ sang tài khoản. */
+export interface MyProfileBody {
+  fullName: string
+  dateOfBirth: string | null
+  gender: string | null
+  nationalId: string | null
+  phone: string
+  address: string | null
+  bhytNumber: string | null
+  bhytValidTo: string | null
+  allergyNote: string | null
+}
+
+export interface SummaryDiagnosis {
+  appointmentId: number
+  visitDate: string
+  specialtyName: string | null
+  doctorName: string | null
+  icd10Code: string | null
+  diagnosis: string
+  followUpDate: string | null
+}
+
+export interface SummaryMedication {
+  appointmentId: number
+  visitDate: string
+  line: PrescriptionLine
+}
+
+/** Một giá trị xét nghiệm; backend trả cũ trước. */
+export interface SummaryLab {
+  appointmentId: number
+  visitDate: string
+  serviceName: string
+  value: LabValue
+}
+
+export interface SummaryVitals {
+  appointmentId: number
+  visitDate: string
+  vitals: VitalSigns
+}
+
+/** Tổng hợp bệnh án đã ký: diagnoses / medications mới nhất trước, labs / vitals cũ trước. */
+export interface RecordSummary {
+  diagnoses: SummaryDiagnosis[]
+  medications: SummaryMedication[]
+  labs: SummaryLab[]
+  vitals: SummaryVitals[]
+}
+
 /** Loại file được mở trong tab mới; loại khác tải xuống (backend cũng chỉ trả inline cho 4 loại này). */
 export const INLINE_FILE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
 
@@ -202,6 +269,10 @@ export const patientApi = {
     http.post<MyAppointment>(`/patient/appointments/${id}/cancel`, { reason }).then((r) => r.data),
   reschedule: (id: number, body: RescheduleBody) =>
     http.post<MyAppointment>(`/patient/appointments/${id}/reschedule`, body).then((r) => r.data),
+  /** null = tài khoản chưa có hồ sơ (204) */
+  myProfile: () => http.get<MyProfile | ''>('/patient/profiles/me').then((r) => r.data || null),
+  updateMyProfile: (body: MyProfileBody) => http.put<MyProfile>('/patient/profiles/me', body).then((r) => r.data),
+  summary: () => http.get<RecordSummary>('/patient/records/summary').then((r) => r.data),
   history: () => http.get<PatientHistory>('/patient/records').then((r) => r.data),
   visitReviews: () => http.get<VisitReview[]>('/patient/visit-reviews').then((r) => r.data),
   createVisitReview: (body: CreateVisitReview) =>
@@ -215,3 +286,5 @@ export const patientApi = {
 
 export const APPOINTMENTS_KEY = ['patient', 'appointments'] as const
 export const VISIT_REVIEWS_KEY = ['patient', 'visit-reviews'] as const
+export const MY_PROFILE_KEY = ['patient', 'profile'] as const
+export const SUMMARY_KEY = ['patient', 'summary'] as const

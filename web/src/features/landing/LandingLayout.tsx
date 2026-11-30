@@ -1,9 +1,10 @@
 import { CheckCircleFilled, ClockCircleOutlined, EnvironmentOutlined, LoginOutlined, PhoneOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Button } from 'antd'
-import { useEffect, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { contentApi, DEFAULT_HOMEPAGE } from './api'
+import { readBookingPrefill } from './bookingPrefill'
 import BookingWidget, { type Booker } from './components/BookingWidget'
 import SiteNav, { Logo } from './components/SiteNav'
 import TopDoctors from './components/TopDoctors'
@@ -48,11 +49,18 @@ export default function LandingLayout({
 
   // Tải lại trang (F5) luôn mở ở đầu trang, không để trình duyệt khôi phục vị trí cuộn cũ. Mở kèm #id (vd. nút
   // "Đặt lịch khám" ở khu bệnh nhân dẫn tới /#dat-lich) thì cuộn tới cụm đó.
+  // Mở từ thông báo nhắc tái khám (router state, không qua URL): chọn sẵn ngày ở form đặt lịch, cuộn tới form, rồi xoá
+  // state để F5 / quay lại không điền lại. Không có prefill thì giữ hành vi cũ.
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [prefill] = useState(() => readBookingPrefill(location.state))
   useEffect(() => {
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual'
-    const id = window.location.hash.slice(1)
+    const id = prefill ? 'dat-lich' : window.location.hash.slice(1)
     if (id && document.getElementById(id)) requestAnimationFrame(() => scrollToId(id))
     else window.scrollTo(0, 0)
+    if (prefill) navigate(location.pathname + location.hash, { replace: true, state: null })
+    // Chỉ chạy lúc mở trang
   }, [])
 
   return (
@@ -76,6 +84,7 @@ export default function LandingLayout({
         {/* Bệnh nhân đã đăng nhập: lối vào khu bệnh nhân /me/* (cùng thanh với khu bệnh nhân) */}
         {account && <Link to="/me/appointments">Lịch hẹn của tôi</Link>}
         {account && <Link to="/me/history">Lịch sử khám</Link>}
+        {account && <Link to="/me/profile">Hồ sơ bệnh án</Link>}
       </SiteNav>
 
       {/* ---------- 1. Đặt lịch khám + giới thiệu cơ bản ---------- */}
@@ -107,6 +116,7 @@ export default function LandingLayout({
             loadFailed={specialties.isError && !specialties.data}
             note={booking.note}
             booker={account?.booker}
+            prefillDate={account ? prefill?.date ?? undefined : undefined}
           />
         </Reveal>
       </section>

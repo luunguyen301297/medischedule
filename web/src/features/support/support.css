@@ -53,6 +53,10 @@
   overflow: hidden; background: var(--ms-surface);
 }
 .sc-list-filter { padding: 10px; border-bottom: 1px solid var(--ms-border); }
+/* 5 bộ lọc không vừa một hàng ở cột hẹp: cho xuống hàng, nhãn không bị cắt */
+.sc-list-filter .ant-segmented-group { flex-wrap: wrap; row-gap: 2px; }
+.sc-list-filter .ant-segmented-item { flex: 1 0 auto; }
+.sc-list-filter .ant-segmented-item-label { overflow: visible; text-overflow: clip; padding-inline: 8px; }
 .sc-list-items { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
 .sc-list-pager { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px; border-top: 1px solid var(--ms-border); }
 .sc-row {

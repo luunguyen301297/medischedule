@@ -145,7 +145,7 @@ function ReviewView({ r }: { r: VisitReview }) {
 
 const missing = <span className="pt-muted">Chưa cập nhật</span>
 
-/** Tóm tắt hồ sơ (AC-26); chỉ đọc, sửa qua quầy lễ tân (GĐ-09). */
+/** Tóm tắt hồ sơ (AC-26); sửa ở tab Hồ sơ bệnh án (patient-medical-profile GĐ-07). */
 function Summary({ p, visitCount, last }: { p: PatientCard; visitCount: number; last: string | null }) {
   return (
     <aside className="pt-card pt-summary" aria-label="Tóm tắt hồ sơ">
@@ -155,6 +155,7 @@ function Summary({ p, visitCount, last }: { p: PatientCard; visitCount: number; 
           <div className="pt-strong">{p.fullName}</div>
           <div className="pt-muted pt-small">Mã BN {p.patientCode}</div>
         </div>
+        <Link to="/me/profile" className="pt-btn-link pt-summary-edit">Cập nhật</Link>
       </div>
       <dl className="pt-dl">
         <dt>Ngày sinh · Giới tính</dt>

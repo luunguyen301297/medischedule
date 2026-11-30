@@ -34,4 +34,27 @@ public interface LabOrderRepository extends JpaRepository<LabOrder, Long> {
         Boolean getHasFile();
         Instant getResultAt();
     }
+
+    /**
+     * Kết quả xét nghiệm đã có (DONE) của mọi lượt khám có bệnh án đã ký của một hồ sơ, cũ trước (tổng hợp bệnh án,
+     * biểu đồ theo thời gian). Read-model chỉ ĐỌC join appointment / service như findForAppointment.
+     */
+    @Query(value = """
+            SELECT a.id AS "appointmentId", to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate",
+                   s.name AS "serviceName", CAST(lo.result_values AS text) AS "resultValues"
+            FROM lab_order lo
+            JOIN medical_record mr ON mr.appointment_id = lo.appointment_id
+            JOIN appointment a ON a.id = lo.appointment_id
+            JOIN service s ON s.id = lo.service_id
+            WHERE a.patient_id = :patientId AND a.status = 'DONE' AND mr.signed_at IS NOT NULL AND lo.status = 'DONE'
+            ORDER BY a.visit_date, lo.id
+            """, nativeQuery = true)
+    List<PatientLabView> findDoneForPatient(@Param("patientId") Long patientId);
+
+    interface PatientLabView {
+        Long getAppointmentId();
+        String getVisitDate();
+        String getServiceName();
+        String getResultValues();
+    }
 }

@@ -17,6 +17,8 @@ export interface SseOptions {
 
 const MIN_DELAY = 1_000
 const MAX_DELAY = 30_000
+/** Server gửi `: ping` mỗi 25 s; im lặng quá mức này thì coi kết nối đã chết (proxy treo / half-open) và nối lại. */
+const IDLE_TIMEOUT = 60_000
 
 /**
  * Mở stream `text/event-stream` qua `fetch` (EventSource không gắn được header Authorization). Rớt kết nối thì tự nối
@@ -27,7 +29,14 @@ export function openEventStream(path: string, opts: SseOptions): () => void {
   let closed = false
   let ctrl: AbortController | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
+  let watchdog: ReturnType<typeof setTimeout> | undefined
   let delay = MIN_DELAY
+
+  /** Đặt lại hẹn giờ im lặng: hết giờ thì abort, vòng đọc ném lỗi và nối lại theo backoff. */
+  const kick = (c: AbortController) => {
+    clearTimeout(watchdog)
+    watchdog = setTimeout(() => c.abort(), IDLE_TIMEOUT)
+  }
 
   const dispatch = (block: string) => {
     let event = 'message'
@@ -46,15 +55,19 @@ export function openEventStream(path: string, opts: SseOptions): () => void {
 
   const connect = async () => {
     if (closed) return
-    ctrl = new AbortController()
+    const c = new AbortController()
+    ctrl = c
     const token = tokenStore.get()
     try {
       // Kèm application/json để backend trả được body lỗi {code, message} khi từ chối
       const headers: Record<string, string> = { Accept: 'text/event-stream, application/json', ...opts.headers?.() }
       if (token) headers.Authorization = `Bearer ${token}`
-      const res = await fetch(`/api${path}`, { headers, signal: ctrl.signal, cache: 'no-store' })
+      // Watchdog bao cả lúc chờ header: proxy treo có thể không trả gì
+      kick(c)
+      const res = await fetch(`/api${path}`, { headers, signal: c.signal, cache: 'no-store' })
       if (res.status === 401 || res.status === 403) {
         closed = true
+        clearTimeout(watchdog)
         const onAuthPage = location.pathname.startsWith('/login') || location.pathname.startsWith('/register')
         if (res.status === 401 && token && !onAuthPage) {
           tokenStore.clear()
@@ -70,6 +83,8 @@ export function openEventStream(path: string, opts: SseOptions): () => void {
       for (;;) {
         const { value, done } = await reader.read()
         if (done) break
+        // Mọi byte (kể cả comment ping) chứng tỏ kết nối còn sống
+        kick(c)
         buf += value
         // Chuẩn SSE cho phép \r\n hoặc \r; giữ lại \r cuối chunk vì có thể là nửa đầu của \r\n
         const tail = buf.endsWith('\r') ? '\r' : ''
@@ -81,8 +96,10 @@ export function openEventStream(path: string, opts: SseOptions): () => void {
         }
       }
     } catch {
-      // Mất mạng / server đóng / abort: nối lại bên dưới nếu chưa đóng chủ động
+      // Mất mạng / server đóng / watchdog abort: nối lại bên dưới nếu chưa đóng chủ động
     }
+    clearTimeout(watchdog)
+    c.abort()
     if (!closed) {
       timer = setTimeout(connect, delay)
       delay = Math.min(delay * 2, MAX_DELAY)
@@ -93,6 +110,7 @@ export function openEventStream(path: string, opts: SseOptions): () => void {
   return () => {
     closed = true
     clearTimeout(timer)
+    clearTimeout(watchdog)
     ctrl?.abort()
   }
 }
