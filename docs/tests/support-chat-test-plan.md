@@ -282,3 +282,150 @@ trong báo cáo, không bỏ qua im lặng.
 | 5 | Endpoint mới có integration test gọi qua HTTP theo luồng thật | ĐẠT | Cả 4 endpoint khách + 8 endpoint nhân viên qua `MockMvc` với JWT đăng nhập thật / mã vãng lai; 2 endpoint stream qua HTTP cổng thật; hội thoại và tin chỉ tạo bằng API gửi tin của luồng trước, nhân viên CSKH tạo bằng API admin; không `@Transactional` để lộ lazy-load `assignee`/`patient` |
 
 Kết luận tự chấm: đạt 5/5 — chờ phiên task duyệt (mô hình Phiên task: QA không tự duyệt, không đổi phase).
+
+Kịch bản được phiên task duyệt ("DUYỆT", 30/11/2026).
+
+---
+
+# BÁO CÁO TEST (bước 2/2 — qa-run, 30/11/2026)
+
+- **Code được test:** nhánh dev `claude/support-chat-dev-3f39b4` (c365f28, 0fe1c95 V36, fdbf941 sửa CR) merge vào nhánh QA
+  `claude/support-chat-qa-751637`. QA chỉ ghi vào thư mục test và `docs/tests/`.
+- **Verdict:** **FAILED — 1 lỗi Major ở AC-23.** Test tự động 64/64 xanh; chạy thật đạt mọi ca trừ TC-57/TC-58 (nối lại
+  SSE). TC-83 chưa kết luận được (trang chủ ở màn hẹp hiển thị lỗi, CSS trang chủ ngoài diff).
+
+## A. Test tự động
+
+Lệnh (một lần cho cả unit + tích hợp; DB `qa_support_chat` trên `localhost:5435`; worktree không có `.env` nên nạp
+`.env` của bản chính):
+
+```
+(set -a; . /d/medischedule/.env; set +a; export DB_URL="$(python .claude/scripts/qa_db.py url support_chat | tail -1)"; cd backend && ./mvnw test -Dtest='SupportChatIntegrationTest,SupportChatStreamIntegrationTest,SupportChatServiceTest,SupportEventHubTest,VisitorRateLimiterTest,SupportCustomerIdentityTest,AuthServiceTest' -Dsurefire.failIfNoSpecifiedTests=false)
+```
+
+Output thật (lượt cuối):
+
+```
+Tests run: 4,  Failures: 0, Errors: 0 -- AuthServiceTest
+Tests run: 16, Failures: 0, Errors: 0 -- SupportChatServiceTest
+Tests run: 4,  Failures: 0, Errors: 0 -- SupportEventHubTest
+Tests run: 2,  Failures: 0, Errors: 0 -- VisitorRateLimiterTest
+Tests run: 27, Failures: 0, Errors: 0 -- SupportChatIntegrationTest      (6 ca dev + 21 ca QA)
+Tests run: 7,  Failures: 0, Errors: 0 -- SupportChatStreamIntegrationTest (QA, cổng thật RANDOM_PORT)
+Tests run: 4,  Failures: 0, Errors: 0 -- SupportCustomerIdentityTest
+Tests run: 64, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS
+```
+
+`npm run typecheck` (web): không lỗi (TC-88).
+
+Lần chạy đầu có 4 lỗi, đều do **test QA** đoán sai: detail trả `{conversation, customer}` chứ không phẳng, Page dạng
+`VIA_DTO` (`page.totalElements`), và chưa dọn hồ sơ `patient` tự tạo khi đăng ký. Đã sửa test; không phải lỗi sản phẩm.
+
+Test QA viết thêm vào lớp dev `SupportChatIntegrationTest`, cộng một lớp mới `SupportChatStreamIntegrationTest`: dev
+chưa có test SSE chạy trên cổng thật, mà ca R3 (ASYNC dispatch) cần cổng thật.
+
+| AC | Test (file::method) |
+|---|---|
+| AC-01 | `SupportChatIntegrationTest::staffStreamReceivesVisitorMessageAfterCommit` (dev), `::visitorHistoryUnreadAndRead`, `::visitorTokenRequiredOnEveryCustomerEndpoint` |
+| AC-02 | `SupportChatIntegrationTest::patientHistoryOnNewLoginAndNoMergeWithVisitor`, `::customerMessageReopensClosedConversation` (dev) |
+| AC-03 | `SupportChatStreamIntegrationTest::customerStreamReceivesAnonymousStaffReply` |
+| AC-04 | `SupportChatIntegrationTest::visitorHistoryUnreadAndRead` |
+| AC-05 | `SupportChatIntegrationTest::visitorHistoryUnreadAndRead`, `::pagingBothSidesAndStaffNotRateLimited` |
+| AC-06 | `SupportChatIntegrationTest::patientHistoryOnNewLoginAndNoMergeWithVisitor` |
+| AC-07 | `SupportChatIntegrationTest::patientHistoryOnNewLoginAndNoMergeWithVisitor`; `SupportCustomerIdentityTest::patientJwtWinsOverVisitorHeader` (dev) |
+| AC-08 | `SupportChatIntegrationTest::blankTooLongAndBoundaryBodies`; `SupportChatServiceTest::blankAndTooLongBodiesAreRejected`, `::previewIsOneLineAndDoesNotSplitSurrogatePair` (dev) |
+| AC-09 | Thủ công TC-21 (đạt) |
+| AC-10 | `SupportChatIntegrationTest::customerMessageReopensClosedConversation` (dev); `SupportChatServiceTest::customerMessageToClosedConversationReusesItAndGoesThroughReopenUpdate` (dev) |
+| AC-11 | `SupportChatIntegrationTest::visitorHistoryUnreadAndRead` (tin được lưu khi không ai trực) + Thủ công TC-25 |
+| AC-12 | `SupportChatIntegrationTest::nonPatientRolesForbiddenOnCustomerEndpoints`, `::permissions` (dev) |
+| AC-13 | `SupportChatIntegrationTest::visitorCannotSeeAnotherVisitorsConversation` (dev), `::ownershipAndExpiredJwt`, `::staffEndpointsForbiddenForOtherRoles` |
+| AC-14 | `SupportChatIntegrationTest::supportRoleScopeAndOldPermissionsUnchanged` |
+| AC-15 | `SupportChatIntegrationTest::staffListOrderFieldsAndFilters` |
+| AC-16 | `SupportChatIntegrationTest::detailReadUnreadCountAnd404`, `::pagingBothSidesAndStaffNotRateLimited` |
+| AC-17 | `SupportChatIntegrationTest::firstReplyClaimsOthersKeepAssignee`; `SupportChatStreamIntegrationTest::staffStreamReceivesCustomerMessageAndAssigneeLive` |
+| AC-18 | `SupportChatIntegrationTest::concurrentStaffRepliesClaimOnce` (dev), `::concurrentFirstRepliesRepeated` (10 vòng); `SupportChatServiceTest::secondStaffLosingTheClaimStillSavesMessageAndKeepsAssignee` (dev) |
+| AC-19 | `SupportChatIntegrationTest::firstReplyClaimsOthersKeepAssignee` |
+| AC-20 | `SupportChatStreamIntegrationTest::staffStreamReceivesCustomerMessageAndAssigneeLive`; `SupportChatIntegrationTest::detailReadUnreadCountAnd404` |
+| AC-21 | `SupportChatIntegrationTest::detailReadUnreadCountAnd404` (một người đọc = cả đội đã đọc) + Thủ công TC-52 |
+| AC-22 | `SupportChatIntegrationTest::closeKeepsAssigneeAndLeavesDefaultFilter`; `SupportChatStreamIntegrationTest::closeSendsNothingToCustomer` |
+| AC-23 | `SupportEventHubTest::*` (dev); `SupportChatStreamIntegrationTest::failedSendPublishesNothing` + Thủ công TC-57/58 (**LỖI**) |
+| AC-24 | `SupportChatIntegrationTest::staffEndpointsForbiddenForOtherRoles`, `::permissions` (dev); `SupportChatStreamIntegrationTest::streamAuthorization` |
+| AC-25 | `SupportChatIntegrationTest::supportRoleSeededAndManagedByAdmin` |
+| AC-26 | `SupportChatIntegrationTest::adminWorksAsSupport` |
+| AC-27 | `SupportChatIntegrationTest::disabledAssigneeStillShownOthersCanReply` |
+| GĐ-09 / R4 / TL 2 | `::newVisitorConversationsLimitedPerIp`, `::concurrentCustomerMessagesKeepCounterExact` (dev), `::parallelFirstVisitorMessagesCreateOneConversation`, `::mixedConcurrentSendsKeepCountersConsistent` |
+| fdbf941 | `SupportChatStreamIntegrationTest::customerStreamsPerIpCappedAndSlotReturnedOnClose` (đủ 6 stream/IP thì stream tiếp theo nhận 429 `RATE_LIMITED`; kênh nhân viên không giới hạn; đóng stream thì trả suất), `::fourthStreamOfSameCustomerClosesOldest` |
+| Schema V36 | `SupportChatIntegrationTest::schemaConstraintsRejectInvalidRows` |
+
+Đổi so với kịch bản:
+- TC-60 (rollback): thay bằng "request lỗi 400/404 không phát event". Service kiểm 404 trước mọi lệnh ghi, nên qua HTTP
+  không tạo được ca commit rồi rollback để quan sát.
+- TC-76: dev chuẩn hoá mã về chữ thường trước khi hash
+  (`SupportChatServiceTest::visitorTokenHashIsCaseInsensitiveAndNeverTheRawToken`); cách làm nhất quán nên đạt.
+- TC-43: dev khẳng định chặt hơn kịch bản (người phụ trách = người gửi tin STAFF có `id` nhỏ nhất). Điều này đúng vì
+  service UPDATE khoá dòng hội thoại trước khi chèn tin; 10 vòng lặp của QA đều đạt.
+
+## B. Chạy thật
+
+Môi trường: máy đang chạy backend/web của bản `main` (:8085/:5175) cho phiên khác, nên QA dựng riêng backend nhánh này
+ở **:8095 trên DB `qa_support_chat`**. Không áp V36 lên DB dev dùng chung: DB dev đang ở V35, áp V36 trước V33/V34 của
+task khác sẽ làm Flyway của task đó lỗi. Web chạy ở :5185 (proxy Vite → :8095). Tài khoản test tạo qua API admin:
+`qaadmin`, `qacs1`, `qacs2`, `qadr`, `qarc`, `qaph`, bệnh nhân `qapt@qa.test`. Các tab của trình duyệt dựng sẵn dùng chung
+`localStorage`, nên một phía hội thoại đi qua API (curl); bảng ghi rõ phía nào.
+
+| TC | Kết quả | Ghi chú |
+|---|---|---|
+| TC-84 | Đạt | `localStorage` sạch, chỉ xem trang: không có request `/support/*`; mở bảng chat thì stream mới mở |
+| TC-03 | Đạt | Mở ô chat có lời chào, gửi ngay không hỏi gì; Shift+Enter xuống dòng |
+| TC-85 | Đạt | `<b>…</b> <script>…</script>` hiện nguyên văn ở cả hai phía; xuống dòng được giữ |
+| TC-25 | Đạt | "Nhân viên sẽ trả lời sớm nhất có thể." hiện dưới tin đầu, mất khi có tin nhân viên |
+| TC-07 | Đạt | Nhân viên trả lời (API) → tin hiện trong ô chat, không tải lại trang |
+| TC-09 | Đạt | Thu nhỏ → badge `2`; mở → badge mất, DB `customer_unread = 0`; F5 không hiện lại |
+| TC-12 | Đạt | F5 vẫn còn hội thoại, gửi tiếp được |
+| TC-20 | Đạt | Rỗng / chỉ khoảng trắng: nút gửi khoá. Gõ quá 2.000 ký tự: bộ đếm `2197 / 2000` đỏ, nút khoá, báo "Tin nhắn tối đa 2.000 ký tự" |
+| TC-21 | Đạt | Tắt backend → "Gửi lỗi: Không kết nối được máy chủ · Gửi lại"; bật lại, bấm Gửi lại → lưu đúng 1 tin |
+| TC-58 | **LỖI** | Tắt rồi bật backend: stream khách không nối lại (hơn 45 s không có request `/stream` mới); tin nhân viên chỉ thấy sau F5 |
+| TC-16 | Đạt | Chat vãng lai rồi đăng nhập bệnh nhân: không thấy tin vãng lai |
+| TC-05 | Đạt | Nhân viên thấy họ tên, SĐT, email của bệnh nhân |
+| TC-14 | Đạt | Xoá `localStorage`, đăng nhập lại → thấy hội thoại cũ |
+| TC-31 | Đạt | JWT hỏng → về `/login`, token bị xoá, tin không lưu, không rơi về khách vãng lai |
+| TC-27 | Đạt | Bác sĩ, dược sĩ, lễ tân: không có nút chat khách |
+| TC-79 | Đạt | Lễ tân: menu "Lịch hẹn", "Lễ tân"; không gọi `/api/support` |
+| TC-33 | Đạt | CSKH vào thẳng `/admin/support`, menu chỉ có "Chat CSKH"; gõ `/admin/staff`, `/admin/bookings` → về `/admin/support`; không có nút nổi |
+| TC-36 | Đạt (có ghi chú) | Danh sách đủ trường, vãng lai hiện "Khách #<id>". Ở viewport 800 px nhãn Segmented bị cắt chữ ("Chư…", "Đan…") — Minor |
+| TC-40 | Đạt | Chọn hội thoại → lịch sử + thông tin khách; badge về 0 |
+| TC-41, TC-46 | Đạt | Trả lời → "Đang xử lý", "Phụ trách: QA qacs1"; nhân viên thấy tên người gửi, khách thấy "CSKH MediSchedule" |
+| TC-51 | Đạt | Khách mới gửi (API) → hội thoại lên đầu, badge menu trong ≤ 3 s (ở trang Chat CSKH và trang Nhân viên) |
+| TC-56 | Đạt | Đóng → rời bộ lọc mặc định, giữ người phụ trách; bệnh nhân nhắn lại → "Mới", bỏ người phụ trách, hiện realtime |
+| TC-67 | Đạt | ADMIN có menu "Chat CSKH" (kèm badge) và nút nổi ở các trang khác |
+| TC-52 | Đạt | Nút nổi ở `/admin/staff` → danh sách rút gọn → chọn → trả lời; ADMIN được gán; badge hết. Ở `/admin/support` nút nổi ẩn; chuyển trang không mở stream thứ hai |
+| TC-65 | Đạt | Hộp thoại tạo tài khoản có "CSKH"; danh sách nhân viên có tag "CSKH" |
+| TC-69 | Đạt | Khoá CS1 → vẫn hiện "Phụ trách: QA qacs1"; CS2 trả lời được |
+| TC-87 | Đạt | Trang nhân viên rảnh ~100 s qua proxy Vite vẫn nhận tin trong < 1 s |
+| TC-57 | **LỖI** | Như TC-58 nhưng ở phía nhân viên: tắt/bật backend → sau 80 s vẫn không nối lại; F5 thì thấy tin |
+| TC-83 | Chưa kết luận | Ở 360/375 px trang chủ hiện trống (hero `width 0`, `opacity 0`) và nút "Đăng nhập" trên header bị cắt. CSS trang chủ không nằm trong diff (diff `landing` chỉ thêm 4 dòng gắn widget). Ô chat mở ở 375 px nằm gọn (8→367 px, phía trên nút), đóng được. Chưa kiểm được việc đặt lịch khi ô chat đang mở trên màn hẹp |
+| TC-82, TC-53 | Không chạy UI | Đã phủ bằng integration (TC-81, TC-53) |
+
+## C. Lỗi tìm thấy
+
+1. **[Major] AC-23 / TC-57, TC-58 — SSE không nối lại khi kết nối treo sau proxy.**
+   - Tái hiện: mở ô chat khách hoặc trang "Chat CSKH" qua `:5185` (proxy Vite) → tắt backend → bật lại → gửi tin từ phía
+     bên kia. Tin không hiện cho tới khi F5.
+   - Chẩn đoán: mở cùng lúc hai `fetch` stream. Stream **trực tiếp** tới backend báo `network error` ngay khi backend tắt
+     (client sẽ tự nối lại); stream **qua proxy Vite** vẫn "open" vô thời hạn. `web/src/shared/api/sse.ts` chỉ nối lại
+     khi `read()` kết thúc hoặc lỗi, không có watchdog dù server ping mỗi 25 s.
+   - Rủi ro ngoài dev: proxy thật (nginx, LB) hoặc mạng chập chờn (kết nối half-open) có thể giữ kết nối treo tương tự.
+   - Gợi ý: abort và nối lại khi không nhận byte nào trong ~60 s.
+   - Dữ liệu không mất: F5 có đủ tin, badge đúng.
+2. **[Minor] TC-36** — nhãn bộ lọc Segmented ("Chưa đóng", "Đang xử lý", "Đã đóng", "Của tôi") bị cắt chữ ở viewport 800 px.
+3. **[Ngoài diff, ghi để biết] TC-83** — trang chủ ở màn hẹp 360/375 px hiển thị trống và header bị tràn. Cần kiểm riêng:
+   có thể có sẵn trên `main`, hoặc do môi trường giả lập.
+
+Ghi nhận khác (không phải lỗi): `GET /api/public/support/conversation` trả `status: CLOSED` cho khách. Trường này chỉ có
+trong JSON, UI không hiện gì, nên AC-22 vẫn đạt.
+
+## D. Dọn dẹp
+
+- Server QA :8095/:5185 đã dừng.
+- Đã gỡ junction `web/node_modules` và cấu hình vite tạm, đã khôi phục `.claude/launch.json`.
+- DB `qa_support_chat` còn giữ, chờ phiên task chấp nhận báo cáo rồi chạy `qa_db.py drop support_chat`.
