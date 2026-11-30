@@ -118,6 +118,28 @@ class PatientAppointmentServiceTest {
     }
 
     @Test
+    void legacyAppointmentWithoutTimeOrShiftIsTooLateNot500() {
+        // Lịch cũ: start_at và work_shift_id đều NULL → không tính được hạn → 409, không gọi shiftInfo(null)
+        Appointment a = booked(44L, null);
+        a.setWorkShiftId(null);
+        when(appointments.lockById(1L)).thenReturn(Optional.of(a));
+
+        assertCode(() -> service.cancelByPatient(ME, 1L, new PatientCancelRequest("x")), "CANCEL_TOO_LATE");
+        verify(schedule, never()).shiftInfo(any());
+        assertThat(a.getStatus()).isEqualTo(Appointment.Status.BOOKED);
+
+        // Danh sách: dòng thiếu buổi thì không hủy được, cũng không gọi shiftInfo
+        MyAppointmentView legacy = view(1L, "BOOKED", true, null, null, false);
+        when(legacy.getWorkShiftStart()).thenReturn(null);
+        when(patients.byOwner(ME)).thenReturn(List.of());
+        when(appointments.findMyRows(any(), any())).thenReturn(List.of(legacy));
+        MyAppointment item = service.myAppointments(ME).items().get(0);
+        assertThat(item.cancellable()).isFalse();
+        assertThat(item.cancelDeadline()).isNull();
+        verify(schedule, never()).shiftInfo(any());
+    }
+
+    @Test
     void missingSettingFallsBackToTwoHours() {
         when(settings.intValue(eq(AppointmentService.CANCEL_BEFORE_KEY), anyInt())).thenAnswer(i -> i.getArgument(1));
         Appointment a = booked(44L, at(TODAY.atTime(10, 30))); // hạn 08:30 với mặc định 2 giờ

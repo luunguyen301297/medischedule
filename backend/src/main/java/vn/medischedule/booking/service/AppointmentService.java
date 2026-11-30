@@ -588,7 +588,9 @@ public class AppointmentService {
             throw new ApiException(HttpStatus.CONFLICT, "NOT_CANCELLABLE", "Lịch đã thay đổi trạng thái, vui lòng tải lại");
         }
         int hours = cancelBeforeHours();
-        LocalTime shiftStart = a.getStartAt() == null ? schedule.shiftInfo(a.getWorkShiftId()).startTime() : null;
+        // Lịch cũ chưa xếp giờ có thể thiếu cả buổi (V20 chỉ bù work_shift_id khi có shift_id): không tính được hạn
+        LocalTime shiftStart = a.getStartAt() == null && a.getWorkShiftId() != null
+                ? schedule.shiftInfo(a.getWorkShiftId()).startTime() : null;
         OffsetDateTime deadline = cancelDeadline(a.getVisitDate(), a.getStartAt(), shiftStart, hours);
         OffsetDateTime now = OffsetDateTime.now(clock);
         if (deadline == null || now.isAfter(deadline)) {
