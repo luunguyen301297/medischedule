@@ -64,14 +64,15 @@ Ký hiệu: **U** Unit · **I** Integration (HTTP) · **M** Thủ công. **A** =
 
 | ID | Tầng | Kịch bản | Expected |
 |---|---|---|---|
-| TC-15 | M | Bấm "Đổi lịch" trên thẻ có bác sĩ và thẻ chưa xếp bác sĩ | Hộp thoại: mã lịch, người khám, ngày, buổi, giờ, bác sĩ/chuyên khoa hiện tại; chọn chuyên khoa, bác sĩ (không bắt buộc), ngày hôm nay → +6, buổi đang mở; mặc định = lịch hiện tại |
+| TC-15 | M | Bấm "Đổi lịch" trên thẻ có bác sĩ và thẻ chưa xếp bác sĩ (UI lần 2, 30/11) | Hộp căn giữa màn hình, thân hộp tự cuộn, tiêu đề + nút luôn hiện; tóm tắt lịch hiện tại (mã, người khám, ngày, buổi, giờ, bác sĩ/chuyên khoa); chuyên khoa + bác sĩ (không bắt buộc) mặc định theo lịch hiện tại; **ngày** = dải 7 ô (hôm nay → +6), ô ngày lịch hiện tại viền đứt và vẫn chọn được; **buổi** = 3 ô như form trang chủ, không chọn sẵn; buổi hôm nay đã kết thúc bị khóa; ở ngày lịch hiện tại, ô buổi của lịch hiện tại khóa + ghi "Lịch hiện tại"; bấm xác nhận khi chưa chọn buổi → "Chọn buổi khám" |
 | TC-16 | I | A đặt chưa xếp bác sĩ ngày mai → đổi sang `bacsi` ngày kia, buổi X | 200: `doctorName` = bác sĩ, `designated = true`, `startAt` = giờ trống sớm nhất của bác sĩ trong buổi X (so với `GET /api/reception/slots`), `visitDate` mới; `designationFee` theo quy tắc đặt mới (0) |
 | TC-17 | U | Đổi có chọn bác sĩ / không chọn bác sĩ | Có: gọi `assignSchedule` với doctor, `designated = true`; không: `shiftId`, `doctorId`, `startAt` = null, `designated = false`, `specialtyId` theo lựa chọn |
 | TC-18 | I | A đặt có bác sĩ (giờ G) → đổi sang ngày kia không chọn bác sĩ, chọn chuyên khoa | 200: `doctorName = null`, `startAt = null`, `designated = false`, `specialtyName` mới; DB `shift_id`, `doctor_id` NULL |
 | TC-19 | M | Thành công | `message.success` nêu ngày, buổi, giờ (nếu có), bác sĩ mới; thẻ cập nhật không F5; dòng phụ "Tự đổi, hủy được đến …" theo mốc giờ mới |
 | TC-20 | I | Sau TC-16/TC-18: đọc lại danh sách + DB | `bookingCode`, `patientId`, `symptoms`, `channel` giữ nguyên; `rescheduleCount` +1; **giờ G cũ của `bacsi` trống lại**: lễ tân đặt `bacsi` đúng giờ G ngày cũ qua `POST /api/reception/appointments` → 201 (trước khi đổi → 409 `SLOT_TAKEN`) |
 | TC-21 | U | So trùng (TL item 4): cùng ngày+buổi+bác sĩ; cùng ngày+buổi, không bác sĩ, cùng chuyên khoa; lịch có bác sĩ → đổi không chọn bác sĩ cùng ngày+buổi; khác chuyên khoa | 400 `SAME_SCHEDULE` "Lịch mới trùng lịch hiện tại"; 400; **không** chặn (chuyển sang chưa xếp); không chặn |
-| TC-22 | I | A gửi đổi trùng lịch hiện tại | 400 `SAME_SCHEDULE`; `reschedule_count` không tăng |
+| TC-22 | I | A gửi đổi trùng lịch hiện tại (qua API — trên UI lần 2 không chọn được vì ô buổi của lịch hiện tại bị khóa) | 400 `SAME_SCHEDULE`; `reschedule_count` không tăng |
+| TC-22b | M | UI lần 2: chọn ngày của lịch hiện tại | Ô buổi của lịch hiện tại khóa + "Lịch hiện tại" → không tạo được yêu cầu trùng từ UI; đổi sang buổi khác cùng ngày được. Hệ quả cố ý: không đổi riêng bác sĩ mà giữ nguyên ngày + buổi |
 | TC-23 | I | Đổi sang: ngày hôm qua; ngày +7; buổi `active = false`; buổi hôm nay đã kết thúc (chọn buổi có `end_time` < giờ hiện tại nếu có, không thì Unit); chuyên khoa ngừng hoạt động; bác sĩ không có `work_assignment` buổi đó; thiếu `date`/`workShiftId` | Lỗi như đặt mới (`SLOT_INVALID`/`SHIFT_ENDED`/`SPECIALTY_INVALID`/mã "bác sĩ không làm buổi"/400 validation); lịch giữ nguyên (ngày, bác sĩ, giờ), count không tăng |
 | TC-24 | I | `bacsi` kín lịch buổi mới (đặt kín các slot qua lễ tân hoặc `max_patients` nhỏ) → A đổi sang bác sĩ đó | 409 `DOCTOR_FULL` "Bác sĩ đã kín lịch buổi này…"; lịch giữ nguyên, **count không tăng** (rollback, GĐ-06); ca khám mới không bị tạo dư slot |
 | TC-25 | U | Giới hạn theo ngày: SĐT có 2 BOOKED khác ở ngày mới → chặn; SĐT có 2 BOOKED ở ngày cũ gồm chính lịch đang đổi, đổi sang cùng ngày (buổi khác) → không chặn | `TOO_MANY_PENDING`; cho đổi (query loại trừ id) |
@@ -118,11 +119,11 @@ Lớp dự kiến (đổi theo lớp test của dev khi có diff): **PAST** = `b
 | AC-02 | Unit + Integration + Thủ công | PAST `rescheduleLimitAfterTwo`; PAI `thirdRescheduleIsBlocked` | TC-04, TC-05, TC-06 |
 | AC-03 | Unit + Integration + Thủ công | PAST `rescheduleDeadlineBoundaries`; PAI `rescheduleTooLateUsesSetting` | TC-07, TC-08, TC-09 |
 | AC-04 | Unit + Integration | PAST `rescheduleStatusAndScopeOrder`; PAI `rescheduleOutOfScopeIs404`, `rescheduleWrongStatusIs409`, `staffAndAnonymousCannotReschedule` | TC-10, TC-11, TC-12, TC-13, TC-14 |
-| AC-05 | Thủ công | Chạy thật — steps TC-15 | TC-15 |
+| AC-05 | Thủ công | Chạy thật — steps TC-15 (UI lần 2) | TC-15 |
 | AC-06 | Unit + Integration + Thủ công | PAST `rescheduleWithDoctorAssignsEarliestSlot`; PAI `rescheduleToDoctorGetsEarliestFreeSlot` | TC-16, TC-17, TC-19 |
 | AC-07 | Unit + Integration | PAST `rescheduleWithoutDoctorClearsDoctorAndTime`; PAI `rescheduleToUnassignedClearsDoctor` | TC-17, TC-18 |
 | AC-08 | Integration | PAI `rescheduleKeepsCodeAndFreesOldSlot` | TC-20 |
-| AC-09 | Unit + Integration | PAST `sameScheduleRules`; PAI `sameScheduleIsRejectedAndNotCounted` | TC-21, TC-22 |
+| AC-09 | Unit + Integration + Thủ công | PAST `sameScheduleRules`; PAI `sameScheduleIsRejectedAndNotCounted`; UI chặn từ đầu (TC-22b) | TC-21, TC-22, TC-22b |
 | AC-10 | Integration + Thủ công | PAI `invalidNewScheduleKeepsAppointment` | TC-23, TC-31 |
 | AC-11 | Integration + Thủ công | PAI `doctorFullRollsBackAndNotCounted` | TC-24, TC-31 |
 | AC-12 | Unit + Integration | PAST `perDayLimitExcludesItself`; PAI `perDayLimitOnNewDate`, `sameDayRescheduleNotBlockedByItself` | TC-25, TC-26, TC-27 |
