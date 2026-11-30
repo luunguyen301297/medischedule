@@ -2,6 +2,7 @@ import { CheckCircleFilled, ClockCircleOutlined, EnvironmentOutlined, LoginOutli
 import { useQuery } from '@tanstack/react-query'
 import { Button } from 'antd'
 import { useEffect, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { contentApi, DEFAULT_HOMEPAGE } from './api'
 import BookingWidget, { type Booker } from './components/BookingWidget'
 import TopDoctors from './components/TopDoctors'
@@ -74,6 +75,9 @@ export default function LandingLayout({
           <button type="button" onClick={() => scrollToId('dat-lich')}>Đặt lịch khám</button>
           {shown.length > 0 && <button type="button" onClick={() => scrollToId('kham-pha')}>Dịch vụ</button>}
           {!account && <button type="button" onClick={() => scrollToId('lien-he')}>Liên hệ</button>}
+          {/* Bệnh nhân đã đăng nhập: lối vào khu bệnh nhân /me/* đặt ngay trên thanh điều hướng */}
+          {account && <Link to="/me/appointments">Lịch hẹn của tôi</Link>}
+          {account && <Link to="/me/history">Lịch sử khám</Link>}
         </nav>
         <div className="nav-right">
           {intro.hotline && <span className="nav-hotline"><PhoneOutlined /> {intro.hotline}</span>}

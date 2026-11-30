@@ -916,3 +916,34 @@ Khu bệnh nhân web /me/*: lịch hẹn của tôi + tự hủy (hạn booking.
 ## Ghi chú
 - 2026-11-30: user chọn Full Pipeline nhưng duyệt mockup trước. Mockup (3 màn): https://claude.ai/artifact/YBcGH6jfQ5L7TVNmTU3jpC — chờ duyệt rồi mới vào phase ba.
 - 2026-11-30: TL APPROVED (7 action items). Session dev: local_33e3cbd2-8cf3-43af-9b73-85644c474f01 (ph-dev), session QA: local_c7da2a85-439e-49bc-b2dd-a63f9979a236 (ph-qa).
+
+---
+
+### B — Đưa Lịch hẹn của tôi / Lịch sử khám lên thanh điều hướng trang chủ (`patient-nav`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+Flow B: đưa Lịch hẹn của tôi / Lịch sử khám từ menu tài khoản lên thanh điều hướng trang chủ (bệnh nhân đã đăng nhập); mục thanh trên không xuống dòng.
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 1p | 0p | 1p |
+| **Cộng** | 1p | 0p | 1p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/patient-nav-ba-spec.md |
+| Tech Design | ⬜ | docs/design/patient-nav-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-patient-nav.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/patient-nav-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/patient-nav-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/patient-nav-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
