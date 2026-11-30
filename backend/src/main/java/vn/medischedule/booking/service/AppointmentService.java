@@ -84,6 +84,8 @@ public class AppointmentService {
     static final int MAX_PAGE_SIZE = 100;
     static final String MAX_PENDING_KEY = "booking.max_pending_per_phone";
     static final int MAX_PENDING_DEFAULT = 2;
+    private static final java.time.format.DateTimeFormatter DAY_FORMAT =
+            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
     static final String CANCEL_BEFORE_KEY = "booking.cancel_before_hours";
     static final int CANCEL_BEFORE_DEFAULT = 2;
     /** Tab Đã qua / Đã hủy của "Lịch hẹn của tôi" chỉ lấy lịch trong 24 tháng gần nhất (GĐ-13). */
@@ -302,7 +304,7 @@ public class AppointmentService {
 
         String phone = d.phone();
         appointments.lockPhone(phone);
-        checkPendingLimit(phone, d.channel());
+        checkPendingLimit(phone, d.date(), d.channel());
 
         // Đã giữ khóa theo SĐT (lockPhone) nên hai request cùng khách không tạo hai hồ sơ
         PatientLite patient = patientOf.get();
@@ -344,7 +346,7 @@ public class AppointmentService {
         }
 
         appointments.lockPhone(phone);
-        checkPendingLimit(phone, Appointment.Channel.STAFF);
+        checkPendingLimit(phone, req.date(), Appointment.Channel.STAFF);
 
         PatientLite patient;
         if (req.patientId() != null) {
@@ -907,20 +909,20 @@ public class AppointmentService {
     }
 
     /**
-     * Giới hạn lịch chờ theo SĐT người đặt (`booking.max_pending_per_phone`), chỉ đếm lịch từ hôm nay. Khách/bệnh nhân
-     * tự đặt không thấy lịch quầy đặt hộ cho hồ sơ ngoài tài khoản (không hiện lịch theo SĐT — spec patient-history
-     * GĐ-02), nên thông báo nói rõ có thể là lịch phòng khám đặt hộ và cách xử lý.
+     * Giới hạn lịch chờ theo SĐT người đặt: tối đa `booking.max_pending_per_phone` lịch Đã đặt trong cùng một ngày khám;
+     * không giới hạn tổng số ngày. Khách/bệnh nhân tự đặt không thấy lịch quầy đặt
+     * hộ cho hồ sơ ngoài tài khoản (spec patient-history GĐ-02), nên thông báo nói rõ có thể gồm lịch phòng khám đặt hộ.
      */
-    private void checkPendingLimit(String phone, Appointment.Channel channel) {
-        int maxPending = settings.intValue(MAX_PENDING_KEY, MAX_PENDING_DEFAULT);
-        if (appointments.countPendingFrom(phone, LocalDate.now(clock)) < maxPending) {
-            return;
+    private void checkPendingLimit(String phone, LocalDate visitDate, Appointment.Channel channel) {
+        boolean staff = channel == Appointment.Channel.STAFF;
+        String clinicHint = staff ? "" : " (có thể gồm lịch phòng khám đặt hộ)";
+        int perDay = settings.intValue(MAX_PENDING_KEY, MAX_PENDING_DEFAULT);
+        if (appointments.countPendingOn(phone, visitDate) >= perDay) {
+            throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_PENDING",
+                    "Số điện thoại này đã có %d lịch đang chờ khám ngày %s%s.%s".formatted(perDay,
+                            visitDate.format(DAY_FORMAT), clinicHint,
+                            staff ? "" : " Vui lòng chọn ngày khác hoặc liên hệ phòng khám để hủy, đổi lịch."));
         }
-        String message = channel == Appointment.Channel.STAFF
-                ? "Số điện thoại này đã có %d lịch đang chờ khám".formatted(maxPending)
-                : ("Số điện thoại này đã có %d lịch đang chờ khám (có thể gồm lịch phòng khám đặt hộ). "
-                   + "Vui lòng liên hệ phòng khám để hủy hoặc đổi lịch.").formatted(maxPending);
-        throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_PENDING", message);
     }
 
     /** includeCurrent = true: chấp nhận cả ô giờ đang diễn ra (slot_start + slotMinutes > now) khi check-in / đổi bác sĩ. */

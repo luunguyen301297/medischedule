@@ -150,7 +150,7 @@ class AppointmentServiceTest {
 
     @Test
     void tooManyPendingForPhoneIsRejected() {
-        when(appointments.countPendingFrom(eq(PHONE), any())).thenReturn(2L);
+        when(appointments.countPendingOn(eq(PHONE), any())).thenReturn(2L);
         assertCode(() -> service.createByStaff(5L, request(TODAY.plusDays(1), LocalTime.of(7, 15), 77L, null)),
                 "TOO_MANY_PENDING");
         verify(patients, never()).findOrCreateAtReception(anyString(), anyString(), any(), any());
@@ -272,27 +272,28 @@ class AppointmentServiceTest {
     }
 
     @Test
-    void pendingLimitCountsFromTodayAndTellsSelfBookerToContactClinic() {
-        when(appointments.countPendingFrom(PHONE, TODAY)).thenReturn(2L);
-        assertThatThrownBy(() -> service.createByGuest(guest(TODAY.plusDays(1), null, null)))
+    void pendingLimitIsPerVisitDateAndTellsSelfBookerWhatToDo() {
+        LocalDate day = TODAY.plusDays(1);
+        when(appointments.countPendingOn(PHONE, day)).thenReturn(2L);
+        assertThatThrownBy(() -> service.createByGuest(guest(day, null, null)))
                 .isInstanceOf(ApiException.class)
+                .hasMessageContaining("2 lịch đang chờ khám ngày 29/11/2026")
                 .hasMessageContaining("có thể gồm lịch phòng khám đặt hộ")
-                .hasMessageContaining("liên hệ phòng khám");
-        // Mốc đếm là hôm nay: lịch Đã đặt đã qua ngày không giữ chỗ giới hạn
-        verify(appointments).countPendingFrom(PHONE, TODAY);
+                .hasMessageContaining("chọn ngày khác");
+        verify(appointments).countPendingOn(PHONE, day);
     }
 
     @Test
     void staffPendingLimitKeepsShortMessage() {
-        when(appointments.countPendingFrom(PHONE, TODAY)).thenReturn(2L);
+        when(appointments.countPendingOn(PHONE, TODAY.plusDays(1))).thenReturn(2L);
         assertThatThrownBy(() -> service.createByStaff(5L, request(TODAY.plusDays(1), LocalTime.of(7, 15), 77L, null)))
                 .isInstanceOf(ApiException.class)
-                .hasMessage("Số điện thoại này đã có 2 lịch đang chờ khám");
+                .hasMessage("Số điện thoại này đã có 2 lịch đang chờ khám ngày 29/11/2026.");
     }
 
     @Test
     void guestTooManyPendingCreatesNoProfile() {
-        when(appointments.countPendingFrom(eq(PHONE), any())).thenReturn(2L);
+        when(appointments.countPendingOn(eq(PHONE), any())).thenReturn(2L);
         assertCode(() -> service.createByGuest(guest(TODAY.plusDays(1), null, null)), "TOO_MANY_PENDING");
         verify(patients, never()).findOrCreateGuest(anyString(), anyString());
     }
@@ -329,7 +330,7 @@ class AppointmentServiceTest {
 
         verify(auth, never()).get(any());
         verify(appointments).lockPhone(other);
-        verify(appointments).countPendingFrom(eq(other), any());
+        verify(appointments).countPendingOn(eq(other), any());
         verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.WEB
                 && a.getPatientId() == 55L && a.getBookerPhone().equals(other) && "đau đầu".equals(a.getSymptoms())
                 && Long.valueOf(20L).equals(a.getBookedByUserId())));

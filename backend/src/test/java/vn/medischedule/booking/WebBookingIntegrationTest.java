@@ -405,6 +405,26 @@ class WebBookingIntegrationTest {
     }
 
     @Test
+    void pendingLimitIsPerVisitDateNotAcrossDays() throws Exception {
+        String phone = "0977000555";
+        assertThat(guest(guestBody("Khách Theo Ngày", phone, null, null)).getStatus()).isEqualTo(201);
+        assertThat(guest(guestBody("Khách Theo Ngày", phone, null, null)).getStatus()).isEqualTo(201);
+        // Lịch thứ ba cùng ngày khám → chặn, thông báo nêu ngày và cách xử lý
+        var sameDay = guest(guestBody("Khách Theo Ngày", phone, null, null));
+        assertThat(sameDay.getStatus()).isEqualTo(409);
+        assertThat(body(sameDay)).contains("TOO_MANY_PENDING")
+                .contains("2 lịch đang chờ khám ngày " + tomorrow.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))
+                .contains("chọn ngày khác");
+        // Ngày khám khác vẫn đặt được: giới hạn tính theo từng ngày, không cộng dồn mọi ngày
+        Map<String, Object> nextDay = guestBody("Khách Theo Ngày", phone, null, null);
+        nextDay.put("date", tomorrow.plusDays(1).toString());
+        var other = guest(nextDay);
+        assertThat(other.getStatus()).as(body(other)).isEqualTo(201);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM appointment WHERE booker_phone = ?", Long.class, phone))
+                .isEqualTo(3L);
+    }
+
+    @Test
     void patientWithoutPhoneIsRejected() throws Exception {
         jdbc.update("UPDATE users SET phone = NULL WHERE id = ?", patientUserId);
         var res = patient(bearer("benhnhan"), patientBody(null, null));
