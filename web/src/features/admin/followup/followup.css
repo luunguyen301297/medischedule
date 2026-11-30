@@ -1,0 +1,9 @@
+/* Trang Nhắc tái khám (/admin/follow-ups). Màu chỉ dùng var(--ms-*). */
+.fu-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fu-summary { margin: 4px 0 8px; color: var(--ms-ink-soft); font-size: 14px; }
+.fu-summary b { color: var(--ms-ink); }
+.fu-visit { max-width: 360px; }
+.fu-advice.ant-typography { display: block; max-width: 340px; font-size: 13px; }
+.fu-advice-full { margin: 0; white-space: pre-wrap; }
+.fu-noacc.ant-tag { margin-top: 4px; white-space: normal; }
+.fu-confirm p { margin: 0 0 8px; }

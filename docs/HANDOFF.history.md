@@ -1321,3 +1321,53 @@ Lịch sử khám: bỏ cụm lọc; bệnh nhân đánh giá lượt khám (sao
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
 - 2026-11-30 dev+qa: BE compile, web typecheck; PatientServiceTest 15, PatientAreaIntegrationTest 19, EmrServiceTest 12 pass (worktree cô lập, DB qa_patient_medical_profile). Code review subagent: LGTM (2 nit đã sửa). Mock V32 + V35 (tài khoản 0396777333/12345678) đã áp DB dev. Lưu ý: V33/V34 của follow-up-reminder cũng bị áp lên DB dev khi chạy backend kiểm thử (cây làm việc dùng chung).
+
+---
+
+### full — Nhắc tái khám: danh sách BN đến hạn tái khám + gửi thông báo (`follow-up-reminder`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+Nhắc tái khám: menu /admin/follow-ups (ADMIN+RECEPTIONIST) liệt kê bệnh nhân đến hạn tái khám theo bệnh án ký gần nhất, chưa đặt lịch sau; gửi thông báo IN_APP (chọn hoặc tất cả, gửi lại có xác nhận); chuông thông báo ở /me, nút Đặt lịch điền sẵn ngày qua router state. Bảng notification thêm IN_APP/type/ref_id/payload/read_at (V36), mock V37 (đổi từ V33/V34 vì main đã có V35). Q1: V26 bỏ relation nên bỏ phần hồ sơ người thân. Test 64/64, code review LGTM; chưa kiểm UI chuông (AC-23/24/28) và menu admin (AC-01). Kèm sửa WebBookingIntegrationTest sót dữ liệu SĐT 0977000555.
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 2p | 0p | 2p |
+| design | 2p | 0p | 2p |
+| tl-review | 0p | 0p | 0p |
+| dev | 14p | 0p | 14p |
+| code-review | 4p | 0p | 4p |
+| qa-run | 23p | 0p | 23p |
+| **Cộng** | 48p | 0p | 47p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/follow-up-reminder-ba-spec.md |
+| Tech Design | ✅ | docs/design/follow-up-reminder-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | docs/reviews/design-review-follow-up-reminder.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/follow-up-reminder-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/follow-up-reminder-ux-spec.md (không bắt buộc) |
+| Test cases | ✅ | docs/tests/follow-up-reminder-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+- 2026-11-30 dev xong (chưa commit). BE: V33 notification IN_APP + V34 mock; notification/{Notification, NotificationRepository, NotificationService, NotificationDtos, PatientNotificationController}; emr/{FollowUpQueryRepository (read-model, Q1b), FollowUpReminderService, FollowUpDtos, ReceptionFollowUpController}. Web: admin/followup/* + menu/route + RECEPTIONIST_PAGES; patient/{notifications.ts, components/NotificationBell.tsx + css}; landing prefill ngày qua router state (bookingPrefill.ts, LandingLayout, BookingWidget, BookingPickers.dateSelectable).
+- Test: unit FollowUpReminderServiceTest 16 + NotificationServiceTest 5 đạt; FollowUpReminderIntegrationTest 4/4 đạt trên qa_follow_up_reminder (AC-03/08/09/10/19/20/26, migration); compile + `npm run typecheck` sạch. Chưa kiểm trên trình duyệt.
+- Đã gắn <NotificationBell/> vào patient/layout/PatientLayout.tsx (2 hunk: import + right=, được phiên task cho phép). Prefill ngày chỉ áp khi ngày nằm trong dải 7 ngày của DateStrip.
+
+- code-review (subagent code-reviewer, không biết design): LGTM, 0 Critical/Major; 4 nit không chặn (skipped ở chế độ filter không đếm người không TK, không chống gửi trùng đồng thời, dateSelectable dùng giờ máy, Page vs PagedModel). Đã gửi QA DUYỆT.
+- qa-run: 64/64 xanh (5 lớp), typecheck sạch; chạy thật đạt AC-02/05/06/13–17/21/25(mô phỏng state)/27 + hồi quy. CHƯA kiểm UI: AC-01 (admin), AC-23/24/28 + huy hiệu chuông (không có TK bệnh nhân đăng nhập được có thông báo) — backend có IT. Lỗi có sẵn ngoài diff: WebBookingIntegrationTest#pendingLimitIsPerVisitDateNotAcrossDays sót dữ liệu SĐT 0977000555. Chấp nhận, đã drop DB qa. Bỏ distill (chưa có KB domain).
+- Lưu ý commit: `web/src/features/patient/layout/PatientLayout.tsx` có hunk của cả task này (chuông) và patient-medical-profile — stage riêng hunk khi commit.
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+- ba/design/tl-review (phiên task): spec 28 AC + 8 GĐ duyệt; design API /api/reception/follow-ups + /api/patient/notifications, mở rộng bảng notification (IN_APP, type/ref_id/payload/read_at); TL APPROVED kèm 8 action item. Đã mở session dev + QA.
+
+### Q1 [spec-deviation] 2026-11-30 — RESOLVED (2026-11-30, phiên task)
+V26 đã bỏ cột patient.relation, mỗi tài khoản tối đa 1 hồ sơ (uq_patient_owner). Design/AC-13/18/25 giả định hồ sơ người thân. Đề xuất: bỏ relation/ownerName khỏi read-model & payload; hồ sơ có owner_user_id = chính chủ tài khoản; prefill đặt lịch luôn là đặt cho mình (widget chính). Ngoài ra MedicalRecordRepository đang bị task patient-medical-profile sửa → đặt query read-model ở repository mới emr/repository/FollowUpQueryRepository thay vì sửa file đó.
+
+**Trả lời (phiên task):** Chấp nhận (a)+(b): bỏ relation/ownerName, prefill luôn đặt cho mình; query ở FollowUpQueryRepository. Spec AC-13/18/25 + design đã sửa.

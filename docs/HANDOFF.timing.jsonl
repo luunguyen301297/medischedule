@@ -37,3 +37,4 @@
 {"task": "patient-head-compact", "flow": "B", "closed": "2026-11-30T16:16:45+07:00", "phases": {"dev": {"wall": 265, "wait": 0}}}
 {"task": "booking-other-phone", "flow": "B", "closed": "2026-11-30T16:36:12+07:00", "phases": {"dev": {"wall": 103, "wait": 0}}}
 {"task": "patient-medical-profile", "flow": "C", "closed": "2026-11-30T17:15:16+07:00", "phases": {"ba": {"wall": 342, "wait": 0}, "tl-review": {"wall": 94, "wait": 0}, "dev": {"wall": 819, "wait": 0}, "code-review": {"wall": 434, "wait": 0}, "qa-run": {"wall": 96, "wait": 0}}}
+{"task": "follow-up-reminder", "flow": "full", "closed": "2026-11-30T17:39:39+07:00", "phases": {"ba": {"wall": 179, "wait": 0}, "design": {"wall": 134, "wait": 0}, "tl-review": {"wall": 32, "wait": 0}, "dev": {"wall": 885, "wait": 25}, "code-review": {"wall": 240, "wait": 0}, "qa-run": {"wall": 1417, "wait": 0}}}
