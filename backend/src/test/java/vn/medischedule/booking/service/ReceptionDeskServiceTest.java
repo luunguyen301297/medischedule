@@ -165,7 +165,7 @@ class ReceptionDeskServiceTest {
     @Test
     void walkInBypassesPendingLimitAndSlotCapAndCreatesCheckedIn() {
         // Dù SĐT đã có 5 lịch BOOKED và ca đã đủ 18 lịch hẹn, khách vãng lai tại quầy vẫn được tiếp nhận (AC-09, AC-10)
-        when(appointments.countByBookerPhoneAndStatus(PHONE, Appointment.Status.BOOKED)).thenReturn(5L);
+        when(appointments.countPendingFrom(eq(PHONE), any())).thenReturn(5L);
         when(appointments.countScheduledInShift(900L)).thenReturn(18L);
         when(appointments.maxQueueNumber(900L)).thenReturn(7);
         var newPatient = new ReceptionPatientRequest("Khách Vãng Lai", null, "Nam", null, PHONE, null, null, null, null, null);

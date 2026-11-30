@@ -302,11 +302,7 @@ public class AppointmentService {
 
         String phone = d.phone();
         appointments.lockPhone(phone);
-        int maxPending = settings.intValue(MAX_PENDING_KEY, MAX_PENDING_DEFAULT);
-        if (appointments.countByBookerPhoneAndStatus(phone, Appointment.Status.BOOKED) >= maxPending) {
-            throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_PENDING",
-                    "Số điện thoại này đã có %d lịch đang chờ khám".formatted(maxPending));
-        }
+        checkPendingLimit(phone, d.channel());
 
         // Đã giữ khóa theo SĐT (lockPhone) nên hai request cùng khách không tạo hai hồ sơ
         PatientLite patient = patientOf.get();
@@ -348,11 +344,7 @@ public class AppointmentService {
         }
 
         appointments.lockPhone(phone);
-        int maxPending = settings.intValue(MAX_PENDING_KEY, MAX_PENDING_DEFAULT);
-        if (appointments.countByBookerPhoneAndStatus(phone, Appointment.Status.BOOKED) >= maxPending) {
-            throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_PENDING",
-                    "Số điện thoại này đã có %d lịch đang chờ khám".formatted(maxPending));
-        }
+        checkPendingLimit(phone, Appointment.Channel.STAFF);
 
         PatientLite patient;
         if (req.patientId() != null) {
@@ -912,6 +904,23 @@ public class AppointmentService {
             }
             throw e;
         }
+    }
+
+    /**
+     * Giới hạn lịch chờ theo SĐT người đặt (`booking.max_pending_per_phone`), chỉ đếm lịch từ hôm nay. Khách/bệnh nhân
+     * tự đặt không thấy lịch quầy đặt hộ cho hồ sơ ngoài tài khoản (không hiện lịch theo SĐT — spec patient-history
+     * GĐ-02), nên thông báo nói rõ có thể là lịch phòng khám đặt hộ và cách xử lý.
+     */
+    private void checkPendingLimit(String phone, Appointment.Channel channel) {
+        int maxPending = settings.intValue(MAX_PENDING_KEY, MAX_PENDING_DEFAULT);
+        if (appointments.countPendingFrom(phone, LocalDate.now(clock)) < maxPending) {
+            return;
+        }
+        String message = channel == Appointment.Channel.STAFF
+                ? "Số điện thoại này đã có %d lịch đang chờ khám".formatted(maxPending)
+                : ("Số điện thoại này đã có %d lịch đang chờ khám (có thể gồm lịch phòng khám đặt hộ). "
+                   + "Vui lòng liên hệ phòng khám để hủy hoặc đổi lịch.").formatted(maxPending);
+        throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_PENDING", message);
     }
 
     /** includeCurrent = true: chấp nhận cả ô giờ đang diễn ra (slot_start + slotMinutes > now) khi check-in / đổi bác sĩ. */

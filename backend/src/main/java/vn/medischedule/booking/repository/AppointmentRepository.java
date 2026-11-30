@@ -18,7 +18,17 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     boolean existsByBookingCode(String bookingCode);
 
-    long countByBookerPhoneAndStatus(String bookerPhone, Appointment.Status status);
+    /**
+     * Số lịch đang chờ khám (Đã đặt) của SĐT người đặt, chỉ tính lịch có ngày khám từ {@code from} trở đi: lịch Đã đặt
+     * đã qua ngày (chưa ai chuyển sang Vắng mặt) không giữ chỗ giới hạn.
+     */
+    @Query("""
+            select count(a) from Appointment a
+            where a.bookerPhone = :phone
+              and a.status = vn.medischedule.booking.domain.Appointment.Status.BOOKED
+              and a.visitDate >= :from
+            """)
+    long countPendingFrom(@Param("phone") String phone, @Param("from") LocalDate from);
 
     long countByShiftIdAndStatusNot(Long shiftId, Appointment.Status status);
 

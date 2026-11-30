@@ -150,7 +150,7 @@ class AppointmentServiceTest {
 
     @Test
     void tooManyPendingForPhoneIsRejected() {
-        when(appointments.countByBookerPhoneAndStatus(PHONE, Appointment.Status.BOOKED)).thenReturn(2L);
+        when(appointments.countPendingFrom(eq(PHONE), any())).thenReturn(2L);
         assertCode(() -> service.createByStaff(5L, request(TODAY.plusDays(1), LocalTime.of(7, 15), 77L, null)),
                 "TOO_MANY_PENDING");
         verify(patients, never()).findOrCreateAtReception(anyString(), anyString(), any(), any());
@@ -272,8 +272,27 @@ class AppointmentServiceTest {
     }
 
     @Test
+    void pendingLimitCountsFromTodayAndTellsSelfBookerToContactClinic() {
+        when(appointments.countPendingFrom(PHONE, TODAY)).thenReturn(2L);
+        assertThatThrownBy(() -> service.createByGuest(guest(TODAY.plusDays(1), null, null)))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("có thể gồm lịch phòng khám đặt hộ")
+                .hasMessageContaining("liên hệ phòng khám");
+        // Mốc đếm là hôm nay: lịch Đã đặt đã qua ngày không giữ chỗ giới hạn
+        verify(appointments).countPendingFrom(PHONE, TODAY);
+    }
+
+    @Test
+    void staffPendingLimitKeepsShortMessage() {
+        when(appointments.countPendingFrom(PHONE, TODAY)).thenReturn(2L);
+        assertThatThrownBy(() -> service.createByStaff(5L, request(TODAY.plusDays(1), LocalTime.of(7, 15), 77L, null)))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Số điện thoại này đã có 2 lịch đang chờ khám");
+    }
+
+    @Test
     void guestTooManyPendingCreatesNoProfile() {
-        when(appointments.countByBookerPhoneAndStatus(PHONE, Appointment.Status.BOOKED)).thenReturn(2L);
+        when(appointments.countPendingFrom(eq(PHONE), any())).thenReturn(2L);
         assertCode(() -> service.createByGuest(guest(TODAY.plusDays(1), null, null)), "TOO_MANY_PENDING");
         verify(patients, never()).findOrCreateGuest(anyString(), anyString());
     }
@@ -310,7 +329,7 @@ class AppointmentServiceTest {
 
         verify(auth, never()).get(any());
         verify(appointments).lockPhone(other);
-        verify(appointments).countByBookerPhoneAndStatus(other, Appointment.Status.BOOKED);
+        verify(appointments).countPendingFrom(eq(other), any());
         verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.WEB
                 && a.getPatientId() == 55L && a.getBookerPhone().equals(other) && "đau đầu".equals(a.getSymptoms())
                 && Long.valueOf(20L).equals(a.getBookedByUserId())));

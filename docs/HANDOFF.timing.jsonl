@@ -26,3 +26,4 @@
 {"task": "web-react-router7", "flow": "F", "closed": "2026-11-29T09:45:43+07:00", "phases": {"design": {"wall": 0, "wait": 0}, "dev": {"wall": 135, "wait": 0}}}
 {"task": "patient-history", "flow": "full", "closed": "2026-11-30T10:18:11+07:00", "phases": {"ba": {"wall": 430, "wait": 0}, "design": {"wall": 174, "wait": 0}, "tl-review": {"wall": 40, "wait": 0}, "dev": {"wall": 1452, "wait": 0}, "code-review": {"wall": 443, "wait": 0}, "qa-run": {"wall": 1328, "wait": 0}}}
 {"task": "patient-nav", "flow": "B", "closed": "2026-11-30T10:29:25+07:00", "phases": {"dev": {"wall": 63, "wait": 0}}}
+{"task": "pending-limit", "flow": "C", "closed": "2026-11-30T10:41:31+07:00", "phases": {"ba": {"wall": 180, "wait": 0}}}
