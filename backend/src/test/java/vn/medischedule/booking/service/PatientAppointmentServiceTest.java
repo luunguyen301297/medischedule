@@ -40,7 +40,7 @@ import static org.mockito.Mockito.when;
 
 /**
  * Khu bệnh nhân "Lịch hẹn của tôi": danh sách, hạn hủy, tự hủy (TL Action Item 3, 4, 6). Không Spring, không DB.
- * Bây giờ = 28/11/2026 09:00 giờ VN; tài khoản 20 sở hữu hồ sơ 44 (SELF), 45 (CHILD); hồ sơ 99 không thuộc tài khoản.
+ * Bây giờ = 28/11/2026 09:00 giờ VN; tài khoản 20 sở hữu hồ sơ 44; hồ sơ 99 không thuộc tài khoản.
  */
 class PatientAppointmentServiceTest {
 
@@ -63,7 +63,6 @@ class PatientAppointmentServiceTest {
         when(settings.intValue(eq(AppointmentService.CANCEL_BEFORE_KEY), anyInt())).thenReturn(2);
         when(schedule.shiftInfo(2L)).thenReturn(afternoon);
         when(patients.isOwnedBy(44L, ME)).thenReturn(true);
-        when(patients.isOwnedBy(45L, ME)).thenReturn(true);
         MyAppointmentView cancelled = view(1L, "CANCELLED", true, null, null, false);
         when(appointments.findMyRow(eq(ME), anyLong())).thenReturn(Optional.of(cancelled));
     }
@@ -131,7 +130,6 @@ class PatientAppointmentServiceTest {
         // Danh sách: dòng thiếu buổi thì không hủy được, cũng không gọi shiftInfo
         MyAppointmentView legacy = view(1L, "BOOKED", true, null, null, false);
         when(legacy.getWorkShiftStart()).thenReturn(null);
-        when(patients.byOwner(ME)).thenReturn(List.of());
         when(appointments.findMyRows(any(), any())).thenReturn(List.of(legacy));
         MyAppointment item = service.myAppointments(ME).items().get(0);
         assertThat(item.cancellable()).isFalse();
@@ -197,8 +195,8 @@ class PatientAppointmentServiceTest {
     // ---------- Danh sách ----------
 
     @Test
-    void myAppointmentsMapsScopeRelationRecordAndCancellable() {
-        when(patients.byOwner(ME)).thenReturn(List.of(profile(44L, "SELF", "Mẫu"), profile(45L, "CHILD", "Bé")));
+    void myAppointmentsMapsScopePersonKeyRecordAndCancellable() {
+        when(patients.ownedBy(ME)).thenReturn(Optional.of(profile(44L, "Mẫu")));
         MyAppointmentView soon = view(1L, "BOOKED", true, TODAY.atTime(10, 30), null, false);      // hạn 08:30 → hết
         MyAppointmentView later = view(2L, "BOOKED", true, null, "13:00", false);                  // chưa xếp, hạn 11:00
         MyAppointmentView done = view(3L, "DONE", true, TODAY.minusDays(3).atTime(8, 0), null, true);
@@ -208,16 +206,26 @@ class PatientAppointmentServiceTest {
             when(v.getPatientId()).thenReturn(99L);
             when(v.getPatientName()).thenReturn("Lê Hộ");
         }
+        // Đặt hộ không SĐT: chưa có hồ sơ, gộp theo họ tên chuẩn hoá (khoảng trắng, hoa/thường)
+        MyAppointmentView noProfile = view(6L, "BOOKED", false, TODAY.plusDays(3).atTime(8, 0), null, false);
+        MyAppointmentView noProfile2 = view(7L, "CANCELLED", false, TODAY.plusDays(4).atTime(8, 0), null, false);
+        when(noProfile.getPatientId()).thenReturn(null);
+        when(noProfile.getPatientName()).thenReturn("  Trần   Văn An ");
+        when(noProfile2.getPatientId()).thenReturn(null);
+        when(noProfile2.getPatientName()).thenReturn("TRẦN VĂN AN");
         when(appointments.findMyRows(ME, TODAY.minusMonths(24)))
-                .thenReturn(List.of(soon, later, done, forOther, forOtherFuture));
+                .thenReturn(List.of(soon, later, done, forOther, forOtherFuture, noProfile, noProfile2));
 
         MyAppointments res = service.myAppointments(ME);
 
         verify(appointments).findMyRows(ME, TODAY.minusMonths(24)); // chỉ phạm vi của tài khoản đang đăng nhập
         assertThat(res.cancelBeforeHours()).isEqualTo(2);
-        assertThat(res.people()).extracting(MyPerson::patientId, MyPerson::relation)
-                .containsExactly(tuple(44L, "SELF"), tuple(45L, "CHILD"), tuple(99L, "BOOKED_FOR"));
+        assertThat(res.people()).extracting(MyPerson::key, MyPerson::fullName, MyPerson::forSelf)
+                .containsExactly(tuple("self", "Mẫu", true), tuple("p:99", "Lê Hộ", false),
+                        tuple("n:trần văn an", "  Trần   Văn An ", false));
         List<MyAppointment> items = res.items();
+        assertThat(items.get(0).forSelf()).isTrue();
+        assertThat(items.get(0).personKey()).isEqualTo("self");
         assertThat(items.get(0).cancellable()).isFalse();
         assertThat(items.get(0).cancelDeadline()).isEqualTo(at(TODAY.atTime(8, 30)));
         assertThat(items.get(1).cancellable()).isTrue();
@@ -225,15 +233,28 @@ class PatientAppointmentServiceTest {
         assertThat(items.get(2).hasRecord()).isTrue();
         assertThat(items.get(2).cancellable()).isFalse();
         assertThat(items.get(2).cancelDeadline()).isNull();
-        // Người được đặt hộ ngoài tài khoản: không xem bệnh án (AC-10), quan hệ BOOKED_FOR, vẫn hủy được lịch sắp tới
-        assertThat(items.get(3).relation()).isEqualTo("BOOKED_FOR");
+        // Người được đặt hộ: không xem bệnh án (AC-10), forSelf=false, vẫn hủy được lịch sắp tới
+        assertThat(items.get(3).forSelf()).isFalse();
+        assertThat(items.get(3).personKey()).isEqualTo("p:99");
         assertThat(items.get(3).hasRecord()).isFalse();
         assertThat(items.get(4).cancellable()).isTrue();
+        // Lịch chưa có hồ sơ: patientId null, khóa theo tên, hủy được
+        assertThat(items.get(5).patientId()).isNull();
+        assertThat(items.get(5).forSelf()).isFalse();
+        assertThat(items.get(5).personKey()).isEqualTo("n:trần văn an");
+        assertThat(items.get(5).cancellable()).isTrue();
+        assertThat(items.get(6).personKey()).isEqualTo("n:trần văn an");
+    }
+
+    @Test
+    void personKeyBySelfProfileOrNormalizedName() {
+        assertThat(AppointmentService.personKey(true, 44L, "Mẫu")).isEqualTo("self");
+        assertThat(AppointmentService.personKey(false, 99L, "Lê Hộ")).isEqualTo("p:99");
+        assertThat(AppointmentService.personKey(false, null, " Nguyễn  THỊ Bé ")).isEqualTo("n:nguyễn thị bé");
     }
 
     @Test
     void emptyAccountHasNoPeopleNoItems() {
-        when(patients.byOwner(ME)).thenReturn(List.of());
         when(appointments.findMyRows(any(), any())).thenReturn(List.of());
         MyAppointments res = service.myAppointments(ME);
         assertThat(res.people()).isEmpty();
@@ -264,7 +285,6 @@ class PatientAppointmentServiceTest {
         when(v.getStatus()).thenReturn(status);
         when(v.getOwned()).thenReturn(owned);
         when(v.getHasRecord()).thenReturn(hasRecord);
-        when(v.getRelation()).thenReturn("SELF");
         when(v.getPatientId()).thenReturn(44L);
         when(v.getPatientName()).thenReturn("Mẫu");
         LocalDate date = start == null ? TODAY : start.toLocalDate();
@@ -274,8 +294,8 @@ class PatientAppointmentServiceTest {
         return v;
     }
 
-    private static PatientProfile profile(Long id, String relation, String name) {
-        return new PatientProfile(id, "BN" + id, relation, name, null, null, null, "0912000111", null, null, null, null,
+    private static PatientProfile profile(Long id, String name) {
+        return new PatientProfile(id, "BN" + id, name, null, null, null, "0912000111", null, null, null, null,
                 null, "APP", null, null);
     }
 

@@ -41,7 +41,6 @@ import vn.medischedule.clinic.dto.ClinicDtos.DoctorOption;
 import vn.medischedule.clinic.service.ClinicCatalogService;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
-import vn.medischedule.patient.dto.PatientDtos.PatientProfile;
 import vn.medischedule.patient.service.PatientService;
 import vn.medischedule.schedule.dto.ScheduleDtos.ClinicShift;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
@@ -93,7 +92,8 @@ public class AppointmentService {
     static final int CANCEL_BEFORE_DEFAULT = 2;
     /** Tab Đã qua / Đã hủy của "Lịch hẹn của tôi" chỉ lấy lịch trong 24 tháng gần nhất (GĐ-13). */
     static final int MY_HISTORY_MONTHS = 24;
-    static final String BOOKED_FOR = "BOOKED_FOR";
+    /** Khóa người khám trong "Lịch hẹn của tôi" cho hồ sơ của chính tài khoản. */
+    static final String SELF_KEY = "self";
     /** Số lần đổi lịch tối đa (CHECK reschedule_count BETWEEN 0 AND 2 trong DB). */
     static final int MAX_RESCHEDULES = 2;
     static final String WAIT_WARNING_KEY = "queue.wait_warning_minutes";
@@ -230,15 +230,18 @@ public class AppointmentService {
     }
 
     /**
-     * Bệnh nhân đã đăng nhập, kênh WEB. Cho mình: hồ sơ SELF, họ tên/SĐT lấy từ tài khoản. Cho người khác: hồ sơ theo
-     * họ tên + SĐT người khám, không gắn tài khoản (GĐ-02); giới hạn lịch chờ tính theo SĐT người khám. Lịch ghi
-     * bookedByUserId để hiện trong "Lịch hẹn của tôi" của tài khoản (AC-14).
+     * Bệnh nhân đã đăng nhập, kênh WEB. Cho mình: hồ sơ của tài khoản, họ tên/SĐT lấy từ tài khoản. Đặt hộ có SĐT: hồ
+     * sơ riêng theo họ tên + SĐT người khám, không gắn tài khoản; giới hạn lịch chờ tính theo SĐT người khám. Đặt hộ
+     * không SĐT: lịch chưa có hồ sơ, chỉ ghi họ tên, SĐT liên lạc = SĐT tài khoản (remove-patient-relatives AC-07). Lịch
+     * ghi bookedByUserId để hiện trong "Lịch hẹn của tôi" của tài khoản.
      */
     public WebBookingResponse createByPatient(Long userId, PatientBookingRequest req) {
         String phone;
         Supplier<PatientLite> patient;
-        if (req.other() != null) {
-            phone = req.other().phone().trim();
+        String patientName = null;
+        String otherPhone = req.other() == null || req.other().phone() == null ? "" : req.other().phone().trim();
+        if (req.other() != null && !otherPhone.isEmpty()) {
+            phone = otherPhone;
             patient = () -> patients.findOrCreateGuest(req.other().fullName(), phone);
         } else {
             UserResponse me = auth.get(userId);
@@ -246,10 +249,15 @@ public class AppointmentService {
                 throw ApiException.badRequest("PHONE_REQUIRED", "Tài khoản chưa có số điện thoại, vui lòng cập nhật trước khi đặt");
             }
             phone = me.phone().trim();
-            patient = () -> patients.findOrCreateSelf(userId, me.fullName(), phone);
+            if (req.other() != null) {
+                patient = () -> null;
+                patientName = req.other().fullName().trim();
+            } else {
+                patient = () -> patients.findOrCreateSelf(userId, me.fullName(), phone);
+            }
         }
         Long id = place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), null, phone,
-                Appointment.Channel.WEB, null, req.symptoms(), userId), patient);
+                Appointment.Channel.WEB, null, req.symptoms(), userId), patient, patientName);
         return webRow(id);
     }
 
@@ -321,6 +329,11 @@ public class AppointmentService {
      * Thứ tự khóa: ca khám → SĐT → tìm/tạo hồ sơ (dưới khóa SĐT để không tạo hai hồ sơ) → lưu.
      */
     private Long place(Draft d, Supplier<PatientLite> patientOf) {
+        return place(d, patientOf, null);
+    }
+
+    /** patientOf trả null = lịch chưa có hồ sơ, khi đó patientName (họ tên người khám) bắt buộc. */
+    private Long place(Draft d, Supplier<PatientLite> patientOf, String patientName) {
         Appointment a = new Appointment();
         assignSchedule(a, d.date(), d.workShiftId(), d.specialtyId(), d.doctorUserId(), d.startTime());
 
@@ -332,7 +345,8 @@ public class AppointmentService {
         PatientLite patient = patientOf.get();
 
         a.setBookingCode(newBookingCode());
-        a.setPatientId(patient.id());
+        a.setPatientId(patient == null ? null : patient.id());
+        a.setPatientName(patient == null ? patientName : null);
         a.setBookerPhone(phone);
         a.setChannel(d.channel());
         a.setCreatedByUserId(d.createdByUserId());
@@ -448,7 +462,14 @@ public class AppointmentService {
             shiftId = schedule.lockClinicShift(a.getShiftId()).id();
         }
 
-        if (req != null && req.patient() != null) {
+        if (a.getPatientId() == null) {
+            // Lịch đặt hộ không SĐT: lễ tân nhập hồ sơ như khách vãng lai, dùng lại hồ sơ cùng SĐT + họ tên nếu có
+            if (req == null || req.patient() == null) {
+                throw ApiException.badRequest("PATIENT_REQUIRED", "Chọn hồ sơ bệnh nhân hoặc nhập thông tin tạo hồ sơ mới");
+            }
+            a.setPatientId(patients.findOrCreateFromReception(req.patient()).id());
+            a.setPatientName(null);
+        } else if (req != null && req.patient() != null) {
             patients.updateAtReception(a.getPatientId(), req.patient());
         }
 
@@ -579,14 +600,11 @@ public class AppointmentService {
         List<MyAppointment> items = appointments.findMyRows(userId, LocalDate.now(clock).minusMonths(MY_HISTORY_MONTHS))
                 .stream().map(v -> toMine(v, hours, now)).toList();
 
-        Map<Long, MyPerson> people = new LinkedHashMap<>();
-        for (PatientProfile p : patients.byOwner(userId)) {
-            people.put(p.id(), new MyPerson(p.id(), p.fullName(), p.relation()));
-        }
+        // Bộ lọc người khám: "Bản thân" trước, rồi từng người đã đặt hộ (có hồ sơ theo id, chưa có hồ sơ theo họ tên)
+        Map<String, MyPerson> people = new LinkedHashMap<>();
+        patients.ownedBy(userId).ifPresent(p -> people.put(SELF_KEY, new MyPerson(SELF_KEY, p.fullName(), true)));
         for (MyAppointment a : items) {
-            if (BOOKED_FOR.equals(a.relation())) {
-                people.putIfAbsent(a.patientId(), new MyPerson(a.patientId(), a.patientName(), BOOKED_FOR));
-            }
+            people.putIfAbsent(a.personKey(), new MyPerson(a.personKey(), a.patientName(), a.forSelf()));
         }
         return new MyAppointments(hours, List.copyOf(people.values()), items);
     }
@@ -728,6 +746,19 @@ public class AppointmentService {
         return ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lịch hẹn không tồn tại");
     }
 
+    /** "self" cho hồ sơ của tài khoản, "p:{id}" người đặt hộ có hồ sơ, "n:{tên chuẩn hoá}" người đặt hộ chưa có hồ sơ. */
+    static String personKey(boolean owned, Long patientId, String patientName) {
+        if (owned) {
+            return SELF_KEY;
+        }
+        if (patientId != null) {
+            return "p:" + patientId;
+        }
+        String name = patientName == null ? "" : patientName.trim().replaceAll("\\s+", " ")
+                .toLowerCase(java.util.Locale.forLanguageTag("vi"));
+        return "n:" + name;
+    }
+
     private static MyAppointment toMine(MyAppointmentView v, int hours, OffsetDateTime now) {
         boolean owned = Boolean.TRUE.equals(v.getOwned());
         short count = v.getRescheduleCount() == null ? 0 : v.getRescheduleCount();
@@ -746,7 +777,7 @@ public class AppointmentService {
                 Boolean.TRUE.equals(v.getDesignated()), v.getDesignationFee(), v.getDoctorName(), v.getSpecialtyName(),
                 v.getRoomName(), v.getQueueNumber(), clinicTime(v.getCheckedInAt()), v.getSymptoms(),
                 v.getCancelReason(), clinicTime(v.getCancelledAt()), clinicTime(v.getCreatedAt()), v.getPatientId(),
-                v.getPatientName(), owned ? v.getRelation() : BOOKED_FOR,
+                v.getPatientName(), owned, personKey(owned, v.getPatientId(), v.getPatientName()),
                 owned && Boolean.TRUE.equals(v.getHasRecord()), cancellable, deadline,
                 v.getWorkShiftId(), v.getSpecialtyId(), v.getDoctorUserId(), count, cancellable && count < MAX_RESCHEDULES);
     }

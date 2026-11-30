@@ -11,7 +11,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.emr.dto.EmrDtos.PatientHistory;
@@ -32,8 +31,8 @@ public class PatientRecordController {
     private final EmrService service;
 
     @GetMapping
-    public PatientHistory history(@AuthenticationPrincipal AuthUser me, @RequestParam(required = false) Long patientId) {
-        return service.history(me.id(), patientId);
+    public PatientHistory history(@AuthenticationPrincipal AuthUser me) {
+        return service.history(me.id());
     }
 
     @GetMapping("/{appointmentId}")

@@ -128,7 +128,7 @@ export default function TodayCheckInTab() {
               </Tag>
             )}
           </div>
-          <div className="appt-sub">{a.phone} · {a.patientCode}</div>
+          <div className="appt-sub">{a.phone} · {a.patientCode ?? 'Chưa có hồ sơ'}</div>
         </div>
       ),
     },
@@ -193,9 +193,11 @@ export default function TodayCheckInTab() {
               </Button>
             </Popconfirm>
           )}
-          <Button size="small" onClick={() => setEditingPatientId(a.patientId)} aria-label={`Hồ sơ ${a.patientCode}`}>
-            Hồ sơ
-          </Button>
+          {a.patientId != null && (
+            <Button size="small" onClick={() => setEditingPatientId(a.patientId)} aria-label={`Hồ sơ ${a.patientCode}`}>
+              Hồ sơ
+            </Button>
+          )}
           {(a.status === 'BOOKED' || a.status === 'CHECKED_IN') && (
             <Button
               size="small"

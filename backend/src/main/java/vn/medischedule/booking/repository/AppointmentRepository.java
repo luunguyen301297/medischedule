@@ -82,8 +82,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             SELECT a.id AS "id", a.booking_code AS "bookingCode", a.start_at AS "startAt",
                    a.start_at + make_interval(mins => sh.slot_minutes) AS "endAt", a.status AS "status",
                    a.channel AS "channel", p.id AS "patientId", p.patient_code AS "patientCode",
-                   p.full_name AS "patientName", a.booker_phone AS "phone", p.allergy_note AS "allergyNote",
-                   st.user_id AS "doctorUserId", st.full_name AS "doctorName",
+                   COALESCE(p.full_name, a.patient_name) AS "patientName", a.booker_phone AS "phone",
+                   p.allergy_note AS "allergyNote", st.user_id AS "doctorUserId", st.full_name AS "doctorName",
                    COALESCE(sp.id, asp.id) AS "specialtyId", COALESCE(sp.name, asp.name) AS "specialtyName",
                    r.name AS "roomName", a.queue_number AS "queueNumber", a.checked_in_at AS "checkedInAt",
                    cu.full_name AS "createdByName", a.cancel_reason AS "cancelReason", a.created_at AS "createdAt",
@@ -95,7 +95,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
 
     String ROW_FROM = """
             FROM appointment a
-            JOIN patient p ON p.id = a.patient_id
+            LEFT JOIN patient p ON p.id = a.patient_id
             LEFT JOIN shift sh ON sh.id = a.shift_id
             LEFT JOIN staff st ON st.id = a.doctor_id
             LEFT JOIN room r ON r.id = sh.room_id
@@ -109,7 +109,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             WHERE a.visit_date BETWEEN :from AND :to
               AND (:doctorUserId = 0 OR st.user_id = :doctorUserId)
               AND (:status = '' OR a.status = :status)
-              AND (:q = '' OR p.full_name ILIKE :qLike ESCAPE '\\' OR a.booker_phone LIKE :qPrefix
+              AND (:q = '' OR COALESCE(p.full_name, a.patient_name) ILIKE :qLike ESCAPE '\\' OR a.booker_phone LIKE :qPrefix
                    OR p.phone LIKE :qPrefix OR a.booking_code = :qCode)
             """;
 
@@ -203,12 +203,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                    a.cancel_reason AS "cancelReason", a.cancelled_at AS "cancelledAt", a.created_at AS "createdAt",
                    a.reschedule_count AS "rescheduleCount", a.work_shift_id AS "workShiftId",
                    COALESCE(sp.id, asp.id) AS "specialtyId", st.user_id AS "doctorUserId",
-                   p.id AS "patientId", p.full_name AS "patientName", p.relation AS "relation",
+                   p.id AS "patientId", COALESCE(p.full_name, a.patient_name) AS "patientName",
                    COALESCE(p.owner_user_id = :userId, FALSE) AS "owned",
                    EXISTS (SELECT 1 FROM medical_record mr
                            WHERE mr.appointment_id = a.id AND mr.signed_at IS NOT NULL) AS "hasRecord"
             FROM appointment a
-            JOIN patient p ON p.id = a.patient_id
+            LEFT JOIN patient p ON p.id = a.patient_id
             LEFT JOIN shift sh ON sh.id = a.shift_id
             LEFT JOIN staff st ON st.id = a.doctor_id
             LEFT JOIN room r ON r.id = sh.room_id
@@ -258,7 +258,6 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         Instant getCreatedAt();
         Long getPatientId();
         String getPatientName();
-        String getRelation();
         Boolean getOwned();
         Boolean getHasRecord();
         Short getRescheduleCount();

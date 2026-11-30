@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import vn.medischedule.clinic.dto.ClinicDtos.StaffProfileRequest;
-import vn.medischedule.patient.domain.Patient;
 import vn.medischedule.patient.dto.PatientDtos.PatientRequest;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,7 +39,7 @@ class AvatarUrlValidationTest {
     }
 
     private static PatientRequest patient(String url) {
-        return new PatientRequest(null, Patient.Relation.SELF, "Nguyễn A", null, null, null, "0900000000", null, null,
+        return new PatientRequest(null, "Nguyễn A", null, null, null, "0900000000", null, null,
                 null, null, null, url);
     }
 }

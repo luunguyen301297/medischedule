@@ -153,18 +153,16 @@ class EmrServiceTest {
     // ---------- Lịch sử ----------
 
     @Test
-    void historyDefaultsToFirstOwnedProfileAndEmptyAccount() {
-        when(patients.byOwner(ME)).thenReturn(List.of(profile(44L, null)));
+    void historyOfOwnedProfileAndEmptyAccount() {
+        when(patients.ownedBy(ME)).thenReturn(Optional.of(profile(44L, null)));
         when(records.findHistoryRows(44L)).thenReturn(List.of());
-        PatientHistory h = service.history(ME, null);
+        PatientHistory h = service.history(ME);
         assertThat(h.profile().id()).isEqualTo(44L);
         assertThat(h.visitCount()).isZero();
         assertThat(h.lastVisitDate()).isNull();
 
-        when(patients.byOwner(ME)).thenReturn(List.of());
-        assertThat(service.history(ME, null).profile()).isNull();
-
-        assertCode(() -> service.history(ME, 99L), "PATIENT_NOT_FOUND");
+        when(patients.ownedBy(ME)).thenReturn(Optional.empty());
+        assertThat(service.history(ME).profile()).isNull();
     }
 
     // ---------- File kết quả ----------
@@ -213,7 +211,7 @@ class EmrServiceTest {
     }
 
     private static PatientProfile profile(Long id, LocalDate bhytValidTo) {
-        return new PatientProfile(id, "BN0000" + id, "SELF", "Mẫu", LocalDate.of(1988, 4, 12), "Nữ", null,
+        return new PatientProfile(id, "BN0000" + id, "Mẫu", LocalDate.of(1988, 4, 12), "Nữ", null,
                 "0912000111", null, "DN4010123456789", bhytValidTo, (short) 80, "Penicillin", "APP", null, null);
     }
 

@@ -177,7 +177,7 @@ export const bookingApi = {
   guest: (body: WebBookingBody & { fullName: string; phone: string }) =>
     http.post<WebBookingResult>('/public/bookings', body).then((r) => r.data),
   /** Bệnh nhân đã đăng nhập; other có = đặt cho người khác, không có = cho mình (họ tên, SĐT lấy từ tài khoản) */
-  patient: (body: WebBookingBody & { other?: { fullName: string; phone: string } }) =>
+  patient: (body: WebBookingBody & { other?: { fullName: string; phone?: string } }) =>
     http.post<WebBookingResult>('/bookings', body).then((r) => r.data),
 }
 

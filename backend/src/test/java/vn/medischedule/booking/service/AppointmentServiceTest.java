@@ -336,6 +336,32 @@ class AppointmentServiceTest {
                 && Long.valueOf(20L).equals(a.getBookedByUserId())));
     }
 
+    @Test
+    void patientForOtherWithoutPhoneBooksWithoutProfileUsingAccountPhone() {
+        // remove-patient-relatives: đặt hộ không SĐT → lịch chưa có hồ sơ, chỉ ghi họ tên, SĐT liên lạc = SĐT tài khoản
+        when(auth.get(20L)).thenReturn(user("Trần B", PHONE));
+
+        for (String blank : new String[]{null, "", "  "}) {
+            service.createByPatient(20L, new PatientBookingRequest(TODAY.plusDays(1), 1L, null, null, null,
+                    new BookingFor("  Bé Na ", blank)));
+        }
+
+        verify(appointments, org.mockito.Mockito.times(3)).saveAndFlush(argThat(a -> a.getPatientId() == null
+                && "Bé Na".equals(a.getPatientName()) && PHONE.equals(a.getBookerPhone())
+                && Long.valueOf(20L).equals(a.getBookedByUserId())));
+        verify(appointments, org.mockito.Mockito.times(3)).lockPhone(PHONE);
+        verify(patients, never()).findOrCreateGuest(anyString(), anyString());
+        verify(patients, never()).findOrCreateSelf(any(), any(), any());
+    }
+
+    @Test
+    void patientForOtherWithoutPhoneRequiresAccountPhone() {
+        when(auth.get(20L)).thenReturn(user("Trần B", null));
+        assertCode(() -> service.createByPatient(20L, new PatientBookingRequest(TODAY.plusDays(1), 1L, null, null, null,
+                new BookingFor("Bé Na", ""))), "PHONE_REQUIRED");
+        verify(appointments, never()).saveAndFlush(any());
+    }
+
     private static GuestBookingRequest guest(LocalDate date, Long doctorUserId, String symptoms) {
         return new GuestBookingRequest(date, 1L, null, doctorUserId, "Nguyễn A", PHONE, symptoms);
     }

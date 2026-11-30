@@ -127,8 +127,9 @@ class PatientAreaIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT r.code FROM users u JOIN roles r ON r.id = u.role_id WHERE u.email = ?",
                 String.class, MOCK_EMAIL)).isEqualTo("PATIENT");
         long owner = jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, MOCK_EMAIL);
+        // V26: mỗi tài khoản một hồ sơ, hồ sơ con của tài khoản mẫu tách thành hồ sơ độc lập
         assertThat(jdbc.queryForObject("SELECT count(*) FROM patient WHERE owner_user_id = ?", Long.class, owner))
-                .isEqualTo(2L);
+                .isEqualTo(1L);
         assertThat(jdbc.queryForObject("""
                 SELECT count(*) FROM medical_record mr JOIN appointment a ON a.id = mr.appointment_id
                 JOIN patient p ON p.id = a.patient_id
@@ -136,7 +137,24 @@ class PatientAreaIntegrationTest {
                 """, Long.class, owner)).isGreaterThanOrEqualTo(3L);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM appointment WHERE booked_by_user_id = ? "
                 + "AND patient_id NOT IN (SELECT id FROM patient WHERE owner_user_id = ?)", Long.class, owner, owner))
-                .isEqualTo(1L);
+                .isEqualTo(3L); // MAU24AAF, MAU24AAG (hồ sơ con cũ) + MAU24AAH
+    }
+
+    /** remove-patient-relatives: V26 bỏ cột relation, thêm appointment.patient_name, một hồ sơ / tài khoản. */
+    @Test
+    void migrationV26DropsRelationAndAddsPatientName() {
+        assertThat(count("SELECT count(*) FROM information_schema.columns WHERE table_name = 'patient' "
+                + "AND column_name = 'relation'")).isZero();
+        assertThat(count("SELECT count(*) FROM information_schema.columns WHERE table_name = 'appointment' "
+                + "AND column_name = 'patient_name'")).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM pg_indexes WHERE indexname = 'uq_patient_owner'")).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM pg_indexes WHERE indexname = 'uq_patient_owner_self'")).isZero();
+        assertThat(count("SELECT count(*) FROM (SELECT owner_user_id FROM patient WHERE owner_user_id IS NOT NULL "
+                + "GROUP BY owner_user_id HAVING count(*) > 1) d")).isZero();
+        // Hồ sơ con cũ của tài khoản mẫu giữ SĐT và lịch hẹn, không còn gắn tài khoản
+        assertThat(count("SELECT count(*) FROM patient p JOIN appointment a ON a.patient_id = p.id "
+                + "WHERE p.full_name = 'Trần Minh Bé' AND p.owner_user_id IS NULL AND a.booking_code IN "
+                + "('MAU24AAF', 'MAU24AAG')")).isEqualTo(2);
     }
 
     @Test
@@ -162,18 +180,19 @@ class PatientAreaIntegrationTest {
         assertThat(booked.getStatus()).as(body(booked)).isEqualTo(201);
         String code = json.readTree(body(booked)).get("bookingCode").asText();
 
-        // Lịch đặt hộ hiện trong danh sách với quan hệ BOOKED_FOR, có trong bộ chọn, hủy được (AC-04b, AC-05, AC-14)
+        // Lịch đặt hộ hiện trong danh sách với forSelf=false, có trong bộ lọc người khám, hủy được (AC-04b, AC-05, AC-14)
         JsonNode list = json.readTree(body(send(get("/api/patient/appointments"), token, null)));
         JsonNode mine = find(list.get("items"), code);
         assertThat(mine).isNotNull();
-        assertThat(mine.get("relation").asText()).isEqualTo("BOOKED_FOR");
+        assertThat(mine.get("forSelf").asBoolean()).isFalse();
+        assertThat(mine.get("personKey").asText()).isEqualTo("p:" + mine.get("patientId").asLong());
         assertThat(mine.get("hasRecord").asBoolean()).isFalse();
         assertThat(mine.get("cancellable").asBoolean()).isTrue();
         assertThat(list.get("cancelBeforeHours").asInt()).isPositive();
         boolean inPeople = false;
         for (JsonNode p : list.get("people")) {
-            inPeople |= p.get("patientId").asLong() == mine.get("patientId").asLong()
-                    && "BOOKED_FOR".equals(p.get("relation").asText());
+            inPeople |= mine.get("personKey").asText().equals(p.get("key").asText())
+                    && !p.get("forSelf").asBoolean();
         }
         assertThat(inPeople).isTrue();
 
@@ -253,13 +272,20 @@ class PatientAreaIntegrationTest {
         assertThat(codes).containsExactlyInAnyOrder("MAU24AAA", "MAU24AAB", "MAU24AAC", "MAU24AAD", "MAU24AAE",
                 "MAU24AAF", "MAU24AAG", "MAU24AAH");
 
-        List<String> relations = new ArrayList<>();
-        list.get("people").forEach(p -> relations.add(p.get("relation").asText()));
-        assertThat(relations).containsExactly("SELF", "CHILD", "BOOKED_FOR");
+        // Bộ lọc: "Bản thân" trước, rồi hồ sơ con cũ (nay độc lập) và người ngoài tài khoản, đều là đặt hộ
+        long child = jdbc.queryForObject("SELECT patient_id FROM appointment WHERE booking_code = 'MAU24AAF'", Long.class);
+        long other = jdbc.queryForObject("SELECT patient_id FROM appointment WHERE booking_code = 'MAU24AAH'", Long.class);
+        List<String> keys = new ArrayList<>();
+        list.get("people").forEach(p -> keys.add(p.get("key").asText()));
+        assertThat(keys.get(0)).isEqualTo("self");
+        assertThat(keys).containsExactlyInAnyOrder("self", "p:" + child, "p:" + other);
+        assertThat(list.get("people").get(0).get("forSelf").asBoolean()).isTrue();
+        assertThat(list.get("people").get(0).get("fullName").asText()).isEqualTo("Nguyễn Thị Mẫu");
 
         JsonNode aaa = find(items, "MAU24AAA");
         assertThat(aaa.get("hasRecord").asBoolean()).isTrue();
-        assertThat(aaa.get("relation").asText()).isEqualTo("SELF");
+        assertThat(aaa.get("forSelf").asBoolean()).isTrue();
+        assertThat(aaa.get("personKey").asText()).isEqualTo("self");
         assertThat(aaa.get("cancellable").asBoolean()).isFalse();
         assertThat(find(items, "MAU24AAB").get("hasRecord").asBoolean()).isTrue(); // lễ tân đặt (GĐ-10)
         assertThat(find(items, "MAU24AAC").get("hasRecord").asBoolean()).isTrue(); // vãng lai (GĐ-10)
@@ -272,7 +298,8 @@ class PatientAreaIntegrationTest {
         assertThat(cancelled.get("status").asText()).isEqualTo("CANCELLED");
         assertThat(cancelled.get("cancelReason").asText()).isEqualTo("Bận việc đột xuất");
         assertThat(cancelled.get("cancelledAt").isNull()).isFalse();
-        assertThat(cancelled.get("relation").asText()).isEqualTo("CHILD");
+        assertThat(cancelled.get("forSelf").asBoolean()).isFalse();
+        assertThat(cancelled.get("personKey").asText()).isEqualTo("p:" + child);
 
         JsonNode unassigned = find(items, "MAU24AAG");
         assertThat(unassigned.get("doctorName").isNull()).isTrue();
@@ -283,7 +310,8 @@ class PatientAreaIntegrationTest {
         assertThat(unassigned.get("cancelDeadline").isNull()).isFalse();
 
         JsonNode bookedFor = find(items, "MAU24AAH");
-        assertThat(bookedFor.get("relation").asText()).isEqualTo("BOOKED_FOR");
+        assertThat(bookedFor.get("forSelf").asBoolean()).isFalse();
+        assertThat(bookedFor.get("personKey").asText()).isEqualTo("p:" + other);
         assertThat(bookedFor.get("hasRecord").asBoolean()).isFalse();
         for (String f : List.of("visitDate", "workShiftName", "status", "channel", "createdAt", "patientName",
                 "patientId", "designated", "designationFee", "roomName", "queueNumber", "checkedInAt", "symptoms")) {
@@ -314,7 +342,8 @@ class PatientAreaIntegrationTest {
 
         JsonNode items = json.readTree(body(send(get("/api/patient/appointments"), token, null))).get("items");
         JsonNode mine = find(items, self);
-        assertThat(mine.get("relation").asText()).isEqualTo("SELF");
+        assertThat(mine.get("forSelf").asBoolean()).isTrue();
+        assertThat(mine.get("personKey").asText()).isEqualTo("self");
         assertThat(mine.get("channel").asText()).isEqualTo("WEB");
         assertThat(mine.get("symptoms").asText()).isEqualTo("Ho khan");
         assertThat(find(items, other)).isNotNull();
@@ -474,17 +503,18 @@ class PatientAreaIntegrationTest {
         }
     }
 
-    /** TC-46/47/49/50/54/55/57 (AC-21 … AC-26): lịch sử tài khoản mẫu, bộ đếm, hồ sơ con, phạm vi hồ sơ. */
+    /** TC-46/47/49/50/54/55/57 (AC-21 … AC-26): lịch sử tài khoản mẫu, bộ đếm, một hồ sơ / tài khoản. */
     @Test
     void qaSampleHistoryCountsProfilesAndOwnership() throws Exception {
         String token = mockToken();
         JsonNode profiles = json.readTree(body(send(get("/api/patient/profiles"), token, null)));
-        assertThat(profiles).hasSize(2);
-        assertThat(profiles.get(0).get("relation").asText()).isEqualTo("SELF");
+        assertThat(profiles).hasSize(1); // mỗi tài khoản một hồ sơ (V26)
+        assertThat(profiles.get(0).has("relation")).isFalse();
 
         JsonNode h = json.readTree(body(send(get("/api/patient/records"), token, null)));
         JsonNode profile = h.get("profile");
-        assertThat(profile.get("relation").asText()).isEqualTo("SELF");
+        assertThat(profile.get("id").asLong()).isEqualTo(profiles.get(0).get("id").asLong());
+        assertThat(profile.has("relation")).isFalse();
         assertThat(profile.get("allergyNote").asText()).contains("Penicillin");
         assertThat(profile.get("bhytExpired").asBoolean()).isFalse();
         assertThat(profile.get("bhytRate").asInt()).isEqualTo(80);
@@ -506,24 +536,18 @@ class PatientAreaIntegrationTest {
         assertThat(visits.get(0).get("rxStatus").isNull()).isTrue();
         assertThat(visits.get(0).get("followUpDate").isNull()).isFalse();
 
-        long child = profiles.get(1).get("id").asLong();
+        // Không còn chọn hồ sơ theo patientId: tham số bị bỏ qua, luôn trả hồ sơ của chính tài khoản
+        long child = jdbc.queryForObject("SELECT patient_id FROM appointment WHERE booking_code = 'MAU24AAF'", Long.class);
+        long selfOfMock = profiles.get(0).get("id").asLong();
         JsonNode ch = json.readTree(body(send(get("/api/patient/records").param("patientId", String.valueOf(child)),
                 token, null)));
-        assertThat(ch.get("profile").get("bhytExpired").asBoolean()).isTrue();
-        assertThat(ch.get("visits")).isEmpty();
-        assertThat(ch.get("visitCount").asInt()).isZero();
-        assertThat(ch.get("lastVisitDate").isNull()).isTrue();
-
-        long bookedFor = jdbc.queryForObject("SELECT patient_id FROM appointment WHERE booking_code = 'MAU24AAH'", Long.class);
-        long selfOfMock = profiles.get(0).get("id").asLong();
-        var c = send(get("/api/patient/records").param("patientId", "999999999"), token, null);
-        for (var res : List.of(
-                send(get("/api/patient/records").param("patientId", String.valueOf(bookedFor)), token, null),
-                send(get("/api/patient/records").param("patientId", String.valueOf(selfOfMock)), bearer("benhnhan"), null),
-                c)) {
-            assertThat(res.getStatus()).isEqualTo(404);
-            assertThat(body(res)).contains("PATIENT_NOT_FOUND").isEqualTo(body(c));
-        }
+        assertThat(ch.get("profile").get("id").asLong()).isEqualTo(selfOfMock);
+        assertThat(ch.get("visitCount").asInt()).isEqualTo(3);
+        var foreign = send(get("/api/patient/records").param("patientId", String.valueOf(selfOfMock)), bearer("benhnhan"),
+                null);
+        assertThat(foreign.getStatus()).isEqualTo(200);
+        JsonNode fp = json.readTree(body(foreign)).get("profile");
+        assertThat(fp.isNull() || fp.get("id").asLong() != selfOfMock).as("không lộ hồ sơ tài khoản khác").isTrue();
 
         // Bệnh án chưa ký không hiện; ký xong thì hiện (AC-24)
         long aad = apptId("MAU24AAD");
@@ -724,6 +748,112 @@ class PatientAreaIntegrationTest {
         jdbc.execute(script);
         assertThat(jdbc.queryForObject(counts, String.class)).isEqualTo(before);
         assertThat(jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, MOCK_EMAIL)).isEqualTo(owner);
+    }
+
+    // =====================================================================================================
+    // remove-patient-relatives: đặt hộ không SĐT, một hồ sơ / tài khoản
+    // =====================================================================================================
+
+    /** Đặt hộ không SĐT: lịch chưa có hồ sơ, ghi họ tên, SĐT liên lạc = SĐT tài khoản; hiện trong danh sách, hủy được. */
+    @Test
+    void bookForOtherWithoutPhoneHasNoProfileShowsByNameAndCanBeCancelled() throws Exception {
+        jdbc.update("UPDATE users SET phone = ? WHERE id = ?", SELF_PHONE, patientUserId);
+        String token = bearer("benhnhan");
+        long patientsBefore = count("SELECT count(*) FROM patient");
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("date", tomorrow.toString());
+        body.put("workShiftId", workShiftId);
+        body.put("other", Map.of("fullName", "  Bé   Không Số ", "phone", ""));
+        String code = bookingCode(send(post("/api/bookings"), token, body));
+        Map<String, Object> other2 = new LinkedHashMap<>(body);
+        other2.put("other", Map.of("fullName", "bé không số")); // bỏ hẳn field phone, cùng người (khác hoa/thường)
+        String code2 = bookingCode(send(post("/api/bookings"), token, other2));
+
+        Map<String, Object> row = jdbc.queryForMap("SELECT patient_id, patient_name, booker_phone, booked_by_user_id "
+                + "FROM appointment WHERE booking_code = ?", code);
+        assertThat(row.get("patient_id")).isNull();
+        assertThat(row.get("patient_name")).isEqualTo("Bé   Không Số");
+        assertThat(row.get("booker_phone")).isEqualTo(SELF_PHONE);
+        assertThat(((Number) row.get("booked_by_user_id")).longValue()).isEqualTo(patientUserId);
+        assertThat(count("SELECT count(*) FROM patient")).as("không tạo hồ sơ").isEqualTo(patientsBefore);
+
+        JsonNode list = json.readTree(body(send(get("/api/patient/appointments"), token, null)));
+        JsonNode mine = find(list.get("items"), code);
+        assertThat(mine).isNotNull();
+        assertThat(mine.get("patientId").isNull()).isTrue();
+        assertThat(mine.get("patientName").asText()).isEqualTo("Bé   Không Số");
+        assertThat(mine.get("forSelf").asBoolean()).isFalse();
+        assertThat(mine.get("personKey").asText()).isEqualTo("n:bé không số");
+        assertThat(mine.get("hasRecord").asBoolean()).isFalse();
+        assertThat(mine.get("cancellable").asBoolean()).isTrue();
+        assertThat(find(list.get("items"), code2).get("personKey").asText()).isEqualTo("n:bé không số");
+        int sameKey = 0;
+        for (JsonNode p : list.get("people")) {
+            if ("n:bé không số".equals(p.get("key").asText())) {
+                sameKey++;
+                assertThat(p.get("forSelf").asBoolean()).isFalse();
+            }
+        }
+        assertThat(sameKey).as("hai lịch cùng người gộp một mục lọc").isEqualTo(1);
+
+        var cancel = send(post(cancelUrl(apptId(code))), token, Map.of("reason", "Bé đã khỏi"));
+        assertThat(cancel.getStatus()).as(body(cancel)).isEqualTo(200);
+        assertThat(json.readTree(body(cancel)).get("status").asText()).isEqualTo("CANCELLED");
+        assertThat(status(code)).isEqualTo("CANCELLED");
+
+        // Lễ tân tìm thấy lịch chưa có hồ sơ theo họ tên đã ghi: patientId null, patientName = họ tên
+        JsonNode page = json.readTree(body(send(get("/api/reception/appointments").param("from", tomorrow.toString())
+                .param("to", tomorrow.toString()).param("q", code2), bearer("letan"), null)));
+        JsonNode r = page.get("content").get(0);
+        assertThat(r.get("bookingCode").asText()).isEqualTo(code2);
+        assertThat(r.get("patientId").isNull()).isTrue();
+        assertThat(r.get("patientName").asText()).isEqualTo("bé không số");
+        JsonNode byName = json.readTree(body(send(get("/api/reception/appointments").param("from", tomorrow.toString())
+                .param("to", tomorrow.toString()).param("q", "không số"), bearer("letan"), null)));
+        assertThat(find(byName.get("content"), code2)).as("tìm theo họ tên ghi trên lịch").isNotNull();
+    }
+
+    /** Đặt hộ không SĐT khi tài khoản chưa có SĐT → 400 PHONE_REQUIRED; SĐT người khám sai định dạng → 400. */
+    @Test
+    void bookForOtherWithoutPhoneNeedsAccountPhoneAndInvalidPhoneIs400() throws Exception {
+        jdbc.update("UPDATE users SET phone = NULL WHERE id = ?", patientUserId);
+        String token = bearer("benhnhan");
+        long before = count("SELECT count(*) FROM appointment");
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("date", tomorrow.toString());
+        body.put("workShiftId", workShiftId);
+        body.put("other", Map.of("fullName", "Bé Không Số", "phone", ""));
+        var noPhone = send(post("/api/bookings"), token, body);
+        assertThat(noPhone.getStatus()).as(body(noPhone)).isEqualTo(400);
+        assertThat(json.readTree(body(noPhone)).get("code").asText()).isEqualTo("PHONE_REQUIRED");
+
+        jdbc.update("UPDATE users SET phone = ? WHERE id = ?", SELF_PHONE, patientUserId);
+        for (String bad : List.of("12345", "0977ab0801", "09770008011")) {
+            body.put("other", Map.of("fullName", "Bé Sai Số", "phone", bad));
+            var res = send(post("/api/bookings"), token, body);
+            assertThat(res.getStatus()).as(bad + " " + body(res)).isEqualTo(400);
+            assertThat(body(res)).contains("Số điện thoại gồm 10 số");
+        }
+        assertThat(count("SELECT count(*) FROM appointment")).isEqualTo(before);
+    }
+
+    /** Admin tạo hồ sơ thứ hai cho tài khoản đã có hồ sơ → 409 PROFILE_EXISTS, không tạo thêm. */
+    @Test
+    void adminCreatingSecondProfileForAccountIsProfileExists() throws Exception {
+        jdbc.update("INSERT INTO users (email, username, password_hash, full_name, role_id) VALUES (?, ?, "
+                + "(SELECT password_hash FROM users WHERE username = 'benhnhan'), 'QA Admin', "
+                + "(SELECT id FROM roles WHERE code = 'ADMIN'))", "qa.admin.ph@example.com", QA_ADMIN);
+        long owner = jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, MOCK_EMAIL);
+        long before = count("SELECT count(*) FROM patient WHERE owner_user_id = " + owner);
+        assertThat(before).isEqualTo(1);
+
+        var res = send(post("/api/admin/patients"), bearer(QA_ADMIN), Map.of("ownerUserId", owner,
+                "fullName", "Hồ Sơ Thứ Hai", "phone", "0977000830"));
+        assertThat(res.getStatus()).as(body(res)).isEqualTo(409);
+        assertThat(json.readTree(body(res)).get("code").asText()).isEqualTo("PROFILE_EXISTS");
+        assertThat(count("SELECT count(*) FROM patient WHERE owner_user_id = " + owner)).isEqualTo(before);
+        assertThat(count("SELECT count(*) FROM patient WHERE phone = '0977000830'")).isZero();
     }
 
     // ---------- Hỗ trợ (QA) ----------

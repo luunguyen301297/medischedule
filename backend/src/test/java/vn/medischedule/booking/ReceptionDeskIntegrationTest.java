@@ -245,6 +245,124 @@ class ReceptionDeskIntegrationTest {
         assertThat(byShift.get("page").get("totalElements").asLong()).isGreaterThanOrEqualTo(2);
     }
 
+    /**
+     * remove-patient-relatives AC-13/14/15: lịch hôm nay chưa có hồ sơ (đặt hộ không SĐT) hiện trong danh sách với
+     * patientId null; check-in thiếu thông tin → 400 PATIENT_REQUIRED; trùng SĐT + họ tên → dùng lại hồ sơ, không trùng →
+     * tạo hồ sơ mới; lịch thành CHECKED_IN có patient_id.
+     */
+    @Test
+    void checkInAppointmentWithoutProfileAttachesReusedOrNewProfile() throws Exception {
+        String letan = bearer("letan");
+        var grid = json.readTree(body(send(get("/api/reception/slots")
+                .param("date", today.toString())
+                .param("workShiftId", String.valueOf(allDayShiftId))
+                .param("doctorUserId", String.valueOf(doctorAUserId))
+                .param("includeCurrent", "true"), letan, null)));
+        assertThat(grid.get("slots").size()).isGreaterThanOrEqualTo(2);
+        String slot1 = grid.get("slots").get(grid.get("slots").size() - 2).get("time").asText().substring(0, 5);
+        String slot2 = grid.get("slots").get(grid.get("slots").size() - 1).get("time").asText().substring(0, 5);
+
+        // Hồ sơ có sẵn cùng SĐT; lịch hôm nay đổi thành "chưa có hồ sơ" như lịch đặt hộ không SĐT (đặt web chỉ cho ngày tới)
+        long existing = jdbc.queryForObject("""
+                INSERT INTO patient (patient_code, full_name, phone, source)
+                VALUES ('TMP-QA-NOPROF', 'Phạm Bé Na', ?, 'GUEST') RETURNING id""", Long.class, PHONE_1);
+        JsonNode first = noProfileAppointmentToday(letan, "Bé Na");
+        long firstId = first.get("id").asLong();
+
+        // Danh sách tiếp đón: lịch không hồ sơ, patientId null, patientName = họ tên ghi trên lịch (AC-13)
+        JsonNode page = json.readTree(body(send(get("/api/reception/appointments")
+                .param("from", today.toString()).param("to", today.toString())
+                .param("q", first.get("bookingCode").asText()), letan, null)));
+        JsonNode row = page.get("content").get(0);
+        assertThat(row.get("id").asLong()).isEqualTo(firstId);
+        assertThat(row.get("patientId").isNull()).isTrue();
+        assertThat(row.get("patientCode").isNull()).isTrue();
+        assertThat(row.get("patientName").asText()).isEqualTo("Bé Na");
+        assertThat(row.get("phone").asText()).isEqualTo(PHONE_1);
+
+        // Không gửi patient → 400 PATIENT_REQUIRED, lịch giữ nguyên (AC-15)
+        var missing = send(post("/api/reception/appointments/" + firstId + "/check-in"), letan,
+                Map.of("doctorUserId", doctorAUserId, "startTime", slot1));
+        assertThat(missing.getStatus()).as(body(missing)).isEqualTo(400);
+        assertThat(json.readTree(body(missing)).get("code").asText()).isEqualTo("PATIENT_REQUIRED");
+        assertThat(jdbc.queryForObject("SELECT status FROM appointment WHERE id = ?", String.class, firstId))
+                .isEqualTo("BOOKED");
+
+        // Trùng SĐT + họ tên (khác hoa/thường, khoảng trắng) → dùng lại hồ sơ có sẵn, cập nhật thông tin vừa nhập (AC-14)
+        var reused = send(post("/api/reception/appointments/" + firstId + "/check-in"), letan, Map.of(
+                "doctorUserId", doctorAUserId, "startTime", slot1,
+                "patient", Map.of("fullName", " phạm  bé na ", "phone", PHONE_1, "gender", "Nữ", "allergyNote", "Tôm")));
+        assertThat(reused.getStatus()).as(body(reused)).isEqualTo(200);
+        JsonNode r1 = json.readTree(body(reused));
+        assertThat(r1.get("status").asText()).isEqualTo("CHECKED_IN");
+        assertThat(r1.get("patientId").asLong()).isEqualTo(existing);
+        assertThat(r1.get("queueNumber").asInt()).isPositive();
+        Map<String, Object> a1 = jdbc.queryForMap("SELECT patient_id, patient_name FROM appointment WHERE id = ?", firstId);
+        assertThat(((Number) a1.get("patient_id")).longValue()).isEqualTo(existing);
+        assertThat(a1.get("patient_name")).isNull();
+        assertThat(jdbc.queryForObject("SELECT allergy_note FROM patient WHERE id = ?", String.class, existing))
+                .isEqualTo("Tôm");
+
+        // Không trùng họ tên → tạo hồ sơ mới nguồn RECEPTION, không gắn tài khoản (AC-14)
+        long patientsBefore = jdbc.queryForObject("SELECT count(*) FROM patient WHERE phone = ?", Long.class, PHONE_1);
+        long secondId = noProfileAppointmentToday(letan, "Bé Mới").get("id").asLong();
+        var created = send(post("/api/reception/appointments/" + secondId + "/check-in"), letan, Map.of(
+                "doctorUserId", doctorAUserId, "startTime", slot2,
+                "patient", Map.of("fullName", "Bé Mới", "phone", PHONE_1, "gender", "Nam")));
+        assertThat(created.getStatus()).as(body(created)).isEqualTo(200);
+        JsonNode r2 = json.readTree(body(created));
+        assertThat(r2.get("status").asText()).isEqualTo("CHECKED_IN");
+        long newPatient = r2.get("patientId").asLong();
+        assertThat(newPatient).isNotEqualTo(existing);
+        Map<String, Object> p = jdbc.queryForMap("SELECT owner_user_id, source, full_name, patient_code FROM patient "
+                + "WHERE id = ?", newPatient);
+        assertThat(p.get("owner_user_id")).isNull();
+        assertThat(p.get("source")).isEqualTo("RECEPTION");
+        assertThat(p.get("full_name")).isEqualTo("Bé Mới");
+        assertThat((String) p.get("patient_code")).startsWith("BN");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM patient WHERE phone = ?", Long.class, PHONE_1))
+                .isEqualTo(patientsBefore + 1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM appointment WHERE id IN (?, ?) AND patient_id IS NULL",
+                Long.class, firstId, secondId)).isZero();
+    }
+
+    /** remove-patient-relatives AC-16: lịch chưa có hồ sơ hủy / đánh dấu không đến được mà không cần hồ sơ. */
+    @Test
+    void appointmentWithoutProfileCanBeCancelledOrMarkedNoShow() throws Exception {
+        String letan = bearer("letan");
+        long cancelId = noProfileAppointmentToday(letan, "Bé Hủy").get("id").asLong();
+        var cancel = send(post("/api/reception/appointments/" + cancelId + "/cancel"), letan, Map.of("reason", "Gia đình báo hủy"));
+        assertThat(cancel.getStatus()).as(body(cancel)).isEqualTo(200);
+        assertThat(json.readTree(body(cancel)).get("status").asText()).isEqualTo("CANCELLED");
+        assertThat(json.readTree(body(cancel)).get("patientName").asText()).isEqualTo("Bé Hủy");
+
+        long noShowId = noProfileAppointmentToday(letan, "Bé Vắng").get("id").asLong();
+        var noShow = send(post("/api/reception/appointments/" + noShowId + "/no-show"), letan, null);
+        assertThat(noShow.getStatus()).as(body(noShow)).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT status FROM appointment WHERE id = ?", String.class, noShowId))
+                .isEqualTo("NO_SHOW");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM appointment WHERE id IN (?, ?) AND patient_id IS NULL",
+                Long.class, cancelId, noShowId)).isEqualTo(2L);
+    }
+
+    /** Lịch hôm nay chưa xếp bác sĩ (ca cả ngày), rồi bỏ hồ sơ, chỉ giữ họ tên — dạng lịch đặt hộ không SĐT. */
+    private JsonNode noProfileAppointmentToday(String letan, String name) throws Exception {
+        Map<String, Object> req = new LinkedHashMap<>();
+        req.put("date", today.toString());
+        req.put("workShiftId", allDayShiftId);
+        req.put("specialtyId", specialtyAId);
+        req.put("phone", PHONE_1);
+        req.put("newPatient", Map.of("fullName", "QA Hồ Sơ Tạm " + name, "gender", "Nữ"));
+        var res = send(post("/api/reception/appointments"), letan, req);
+        assertThat(res.getStatus()).as(body(res)).isEqualTo(201);
+        JsonNode created = json.readTree(body(res));
+        long tmp = created.get("patientId").asLong();
+        jdbc.update("UPDATE appointment SET patient_id = NULL, patient_name = ? WHERE id = ?", name,
+                created.get("id").asLong());
+        jdbc.update("DELETE FROM patient WHERE id = ?", tmp);
+        return created;
+    }
+
     @Test
     void noShowAndDoctorRequestScheduleAndRejectFlow() throws Exception {
         String letan = bearer("letan");

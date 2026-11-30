@@ -39,8 +39,11 @@ public class Appointment {
     /** Mã lịch gửi cho khách, duy nhất; khách tra cứu bằng mã + SĐT. */
     private String bookingCode;
 
-    /** patient.id của người đi khám. */
+    /** patient.id của người đi khám; NULL = lịch đặt hộ không SĐT, chưa có hồ sơ (lễ tân gắn lúc check-in). */
     private Long patientId;
+
+    /** Họ tên người khám khi lịch chưa gắn hồ sơ; NULL khi đã có patientId. */
+    private String patientName;
 
     /** SĐT người đặt; giới hạn tối đa 2 lịch chờ và đếm no-show theo SĐT này. */
     private String bookerPhone;

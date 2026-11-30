@@ -118,8 +118,8 @@ public final class AppointmentDtos {
     /** Người khám khi bệnh nhân đặt cho người khác. */
     public record BookingFor(
             @NotBlank(message = "Nhập họ và tên") @Size(max = 120, message = "Họ tên tối đa 120 ký tự") String fullName,
-            @NotBlank(message = "Nhập số điện thoại")
-            @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại gồm 10 số, bắt đầu bằng 0") String phone) {}
+            // Để trống = người khám không có SĐT: lịch chưa có hồ sơ, liên lạc qua SĐT tài khoản người đặt
+            @Pattern(regexp = "^(0\\d{9})?$", message = "Số điện thoại gồm 10 số, bắt đầu bằng 0") String phone) {}
 
     /** Kết quả đặt lịch trả cho trang chủ; không lộ id hồ sơ. startAt null = phòng khám xếp bác sĩ và giờ sau. */
     public record WebBookingResponse(String bookingCode, LocalDate visitDate, String workShiftName, String workShiftStart,
@@ -129,8 +129,9 @@ public final class AppointmentDtos {
     // ---------- Khu bệnh nhân: Lịch hẹn của tôi ----------
 
     /**
-     * Một lịch trong "Lịch hẹn của tôi". relation: SELF / CHILD / PARENT / OTHER theo hồ sơ của tài khoản, BOOKED_FOR =
-     * người ngoài tài khoản được đặt hộ. hasRecord chỉ true với hồ sơ thuộc tài khoản có bệnh án đã ký (AC-10).
+     * Một lịch trong "Lịch hẹn của tôi". forSelf: lịch của hồ sơ tài khoản (false = đặt hộ); personKey khớp
+     * {@link MyPerson#key()} để lọc theo người khám; patientId null = đặt hộ chưa có hồ sơ. hasRecord chỉ true với hồ sơ
+     * thuộc tài khoản có bệnh án đã ký (AC-10).
      * cancellable / cancelDeadline do server tính (TL Action Item 3), web không tự tính giờ. reschedulable = Đã đặt, còn hạn
      * (cùng mốc với hủy) và rescheduleCount &lt; 2; workShiftId / specialtyId / doctorUserId để hộp đổi lịch điền sẵn.
      */
@@ -139,13 +140,13 @@ public final class AppointmentDtos {
                                 String channel, boolean designated, BigDecimal designationFee, String doctorName,
                                 String specialtyName, String roomName, Short queueNumber, OffsetDateTime checkedInAt,
                                 String symptoms, String cancelReason, OffsetDateTime cancelledAt,
-                                OffsetDateTime createdAt, Long patientId, String patientName, String relation,
-                                boolean hasRecord, boolean cancellable, OffsetDateTime cancelDeadline,
+                                OffsetDateTime createdAt, Long patientId, String patientName, boolean forSelf,
+                                String personKey, boolean hasRecord, boolean cancellable, OffsetDateTime cancelDeadline,
                                 Long workShiftId, Long specialtyId, Long doctorUserId, short rescheduleCount,
                                 boolean reschedulable) {}
 
-    /** Người khám trong bộ chọn hồ sơ: hồ sơ của tài khoản (SELF trước) rồi người được đặt hộ (BOOKED_FOR). */
-    public record MyPerson(Long patientId, String fullName, String relation) {}
+    /** Người khám trong bộ lọc "Lịch hẹn của tôi": bản thân (key "self") trước, rồi từng người được đặt hộ. */
+    public record MyPerson(String key, String fullName, boolean forSelf) {}
 
     /** cancelBeforeHours: số giờ tối thiểu trước giờ hẹn để tự hủy (booking.cancel_before_hours). */
     public record MyAppointments(int cancelBeforeHours, List<MyPerson> people, List<MyAppointment> items) {}

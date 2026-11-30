@@ -1,12 +1,7 @@
-import type { AppointmentStatus, Relation } from './api'
+import type { AppointmentStatus } from './api'
 
-export const RELATION_LABEL: Record<Relation, string> = {
-  SELF: 'Bản thân',
-  CHILD: 'Con',
-  PARENT: 'Bố mẹ',
-  OTHER: 'Khác',
-  BOOKED_FOR: 'Đặt hộ',
-}
+/** Nhãn người khám: lịch của chính tài khoản hay đặt hộ. */
+export const personLabel = (forSelf: boolean) => (forSelf ? 'Bản thân' : 'Đặt hộ')
 
 export const STATUS_LABEL: Record<AppointmentStatus, string> = {
   BOOKED: 'Đã đặt',

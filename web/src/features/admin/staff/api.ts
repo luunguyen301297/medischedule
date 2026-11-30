@@ -33,12 +33,9 @@ export interface StaffProfile {
   avatarUrl: string | null
 }
 
-export type PatientRelation = 'SELF' | 'CHILD' | 'PARENT' | 'OTHER'
-
 export interface PatientProfile {
   id: number
   patientCode: string
-  relation: PatientRelation
   fullName: string
   dateOfBirth: string | null
   gender: string | null

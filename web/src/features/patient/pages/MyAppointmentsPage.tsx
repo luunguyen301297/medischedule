@@ -8,7 +8,7 @@ import { APPOINTMENTS_KEY, patientApi, type AppointmentStatus, type MyAppointmen
 import { PastRow, UpcomingCard } from '../components/AppointmentCard'
 import CancelDialog from '../components/CancelDialog'
 import RescheduleDialog from '../components/RescheduleDialog'
-import { BOOKING_PATH, RELATION_LABEL } from '../labels'
+import { BOOKING_PATH, personLabel } from '../labels'
 
 type TabKey = 'upcoming' | 'past' | 'cancelled'
 
@@ -32,13 +32,13 @@ export default function MyAppointmentsPage() {
   const navigate = useNavigate()
   // React Query tải lại khi mở trang → lịch vừa đặt ở form trang chủ hiện ngay (AC-13)
   const { data, isLoading, isError, error } = useQuery({ queryKey: APPOINTMENTS_KEY, queryFn: patientApi.appointments })
-  const [person, setPerson] = useState<number | 'all'>('all')
+  const [person, setPerson] = useState<string>('all')
   const [tab, setTab] = useState<TabKey>('upcoming')
   const [cancelling, setCancelling] = useState<MyAppointment | null>(null)
   const [rescheduling, setRescheduling] = useState<MyAppointment | null>(null)
 
   const byTab = useMemo(() => {
-    const mine = (data?.items ?? []).filter((a) => person === 'all' || a.patientId === person)
+    const mine = (data?.items ?? []).filter((a) => person === 'all' || a.personKey === person)
     const pick = (k: TabKey) => mine.filter((a) => TAB_STATUSES[k].includes(a.status))
     const asc = (x: MyAppointment, y: MyAppointment) => sortKey(x).localeCompare(sortKey(y))
     return {
@@ -73,8 +73,8 @@ export default function MyAppointmentsPage() {
 
       {people.length > 1 && (
         <div className="pt-chips" role="group" aria-label="Chọn người khám">
-          {[{ id: 'all' as const, label: 'Tất cả hồ sơ' },
-            ...people.map((p) => ({ id: p.patientId, label: `${p.fullName} · ${RELATION_LABEL[p.relation]}` }))]
+          {[{ id: 'all', label: 'Tất cả người khám' },
+            ...people.map((p) => ({ id: p.key, label: `${p.fullName} · ${personLabel(p.forSelf)}` }))]
             .map((c) => (
               <button
                 key={c.id}

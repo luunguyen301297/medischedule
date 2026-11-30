@@ -120,6 +120,29 @@ class PatientRescheduleIntegrationTest {
         jdbc.update("UPDATE system_setting SET value = '2' WHERE setting_key = ?", CANCEL_KEY);
     }
 
+    /** remove-patient-relatives AC-12: lịch đặt hộ không SĐT (chưa có hồ sơ) đổi lịch được, vẫn chưa gắn hồ sơ. */
+    @Test
+    void bookedForOtherWithoutProfileCanBeRescheduled() throws Exception {
+        String token = bearer("benhnhan");
+        long id = idOf(bookOther(token, tomorrow, ""));
+        assertThat(jdbc.queryForObject("SELECT patient_id FROM appointment WHERE id = ?", Long.class, id)).isNull();
+
+        var res = send(post("/api/patient/appointments/" + id + "/reschedule"), token, body(dayAfter, null, specialtyId));
+        assertThat(res.getStatus()).as(body(res)).isEqualTo(200);
+        JsonNode mine = json.readTree(body(res));
+        assertThat(mine.get("visitDate").asText()).isEqualTo(dayAfter.toString());
+        assertThat(mine.get("rescheduleCount").asInt()).isEqualTo(1);
+        assertThat(mine.get("forSelf").asBoolean()).isFalse();
+        assertThat(mine.get("patientId").isNull()).isTrue();
+        assertThat(mine.get("patientName").asText()).isEqualTo("Người QA đổi lịch");
+        assertThat(mine.get("personKey").asText()).isEqualTo("n:người qa đổi lịch");
+        Map<String, Object> row = jdbc.queryForMap("SELECT patient_id, patient_name, booker_phone FROM appointment "
+                + "WHERE id = ?", id);
+        assertThat(row.get("patient_id")).isNull();
+        assertThat(row.get("patient_name")).isEqualTo("Người QA đổi lịch");
+        assertThat(row.get("booker_phone")).isEqualTo(ACCOUNT_PHONE);
+    }
+
     @Test
     void rescheduleKeepsCodeFreesOldSlotAndListShowsCount() throws Exception {
         String token = bearer("benhnhan");
@@ -315,10 +338,10 @@ class PatientRescheduleIntegrationTest {
         long other = idOf(bookOther(token, tomorrow, "0977000911"));
         var r2 = send(post("/api/patient/appointments/" + other + "/reschedule"), token, body(dayAfter, null, specialtyId));
         assertThat(r2.getStatus()).as(body(r2)).isEqualTo(200);
-        assertThat(json.readTree(body(r2)).get("relation").asText()).isEqualTo("BOOKED_FOR");
+        assertThat(json.readTree(body(r2)).get("forSelf").asBoolean()).isFalse();
 
-        // Lễ tân đặt hộ cho hồ sơ SELF của tài khoản: bệnh nhân đổi được (GĐ-08)
-        long self = jdbc.queryForObject("SELECT id FROM patient WHERE owner_user_id = ? AND relation = 'SELF'",
+        // Lễ tân đặt hộ cho hồ sơ của tài khoản: bệnh nhân đổi được (GĐ-08)
+        long self = jdbc.queryForObject("SELECT id FROM patient WHERE owner_user_id = ?",
                 Long.class, patientUserId);
         Map<String, Object> staff = new LinkedHashMap<>();
         staff.put("date", tomorrow.toString());

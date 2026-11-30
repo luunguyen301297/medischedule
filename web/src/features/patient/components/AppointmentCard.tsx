@@ -1,7 +1,7 @@
 import { Button } from 'antd'
 import { Link } from 'react-router'
 import { MAX_RESCHEDULES, type MyAppointment } from '../api'
-import { CHANNEL_LABEL, dayParts, dmy, hhmm, money, RELATION_LABEL, STATUS_LABEL } from '../labels'
+import { CHANNEL_LABEL, dayParts, dmy, hhmm, money, personLabel, STATUS_LABEL } from '../labels'
 
 export function StatusTag({ status }: { status: MyAppointment['status'] }) {
   return <span className={`pt-tag pt-tag-${status.toLowerCase()}`}>{STATUS_LABEL[status]}</span>
@@ -51,7 +51,7 @@ export function UpcomingCard({ a, highlight, cancelBeforeHours, onCancel, onResc
           )}
         </div>
         <dl className="pt-kv">
-          <div><dt>Người khám</dt><dd>{a.patientName} ({RELATION_LABEL[a.relation]})</dd></div>
+          <div><dt>Người khám</dt><dd>{a.patientName} ({personLabel(a.forSelf)})</dd></div>
           {a.status !== 'BOOKED' && a.queueNumber != null && (
             <div><dt>Số thứ tự</dt><dd>{a.queueNumber}{a.checkedInAt ? ` · check-in ${hhmm(a.checkedInAt)}` : ''}</dd></div>
           )}
@@ -93,7 +93,7 @@ export function PastRow({ a }: { a: MyAppointment }) {
           {assigned ? `${a.doctorName}${a.specialtyName ? ` · ${a.specialtyName}` : ''}` : (a.specialtyName ?? 'Chưa xếp bác sĩ')}
         </div>
         <div className="pt-muted pt-small">
-          {a.patientName} ({RELATION_LABEL[a.relation]}) · {a.bookingCode}
+          {a.patientName} ({personLabel(a.forSelf)}) · {a.bookingCode}
         </div>
         {a.status === 'CANCELLED' && (
           <div className="pt-muted pt-small">

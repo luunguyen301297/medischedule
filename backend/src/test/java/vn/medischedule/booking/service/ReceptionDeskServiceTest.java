@@ -148,6 +148,39 @@ class ReceptionDeskServiceTest {
     }
 
     @Test
+    void checkInAppointmentWithoutProfileRequiresPatientInfo() {
+        // Lịch đặt hộ không SĐT: chưa có hồ sơ, lễ tân phải nhập thông tin (remove-patient-relatives)
+        Appointment a = noProfileAppointment();
+        when(appointments.lockById(10L)).thenReturn(Optional.of(a));
+
+        assertCode(() -> service.checkIn(10L, null), "PATIENT_REQUIRED");
+        assertCode(() -> service.checkIn(10L, new CheckInRequest(null, null, null)), "PATIENT_REQUIRED");
+
+        assertThat(a.getStatus()).isEqualTo(Appointment.Status.BOOKED);
+        assertThat(a.getPatientId()).isNull();
+        verify(patients, never()).findOrCreateFromReception(any());
+        verify(appointments, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void checkInAppointmentWithoutProfileAttachesFoundOrCreatedProfile() {
+        Appointment a = noProfileAppointment();
+        when(appointments.lockById(10L)).thenReturn(Optional.of(a));
+        when(appointments.maxQueueNumber(900L)).thenReturn(2);
+        var patch = new ReceptionPatientRequest("Trần Bé", null, "Nữ", null, PHONE, null, null, null, null, null);
+        when(patients.findOrCreateFromReception(patch))
+                .thenReturn(new PatientLite(88L, "BN000088", "Trần Bé", null, "Nữ", PHONE, null, null, null, null, null, null));
+
+        service.checkIn(10L, new CheckInRequest(null, null, patch));
+
+        assertThat(a.getStatus()).isEqualTo(Appointment.Status.CHECKED_IN);
+        assertThat(a.getPatientId()).isEqualTo(88L);
+        assertThat(a.getPatientName()).isNull();
+        assertThat(a.getQueueNumber()).isEqualTo((short) 3);
+        verify(patients, never()).updateAtReception(any(), any());
+    }
+
+    @Test
     void checkInRejectsNonTodayAndNoShowAppointments() {
         Appointment future = new Appointment();
         future.setId(10L);
@@ -328,6 +361,21 @@ class ReceptionDeskServiceTest {
 
         // Đã SCHEDULED thì không thể từ chối lại
         assertCode(() -> requestService.rejectByStaff(9L, 5L, new RejectDoctorRequest("Đổi ý")), "REQUEST_ALREADY_HANDLED");
+    }
+
+    /** Lịch đặt hộ không SĐT hôm nay, đã xếp bác sĩ A, chưa gắn hồ sơ. */
+    private static Appointment noProfileAppointment() {
+        Appointment a = new Appointment();
+        a.setId(10L);
+        a.setPatientName("Trần Bé");
+        a.setBookerPhone(PHONE);
+        a.setVisitDate(TODAY);
+        a.setWorkShiftId(1L);
+        a.setShiftId(900L);
+        a.setDoctorId(50L);
+        a.setStartAt(TODAY.atTime(11, 15).atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime());
+        a.setStatus(Appointment.Status.BOOKED);
+        return a;
     }
 
     private static void assertCode(Runnable action, String code) {

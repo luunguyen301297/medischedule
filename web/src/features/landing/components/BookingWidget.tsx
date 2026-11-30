@@ -278,9 +278,19 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
             </Form.Item>
             <Form.Item
               name="phone"
-              rules={[{ required: true, message: 'Nhập số điện thoại' }, { pattern: /^0\d{9}$/, message: '10 số, bắt đầu bằng 0' }]}
+              // Đặt hộ: SĐT người khám không bắt buộc — để trống thì lịch chưa có hồ sơ, phòng khám liên lạc qua SĐT tài khoản
+              rules={[{ required: !asPatient, message: 'Nhập số điện thoại' }, { pattern: /^0\d{9}$/, message: '10 số, bắt đầu bằng 0' }]}
+              extra={asPatient ? 'Để trống nếu người khám không có số điện thoại' : undefined}
             >
-              <Input size="large" prefix={<PhoneOutlined />} placeholder="Số điện thoại" aria-label="Số điện thoại" inputMode="tel" maxLength={10} autoComplete="tel" />
+              <Input
+                size="large"
+                prefix={<PhoneOutlined />}
+                placeholder="Số điện thoại"
+                aria-label="Số điện thoại"
+                inputMode="tel"
+                maxLength={10}
+                autoComplete="tel"
+              />
             </Form.Item>
           </div>}
 

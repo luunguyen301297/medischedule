@@ -1,31 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { Alert, Avatar, Button, Empty, Select, Spin } from 'antd'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { errorMessage } from '@/shared/api/http'
 import { patientApi, type HistoryVisit, type PatientCard } from '../api'
-import { BOOKING_PATH, dmy, RELATION_LABEL } from '../labels'
+import { BOOKING_PATH, dmy } from '../labels'
 
 const ALL = 'all'
 
-/** "Lịch sử khám" (AC-21…AC-26): một hồ sơ, lượt khám có bệnh án đã ký, lọc chuyên khoa / năm. */
+/** "Lịch sử khám" (AC-21…AC-26): hồ sơ của tài khoản (mỗi tài khoản một hồ sơ), lượt khám có bệnh án đã ký, lọc chuyên khoa / năm. */
 export default function HistoryPage() {
   const navigate = useNavigate()
-  const profiles = useQuery({ queryKey: ['patient', 'profiles'], queryFn: patientApi.profiles })
-  const [patientId, setPatientId] = useState<number>()
   const [specialty, setSpecialty] = useState<string>(ALL)
   const [year, setYear] = useState<string>(ALL)
 
-  // Mặc định hồ sơ bản thân (backend trả SELF đầu tiên)
-  useEffect(() => {
-    if (patientId == null && profiles.data?.length) setPatientId(profiles.data[0].id)
-  }, [profiles.data, patientId])
-
-  const history = useQuery({
-    queryKey: ['patient', 'records', patientId],
-    queryFn: () => patientApi.history(patientId),
-    enabled: patientId != null,
-  })
+  const history = useQuery({ queryKey: ['patient', 'records'], queryFn: patientApi.history })
 
   const visits = history.data?.visits ?? []
   const specialtyOptions = useMemo(() => {
@@ -44,16 +33,11 @@ export default function HistoryPage() {
     return [...m.entries()] // backend đã sắp mới nhất trước
   }, [shown])
 
-  const pickPatient = (id: number) => {
-    setPatientId(id)
-    setSpecialty(ALL)
-    setYear(ALL)
-  }
   const book = () => navigate(BOOKING_PATH)
 
-  if (profiles.isLoading) return <Spin className="pt-center" />
-  if (profiles.isError) return <Alert type="error" showIcon message={errorMessage(profiles.error)} />
-  if (!profiles.data?.length) {
+  if (history.isLoading) return <Spin className="pt-center" />
+  if (history.isError) return <Alert type="error" showIcon message={errorMessage(history.error)} />
+  if (!history.data?.profile) {
     return (
       <div className="pt-page">
         <PageHead />
@@ -70,15 +54,6 @@ export default function HistoryPage() {
       <div className="pt-split">
         <div className="pt-split-main">
           <form className="pt-card pt-filters" aria-label="Lọc lịch sử khám" onSubmit={(e) => e.preventDefault()}>
-            <label className="pt-field" htmlFor="ph-profile">Hồ sơ
-              <Select
-                id="ph-profile"
-                size="large"
-                value={patientId}
-                onChange={pickPatient}
-                options={profiles.data.map((p) => ({ value: p.id, label: `${p.fullName} · ${RELATION_LABEL[p.relation]}` }))}
-              />
-            </label>
             <label className="pt-field" htmlFor="ph-specialty">Chuyên khoa
               <Select id="ph-specialty" size="large" value={specialty} onChange={setSpecialty} options={specialtyOptions} />
             </label>
@@ -87,9 +62,7 @@ export default function HistoryPage() {
             </label>
           </form>
 
-          {history.isLoading ? <Spin className="pt-center" /> : history.isError ? (
-            <Alert type="error" showIcon message={errorMessage(history.error)} />
-          ) : visits.length === 0 ? (
+          {visits.length === 0 ? (
             <Empty className="pt-empty" description="Chưa có lần khám nào">
               <Button type="primary" size="large" onClick={book}>Đặt lịch khám</Button>
             </Empty>
@@ -104,9 +77,7 @@ export default function HistoryPage() {
             </div>
           ))}
         </div>
-        {history.data?.profile && (
-          <Summary p={history.data.profile} visitCount={history.data.visitCount} last={history.data.lastVisitDate} />
-        )}
+        <Summary p={history.data.profile} visitCount={history.data.visitCount} last={history.data.lastVisitDate} />
       </div>
     </div>
   )
@@ -158,7 +129,7 @@ function Summary({ p, visitCount, last }: { p: PatientCard; visitCount: number; 
         <Avatar size={48} className="pt-avatar">{p.fullName.trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}</Avatar>
         <div>
           <div className="pt-strong">{p.fullName}</div>
-          <div className="pt-muted pt-small">Mã BN {p.patientCode} · {RELATION_LABEL[p.relation]}</div>
+          <div className="pt-muted pt-small">Mã BN {p.patientCode}</div>
         </div>
       </div>
       <dl className="pt-dl">
