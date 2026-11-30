@@ -10,6 +10,8 @@ public final class RoleCode {
     public static final String RECEPTIONIST = "RECEPTIONIST";
     public static final String PHARMACIST = "PHARMACIST";
     public static final String PATIENT = "PATIENT";
+    /** Nhân viên chăm sóc khách hàng (CSKH), chỉ dùng trang Chat CSKH. */
+    public static final String SUPPORT = "SUPPORT";
 
     private RoleCode() {}
 }

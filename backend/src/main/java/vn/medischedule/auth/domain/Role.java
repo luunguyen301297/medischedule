@@ -14,7 +14,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 public class Role {
 
-    /** Khóa cố định: 1 ADMIN, 2 DOCTOR, 3 RECEPTIONIST, 4 PHARMACIST, 5 PATIENT (seed ở V1). */
+    /** Khóa cố định: 1 ADMIN, 2 DOCTOR, 3 RECEPTIONIST, 4 PHARMACIST, 5 PATIENT (seed ở V1), 6 SUPPORT (V36). */
     @Id
     private Short id;
 

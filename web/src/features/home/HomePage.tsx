@@ -15,6 +15,8 @@ export default function HomePage() {
   if (me?.role === 'ADMIN') return <Navigate to="/admin" replace />
   // Lễ tân làm việc ở menu Lịch hẹn của khu quản trị
   if (me?.role === 'RECEPTIONIST') return <Navigate to="/admin/bookings" replace />
+  // CSKH chỉ làm ở trang Chat CSKH (AC-14)
+  if (me?.role === 'SUPPORT') return <Navigate to="/admin/support" replace />
 
   const logout = () => {
     tokenStore.clear()

@@ -44,6 +44,11 @@ app:
     access-key: ${MINIO_ROOT_USER:medischedule}
     secret-key: ${MINIO_ROOT_PASSWORD:}
     bucket: ${MINIO_BUCKET:medical-files}
+  support:
+    new-conversations-per-ip: ${SUPPORT_NEW_CONVERSATIONS_PER_IP:5}
+    ip-window-minutes: ${SUPPORT_IP_WINDOW_MINUTES:10}
+    messages-per-minute: ${SUPPORT_MESSAGES_PER_MINUTE:10}
+    streams-per-ip: ${SUPPORT_STREAMS_PER_IP:10}
 
 management:
   endpoints:

@@ -18,7 +18,7 @@ export interface CreateUserRequest {
 /** staff = mọi vai trò trừ bệnh nhân; patient = chỉ bệnh nhân. */
 export type UserGroup = 'staff' | 'patient'
 
-export const STAFF_ROLES: Role[] = ['DOCTOR', 'RECEPTIONIST', 'PHARMACIST', 'ADMIN']
+export const STAFF_ROLES: Role[] = ['DOCTOR', 'RECEPTIONIST', 'PHARMACIST', 'SUPPORT', 'ADMIN']
 
 export interface StaffProfile {
   userId: number
