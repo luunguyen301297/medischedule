@@ -30,6 +30,19 @@ public final class BillingDtos {
     public record ServiceResponse(Long id, String name, MedicalService.Type type, Long specialtyId,
                                   String specialtyName, BigDecimal price, boolean active) {}
 
+    /** Một dòng tab Theo chuyên khoa; giá null = Chưa khai báo (không có mục đang áp dụng). */
+    public record SpecialtyFeeRow(Long specialtyId, String specialtyName, boolean specialtyActive,
+                                  BigDecimal consultFee, BigDecimal designationFee) {}
+
+    /** Sửa hai giá của một khoa cùng lúc; null = để trống (không thu, ngừng mục đang áp dụng). */
+    public record SpecialtyFeeRequest(
+            @PositiveOrZero(message = "Giá không được âm")
+            @Digits(integer = 12, fraction = 0, message = "Giá là số nguyên VND")
+            @DecimalMax(value = "999999999999", message = "Giá tối đa 999.999.999.999 đ") BigDecimal consultFee,
+            @PositiveOrZero(message = "Giá không được âm")
+            @Digits(integer = 12, fraction = 0, message = "Giá là số nguyên VND")
+            @DecimalMax(value = "999999999999", message = "Giá tối đa 999.999.999.999 đ") BigDecimal designationFee) {}
+
     /** Phí chỉ định bác sĩ đang áp dụng của một khoa (public). */
     public record DesignationFee(Long specialtyId, BigDecimal fee) {}
 }

@@ -1152,3 +1152,38 @@ Admin thêm/xem/xoá ảnh, PDF chứng chỉ và bằng cấp nhân viên (MinI
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
 
 - 2026-11-30 dev+review+qa: BE billing (PriceListService, /api/admin/services, /api/public/designation-fees), V28, booking gán designationFee; FE admin/pricing + phí trong BookingWidget/RescheduleDialog/BookingCreateDialog. Code review LGTM. Unit test xanh, typecheck sạch, QA UI/API trên qa_price_list đạt (docs/tests/price-list-test-cases.md).
+
+---
+
+### C — Gộp phí khám + phí chỉ định bác sĩ thành 1 mục/khoa (2 cột giá) (`modify-price-list-specialty-fee`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-11-30).
+
+Bảng giá tách 2 tab: Theo chuyên khoa (mỗi khoa 1 dòng phí khám + phí chỉ định, lưu một lần, ô trống = không thu) và Dịch vụ khác (LAB + phí khám dùng chung). V30 ràng buộc mỗi khoa một phí khám. User kiểm tay, chưa chạy test Maven.
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 3p | 0p | 3p |
+| tl-review | 1p | 0p | 1p |
+| dev | 5p | 0p | 5p |
+| code-review | 0p | 0p | 0p |
+| qa-run | 7p | 0p | 7p |
+| **Cộng** | 18p | 0p | 18p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/modify-price-list-specialty-fee-ba-spec.md |
+| Tech Design | ✅ | docs/design/modify-price-list-specialty-fee-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | docs/reviews/design-review-modify-price-list-specialty-fee.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/modify-price-list-specialty-fee-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/modify-price-list-specialty-fee-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/modify-price-list-specialty-fee-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
