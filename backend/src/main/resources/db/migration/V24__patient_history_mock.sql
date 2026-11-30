@@ -8,7 +8,10 @@
 --   dev/QA muốn đăng nhập thì đặt lại password_hash trên DB đó (hoặc dùng "Quên mật khẩu").
 -- - Ngày lịch tính theo CURRENT_DATE lúc chạy migration: hai lịch "Đã đặt" về sau sẽ thành lịch quá khứ vẫn ở trạng thái
 --   Đã đặt — chấp nhận (dữ liệu mẫu).
--- - Lượt khám có bác sĩ dùng bác sĩ đầu tiên có phòng cùng chuyên khoa; không có thì lịch để chưa xếp bác sĩ.
+-- - Lượt khám có bác sĩ dùng bác sĩ đầu tiên có phòng cùng chuyên khoa. DB mới (CI, qa_*) chạy V24 trước seed
+--   R__seed_dev_data nên chưa có phòng: khi đó lấy bác sĩ hoạt động có chuyên khoa (V9 đã tạo), chưa có thì tạo MỘT tài
+--   khoản bác sĩ mẫu (role DOCTOR, email example.com, mật khẩu như V9 — không đăng nhập được) + staff; rồi tạo phòng mẫu
+--   "Phòng mẫu V24" cho chuyên khoa đó. Chỉ chạy khi tài khoản bệnh nhân mẫu chưa có (cùng khối idempotent).
 -- - File kết quả mẫu trỏ object MinIO không tồn tại: API file trả 404 FILE_NOT_FOUND (cố ý).
 -- - Chạy lại không trùng: tài khoản mẫu đã có thì bỏ qua cả khối; dịch vụ / thuốc mẫu chèn theo tên nếu chưa có.
 
@@ -91,6 +94,7 @@ DECLARE
     v_a4       BIGINT;
     v_a        BIGINT;
     v_rx       BIGINT;
+    v_doc_user BIGINT;
 BEGIN
     IF EXISTS (SELECT 1 FROM users WHERE email = c_email) THEN
         RETURN;
@@ -103,16 +107,53 @@ BEGIN
         RETURN;
     END IF;
 
-    SELECT s.id, r.id, s.specialty_id, COALESCE(sp.slot_minutes, 15) INTO v_staff, v_room, v_spec, v_slot
+    -- Bác sĩ + phòng: có sẵn thì dùng (DB dev đã có seed)
+    SELECT s.id, r.id, s.specialty_id INTO v_staff, v_room, v_spec
     FROM staff s
-    JOIN specialty sp ON sp.id = s.specialty_id
+    JOIN users u ON u.id = s.user_id AND u.enabled
+    JOIN roles ro ON ro.id = u.role_id AND ro.code = 'DOCTOR'
+    JOIN specialty sp ON sp.id = s.specialty_id AND sp.active
     JOIN room r ON r.specialty_id = s.specialty_id AND r.active
     WHERE s.active
     ORDER BY s.id, r.id
     LIMIT 1;
+
+    IF v_staff IS NULL THEN
+        -- Chưa có bác sĩ nào có phòng: lấy bác sĩ hoạt động có chuyên khoa, chưa có thì tạo bác sĩ mẫu
+        SELECT s.id, s.specialty_id INTO v_staff, v_spec
+        FROM staff s
+        JOIN users u ON u.id = s.user_id AND u.enabled
+        JOIN roles ro ON ro.id = u.role_id AND ro.code = 'DOCTOR'
+        JOIN specialty sp ON sp.id = s.specialty_id AND sp.active
+        WHERE s.active
+        ORDER BY s.id
+        LIMIT 1;
+        IF v_staff IS NULL THEN
+            SELECT id INTO v_spec FROM specialty WHERE active ORDER BY id LIMIT 1;
+            IF v_spec IS NOT NULL THEN
+                INSERT INTO users (email, password_hash, full_name, role_id)
+                VALUES ('bacsi.mau.v24@example.com', '$2b$10$rpxBBDJh6GlGn2lhMWZmyOYTNoSrmuipH.5PUhtEnRJOo8y7tYfga',
+                        'BS. Mẫu Khu Bệnh Nhân', (SELECT id FROM roles WHERE code = 'DOCTOR'))
+                ON CONFLICT (email) DO NOTHING;
+                SELECT id INTO v_doc_user FROM users WHERE email = 'bacsi.mau.v24@example.com';
+                INSERT INTO staff (user_id, full_name, specialty_id)
+                VALUES (v_doc_user, 'BS. Mẫu Khu Bệnh Nhân', v_spec)
+                ON CONFLICT (user_id) DO UPDATE SET specialty_id = EXCLUDED.specialty_id, active = TRUE;
+                SELECT id INTO v_staff FROM staff WHERE user_id = v_doc_user;
+            END IF;
+        END IF;
+        IF v_staff IS NOT NULL THEN
+            INSERT INTO room (name, specialty_id) VALUES ('Phòng mẫu V24', v_spec) ON CONFLICT DO NOTHING;
+            SELECT id INTO v_room FROM room WHERE lower(name) = lower('Phòng mẫu V24');
+            UPDATE room SET specialty_id = v_spec, active = TRUE WHERE id = v_room;
+        END IF;
+    END IF;
+
     IF v_spec IS NULL THEN
         SELECT id INTO v_spec FROM specialty WHERE active ORDER BY id LIMIT 1;
     END IF;
+    SELECT COALESCE(slot_minutes, 15) INTO v_slot FROM specialty WHERE id = v_spec;
+    v_slot := COALESCE(v_slot, 15);
 
     -- Tài khoản + hồ sơ bản thân + hồ sơ con + người ngoài tài khoản được đặt hộ
     INSERT INTO users (email, password_hash, full_name, phone, role_id)
