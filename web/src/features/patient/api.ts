@@ -36,7 +36,25 @@ export interface MyAppointment {
   /** Server tính theo booking.cancel_before_hours; web không tự tính giờ */
   cancellable: boolean
   cancelDeadline: string | null
+  /** Buổi / chuyên khoa / bác sĩ hiện tại, để hộp đổi lịch điền sẵn */
+  workShiftId: number | null
+  specialtyId: number | null
+  doctorUserId: number | null
+  /** Số lần đã đổi (tối đa 2) */
+  rescheduleCount: number
+  /** Đã đặt, còn hạn (cùng mốc với hủy) và còn lượt đổi */
+  reschedulable: boolean
 }
+
+export interface RescheduleBody {
+  date: string
+  workShiftId: number
+  specialtyId?: number
+  doctorUserId?: number
+}
+
+/** Số lần đổi lịch tối đa (khớp backend). */
+export const MAX_RESCHEDULES = 2
 
 export interface MyPerson {
   patientId: number
@@ -171,6 +189,8 @@ export const patientApi = {
   appointments: () => http.get<MyAppointments>('/patient/appointments').then((r) => r.data),
   cancel: (id: number, reason: string) =>
     http.post<MyAppointment>(`/patient/appointments/${id}/cancel`, { reason }).then((r) => r.data),
+  reschedule: (id: number, body: RescheduleBody) =>
+    http.post<MyAppointment>(`/patient/appointments/${id}/reschedule`, body).then((r) => r.data),
   profiles: () => http.get<PatientProfile[]>('/patient/profiles').then((r) => r.data),
   history: (patientId?: number) =>
     http.get<PatientHistory>('/patient/records', { params: { patientId } }).then((r) => r.data),

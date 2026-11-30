@@ -14,10 +14,11 @@ import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.booking.dto.AppointmentDtos.MyAppointment;
 import vn.medischedule.booking.dto.AppointmentDtos.MyAppointments;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientCancelRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.PatientRescheduleRequest;
 import vn.medischedule.booking.service.AppointmentService;
 
 /**
- * Khu bệnh nhân "Lịch hẹn của tôi": xem và tự hủy. Người dùng lấy từ JWT, không nhận userId từ client.
+ * Khu bệnh nhân "Lịch hẹn của tôi": xem, tự hủy, tự đổi lịch. Người dùng lấy từ JWT, không nhận userId từ client.
  * Thiết kế: docs/design/patient-history-tech-design.md §2.1, §2.2
  */
 @RestController
@@ -37,5 +38,11 @@ public class PatientAppointmentController {
     public MyAppointment cancel(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
                                 @Valid @RequestBody PatientCancelRequest req) {
         return service.cancelByPatient(me.id(), id, req);
+    }
+
+    @PostMapping("/{id}/reschedule")
+    public MyAppointment reschedule(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                    @Valid @RequestBody PatientRescheduleRequest req) {
+        return service.rescheduleByPatient(me.id(), id, req);
     }
 }

@@ -150,3 +150,9 @@
   .pt-row-act { min-width: 0; }
   .pt-section, .pt-summary { padding: 16px; }
 }
+
+/* Hộp đổi lịch: tóm tắt lịch hiện tại */
+.pt-current {
+  margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--ms-border); border-radius: 10px;
+  background: var(--ms-primary-soft); display: grid; gap: 2px;
+}

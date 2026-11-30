@@ -1,6 +1,6 @@
 import { Button } from 'antd'
 import { Link } from 'react-router'
-import type { MyAppointment } from '../api'
+import { MAX_RESCHEDULES, type MyAppointment } from '../api'
 import { CHANNEL_LABEL, dayParts, dmy, hhmm, money, RELATION_LABEL, STATUS_LABEL } from '../labels'
 
 export function StatusTag({ status }: { status: MyAppointment['status'] }) {
@@ -8,12 +8,14 @@ export function StatusTag({ status }: { status: MyAppointment['status'] }) {
 }
 
 /** Thẻ lịch tab Sắp tới (AC-07…AC-09, AC-16): thông tin đầy đủ + nút hủy theo hạn server tính. */
-export function UpcomingCard({ a, highlight, cancelBeforeHours, onCancel }: {
+export function UpcomingCard({ a, highlight, cancelBeforeHours, onCancel, onReschedule }: {
   a: MyAppointment
   highlight: boolean
   cancelBeforeHours: number
   onCancel: (a: MyAppointment) => void
+  onReschedule: (a: MyAppointment) => void
 }) {
+  const left = MAX_RESCHEDULES - a.rescheduleCount
   const day = dayParts(a.visitDate)
   const assigned = !!a.startAt
   const fee = a.designationFee ?? 0
@@ -56,6 +58,18 @@ export function UpcomingCard({ a, highlight, cancelBeforeHours, onCancel }: {
           {fee > 0 && <div><dt>Phụ phí chỉ định</dt><dd>{money(fee)}</dd></div>}
           {a.symptoms && <div><dt>Triệu chứng đã khai</dt><dd>{a.symptoms}</dd></div>}
         </dl>
+        {a.status === 'BOOKED' && (
+          <div className="pt-line">
+            <Button size="large" disabled={!a.reschedulable} onClick={() => onReschedule(a)}>Đổi lịch</Button>
+            <span className="pt-muted pt-small">
+              {left <= 0
+                ? `Đã đổi lịch ${MAX_RESCHEDULES} lần, không đổi thêm được. Muốn đổi, vui lòng hủy và đặt lịch mới.`
+                : a.reschedulable
+                  ? `Còn ${left} lần đổi lịch`
+                  : `Chỉ đổi được trước giờ hẹn ${cancelBeforeHours} giờ. Vui lòng gọi phòng khám.`}
+            </span>
+          </div>
+        )}
         {a.status === 'BOOKED' && (
           <div className="pt-line">
             <Button size="large" danger disabled={!a.cancellable} onClick={() => onCancel(a)}>Hủy lịch</Button>

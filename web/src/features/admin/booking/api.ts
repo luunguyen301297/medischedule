@@ -54,6 +54,8 @@ export interface AppointmentRow {
   createdByName: string | null
   cancelReason: string | null
   createdAt: string
+  /** Số lần bệnh nhân đã tự đổi lịch (0–2) */
+  rescheduleCount: number
 }
 
 export interface AppointmentFilter {

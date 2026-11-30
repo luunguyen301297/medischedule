@@ -209,7 +209,7 @@ class EmrServiceTest {
     private static AppointmentRow row(Long patientId) {
         return new AppointmentRow(APPT, "MAU24AAA", TODAY.minusDays(5), 1L, "Sáng", "07:00", "11:30", null, null,
                 "DONE", "WEB", false, patientId, "BN000044", "Mẫu", "0912000111", null, 100L, "BS A", 3L, "Nội",
-                "P101", (short) 3, null, null, null, null, null);
+                "P101", (short) 3, null, null, null, null, null, (short) 0);
     }
 
     private static PatientProfile profile(Long id, LocalDate bhytValidTo) {

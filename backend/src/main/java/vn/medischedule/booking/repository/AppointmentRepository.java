@@ -27,6 +27,17 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             """)
     long countPendingOn(@Param("phone") String phone, @Param("date") LocalDate date);
 
+    /** Như {@link #countPendingOn} nhưng không tính lịch excludeId (lịch đang được đổi). */
+    @Query("""
+            select count(a) from Appointment a
+            where a.bookerPhone = :phone
+              and a.status = vn.medischedule.booking.domain.Appointment.Status.BOOKED
+              and a.visitDate = :date
+              and a.id <> :excludeId
+            """)
+    long countPendingOnExcluding(@Param("phone") String phone, @Param("date") LocalDate date,
+                                 @Param("excludeId") Long excludeId);
+
     long countByShiftIdAndStatusNot(Long shiftId, Appointment.Status status);
 
     /** Đếm các lịch hẹn chiếm ô giờ trong ca (loại trừ đã hủy, không đến và khách vãng lai — TL Action Item #5). */
@@ -79,7 +90,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                    to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate", a.work_shift_id AS "workShiftId",
                    ws.name AS "workShiftName", to_char(ws.start_time, 'HH24:MI') AS "workShiftStart",
                    to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd", a.is_designated AS "designated",
-                   a.symptoms AS "symptoms"
+                   a.symptoms AS "symptoms", a.reschedule_count AS "rescheduleCount"
             """;
 
     String ROW_FROM = """
@@ -190,6 +201,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                    st.full_name AS "doctorName", COALESCE(sp.name, asp.name) AS "specialtyName", r.name AS "roomName",
                    a.queue_number AS "queueNumber", a.checked_in_at AS "checkedInAt", a.symptoms AS "symptoms",
                    a.cancel_reason AS "cancelReason", a.cancelled_at AS "cancelledAt", a.created_at AS "createdAt",
+                   a.reschedule_count AS "rescheduleCount", a.work_shift_id AS "workShiftId",
+                   COALESCE(sp.id, asp.id) AS "specialtyId", st.user_id AS "doctorUserId",
                    p.id AS "patientId", p.full_name AS "patientName", p.relation AS "relation",
                    COALESCE(p.owner_user_id = :userId, FALSE) AS "owned",
                    EXISTS (SELECT 1 FROM medical_record mr
@@ -248,6 +261,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         String getRelation();
         Boolean getOwned();
         Boolean getHasRecord();
+        Short getRescheduleCount();
+        Long getWorkShiftId();
+        Long getSpecialtyId();
+        Long getDoctorUserId();
     }
 
     /** Projection của read-model; tên getter khớp alias trong ROW_SELECT. timestamptz của native query về Instant. */
@@ -280,6 +297,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         String getWorkShiftEnd();
         Boolean getDesignated();
         String getSymptoms();
+        Short getRescheduleCount();
     }
 
     interface QueueRowView {

@@ -7,6 +7,7 @@ import { errorMessage } from '@/shared/api/http'
 import { APPOINTMENTS_KEY, patientApi, type AppointmentStatus, type MyAppointment } from '../api'
 import { PastRow, UpcomingCard } from '../components/AppointmentCard'
 import CancelDialog from '../components/CancelDialog'
+import RescheduleDialog from '../components/RescheduleDialog'
 import { BOOKING_PATH, RELATION_LABEL } from '../labels'
 
 type TabKey = 'upcoming' | 'past' | 'cancelled'
@@ -34,6 +35,7 @@ export default function MyAppointmentsPage() {
   const [person, setPerson] = useState<number | 'all'>('all')
   const [tab, setTab] = useState<TabKey>('upcoming')
   const [cancelling, setCancelling] = useState<MyAppointment | null>(null)
+  const [rescheduling, setRescheduling] = useState<MyAppointment | null>(null)
 
   const byTab = useMemo(() => {
     const mine = (data?.items ?? []).filter((a) => person === 'all' || a.patientId === person)
@@ -99,7 +101,8 @@ export default function MyAppointmentsPage() {
       {list.length === 0 ? empty(tab) : tab === 'upcoming' ? (
         <div className="pt-stack">
           {list.map((a, i) => (
-            <UpcomingCard key={a.id} a={a} highlight={i === 0} cancelBeforeHours={data.cancelBeforeHours} onCancel={setCancelling} />
+            <UpcomingCard key={a.id} a={a} highlight={i === 0} cancelBeforeHours={data.cancelBeforeHours} onCancel={setCancelling}
+              onReschedule={setRescheduling} />
           ))}
           <p className="pt-muted pt-small pt-note">
             <InfoCircleOutlined aria-hidden="true" /> Đến quầy lễ tân trước giờ hẹn để check-in và nhận số thứ tự.
@@ -112,6 +115,7 @@ export default function MyAppointmentsPage() {
       )}
 
       <CancelDialog appointment={cancelling} onClose={() => setCancelling(null)} />
+      <RescheduleDialog appointment={rescheduling} onClose={() => setRescheduling(null)} />
     </div>
   )
 }

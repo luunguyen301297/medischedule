@@ -20,7 +20,7 @@ vi ghi ở `package-info.java`. Module khác chỉ gọi qua service, không dù
 | `clinic` | `specialty`, `room`, `staff` | A1b, A2 | Có code: danh mục chuyên khoa, phòng khám (admin + API public) |
 | `patient` | `patient` | G1, P0-A, P1, R1, A1a | Có code: hồ sơ bệnh nhân, tìm theo SĐT, cập nhật nhanh CCCD/BHYT/dị ứng tại quầy, kiểm sở hữu hồ sơ (`isOwnedBy` / `requireOwned`), `/api/patient/profiles` |
 | `schedule` | `shift`, `shift_request`, `work_shift`, `work_assignment` | A3, D4 | Có code: ca làm việc, phân ca nhân viên, sinh lười ca khám |
-| `booking` | `appointment`, `doctor_request`, `voucher` | G1, P1, P2, P4, R1, R3, R4, D3 | Có code: lịch hẹn, đặt hộ, check-in cấp STT, vãng lai, hàng đợi, đổi bác sĩ, yêu cầu bác sĩ; "Lịch hẹn của tôi" + bệnh nhân tự hủy (`/api/patient/appointments`) |
+| `booking` | `appointment`, `doctor_request`, `voucher` | G1, P1, P2, P4, R1, R3, R4, D3 | Có code: lịch hẹn, đặt hộ, check-in cấp STT, vãng lai, hàng đợi, đổi bác sĩ, yêu cầu bác sĩ; "Lịch hẹn của tôi" + bệnh nhân tự hủy, tự đổi lịch tối đa 2 lần (`/api/patient/appointments`, `.../{id}/reschedule`) |
 | `emr` | `medical_record`, `lab_order` | D1, D5, P3 | Có code (chỉ đọc cho bệnh nhân): Lịch sử khám, Hồ sơ một lượt khám, file kết quả xét nghiệm (`/api/patient/records`); gọi booking / patient / pharmacy / storage |
 | `pharmacy` | `drug`, `drug_batch`, `prescription`, `prescription_item` | D2, DS1–DS3, A2 | Có code: đọc đơn thuốc đã ký / đã phát của lượt khám (`PrescriptionService.forAppointment`, emr gọi) |
 | `billing` | `service` (MedicalService), `invoice`, `invoice_item` | R2, A2, DS3 | Mới có entity |
