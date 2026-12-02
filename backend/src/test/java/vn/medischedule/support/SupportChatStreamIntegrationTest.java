@@ -8,9 +8,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
+import vn.medischedule.QaIntegrationTest;
 import vn.medischedule.auth.domain.RoleCode;
 import vn.medischedule.auth.domain.User;
 import vn.medischedule.auth.security.JwtService;
@@ -45,7 +44,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "app.support.new-conversations-per-ip=1000",
         "app.support.streams-per-ip=6"})
-class SupportChatStreamIntegrationTest {
+class SupportChatStreamIntegrationTest extends QaIntegrationTest {
 
     private static final String LOCAL_IP = "127.0.0.1";
     private static final int STREAMS_PER_IP = 6;
@@ -66,17 +65,6 @@ class SupportChatStreamIntegrationTest {
     String supportA;
     String supportB;
     String doctor;
-
-    @DynamicPropertySource
-    static void qaDatabaseOnly(DynamicPropertyRegistry registry) {
-        String url = System.getenv("DB_URL");
-        if (url == null || System.getenv("SPRING_FLYWAY_URL") != null
-                || !url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1)(:\\d+)?/qa_\\w+(\\?.*)?")) {
-            throw new IllegalStateException("Test tích hợp chỉ chạy trên DB qa_*. Dùng lệnh INTEGRATION_TEST_COMMAND "
-                    + "trong .claude/PROJECT/stack-and-commands.md");
-        }
-        registry.add("spring.datasource.url", () -> url);
-    }
 
     @BeforeEach
     void setUp() throws Exception {

@@ -8,8 +8,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
@@ -26,6 +24,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
+import vn.medischedule.QaIntegrationTest;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -42,7 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "app.admin.password=" + ClinicCatalogIntegrationTest.ADMIN_PASSWORD
 })
 @AutoConfigureMockMvc
-class ClinicCatalogIntegrationTest {
+class ClinicCatalogIntegrationTest extends QaIntegrationTest {
 
     static final String ADMIN_PASSWORD = "qa-admin@123";
     /** Mật khẩu tài khoản demo trong db/seed. */
@@ -56,17 +55,6 @@ class ClinicCatalogIntegrationTest {
      * Chốt an toàn: context khởi động là Flyway chạy, nên dừng trước đó nếu DB đích không phải qa_* trên máy này.
      * Gán thẳng spring.datasource.url để biến SPRING_DATASOURCE_URL không đè được giá trị đã kiểm.
      */
-    @DynamicPropertySource
-    static void qaDatabaseOnly(DynamicPropertyRegistry registry) {
-        String url = System.getenv("DB_URL");
-        if (url == null || System.getenv("SPRING_FLYWAY_URL") != null
-                || !url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1)(:\\d+)?/qa_\\w+(\\?.*)?")) {
-            throw new IllegalStateException("Test tích hợp chỉ chạy trên DB qa_*. Dùng lệnh INTEGRATION_TEST_COMMAND "
-                    + "trong .claude/PROJECT/stack-and-commands.md");
-        }
-        registry.add("spring.datasource.url", () -> url);
-    }
-
     /** Đăng nhập qua HTTP, trả giá trị header Authorization. Tài khoản: qaadmin, bacsi, letan, duocsi, benhnhan. */
     String bearer(String login) throws Exception {
         String password = "qaadmin".equals(login) ? ADMIN_PASSWORD : DEMO_PASSWORD;
