@@ -19,9 +19,11 @@ public final class AiChatDtos {
             @NotBlank(message = "Nội dung tin không được để trống")
             @Size(max = 1000, message = "Mỗi tin tối đa 1000 ký tự") String content) {}
 
+    /** {@code image}: ảnh base64 (không tiền tố {@code data:}) gắn vào câu hỏi cuối, tuỳ chọn; không được lưu. */
     public record ChatRequest(
             @NotEmpty(message = "Chưa có câu hỏi")
-            @Size(max = 10, message = "Lịch sử tối đa 10 tin") List<@NotNull(message = "Tin không hợp lệ") @Valid ChatMessage> messages) {}
+            @Size(max = 10, message = "Lịch sử tối đa 10 tin") List<@NotNull(message = "Tin không hợp lệ") @Valid ChatMessage> messages,
+            @Size(max = 2_100_000, message = "Ảnh quá lớn, vui lòng chọn ảnh khác") String image) {}
 
     /** {@code specialty}: tên chuyên khoa đang hoạt động AI gợi ý, null nếu không gợi ý. */
     public record ChatReply(String reply, String specialty, boolean emergency) {}

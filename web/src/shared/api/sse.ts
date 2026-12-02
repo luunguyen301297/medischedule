@@ -15,6 +15,50 @@ export interface SseOptions {
   onOpen?: () => void
 }
 
+/** Tách một khối SSE (giữa hai dòng trống) thành event; khối chỉ có comment (`: ping`) thì bỏ qua. */
+function parseBlock(block: string): SseEvent | null {
+  let event = 'message'
+  const data: string[] = []
+  for (const line of block.split('\n')) {
+    if (!line || line.startsWith(':')) continue
+    const i = line.indexOf(':')
+    const field = i < 0 ? line : line.slice(0, i)
+    let value = i < 0 ? '' : line.slice(i + 1)
+    if (value.startsWith(' ')) value = value.slice(1)
+    if (field === 'event') event = value
+    else if (field === 'data') data.push(value)
+  }
+  return data.length ? { event, data: data.join('\n') } : null
+}
+
+/**
+ * Đọc body `text/event-stream` tới hết, gọi `onEvent` cho từng event. `onChunk` chạy mỗi khi nhận byte (kể cả ping),
+ * dùng làm watchdog. Dùng chung cho stream sống lâu ({@link openEventStream}) và stream một lần (trả lời trợ lý AI).
+ */
+export async function readEventStream(
+  body: ReadableStream<Uint8Array>,
+  onEvent: (e: SseEvent) => void,
+  onChunk?: () => void,
+): Promise<void> {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader()
+  let buf = ''
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) break
+    onChunk?.()
+    buf += value
+    // Chuẩn SSE cho phép \r\n hoặc \r; giữ lại \r cuối chunk vì có thể là nửa đầu của \r\n
+    const tail = buf.endsWith('\r') ? '\r' : ''
+    buf = buf.slice(0, buf.length - tail.length).replace(/\r\n?/g, '\n') + tail
+    let idx: number
+    while ((idx = buf.indexOf('\n\n')) >= 0) {
+      const e = parseBlock(buf.slice(0, idx))
+      if (e) onEvent(e)
+      buf = buf.slice(idx + 2)
+    }
+  }
+}
+
 const MIN_DELAY = 1_000
 const MAX_DELAY = 30_000
 /** Server gửi `: ping` mỗi 25 s; im lặng quá mức này thì coi kết nối đã chết (proxy treo / half-open) và nối lại. */
@@ -36,21 +80,6 @@ export function openEventStream(path: string, opts: SseOptions): () => void {
   const kick = (c: AbortController) => {
     clearTimeout(watchdog)
     watchdog = setTimeout(() => c.abort(), IDLE_TIMEOUT)
-  }
-
-  const dispatch = (block: string) => {
-    let event = 'message'
-    const data: string[] = []
-    for (const line of block.split('\n')) {
-      if (!line || line.startsWith(':')) continue
-      const i = line.indexOf(':')
-      const field = i < 0 ? line : line.slice(0, i)
-      let value = i < 0 ? '' : line.slice(i + 1)
-      if (value.startsWith(' ')) value = value.slice(1)
-      if (field === 'event') event = value
-      else if (field === 'data') data.push(value)
-    }
-    if (data.length) opts.onEvent({ event, data: data.join('\n') })
   }
 
   const connect = async () => {
@@ -78,23 +107,8 @@ export function openEventStream(path: string, opts: SseOptions): () => void {
       if (!res.ok || !res.body) throw new Error(`SSE ${res.status}`)
       delay = MIN_DELAY
       opts.onOpen?.()
-      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
-      let buf = ''
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        // Mọi byte (kể cả comment ping) chứng tỏ kết nối còn sống
-        kick(c)
-        buf += value
-        // Chuẩn SSE cho phép \r\n hoặc \r; giữ lại \r cuối chunk vì có thể là nửa đầu của \r\n
-        const tail = buf.endsWith('\r') ? '\r' : ''
-        buf = buf.slice(0, buf.length - tail.length).replace(/\r\n?/g, '\n') + tail
-        let idx: number
-        while ((idx = buf.indexOf('\n\n')) >= 0) {
-          dispatch(buf.slice(0, idx))
-          buf = buf.slice(idx + 2)
-        }
-      }
+      // Mọi byte (kể cả comment ping) chứng tỏ kết nối còn sống
+      await readEventStream(res.body, opts.onEvent, () => kick(c))
     } catch {
       // Mất mạng / server đóng / watchdog abort: nối lại bên dưới nếu chưa đóng chủ động
     }

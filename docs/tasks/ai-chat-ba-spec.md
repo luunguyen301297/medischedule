@@ -24,6 +24,18 @@ phòng khám; triệu chứng nguy hiểm thì luôn được khuyên đi cấp 
   hồ thì hỏi lại một câu. Bảng triệu chứng → khoa ở `backend/src/main/resources/ai/symptom-guide.md` (sửa được không cần
   code, dòng của khoa ngừng tự bị bỏ). Trẻ dưới 3 tháng sốt, mất thị lực đột ngột → cấp cứu. Đo bằng 24 câu: 19/22 (trước) → 24/24.
 
+- AC-11 (task ai-chat-stream): câu trả lời hiện chữ dần; chữ đầu tiên hiện sau ~1–2 giây thay vì chờ cả câu. Gợi ý khoa
+  và cảnh báo cấp cứu hiện khi câu trả lời xong. Lỗi giữa chừng → báo lỗi kèm "Gửi lại", không mất câu hỏi.
+- AC-12 (task ai-derm-image): khung AI có nút "Gửi ảnh da". Chọn ảnh JPG/PNG/WebP → lần đầu mỗi phiên trang hỏi đồng ý
+  ("ảnh chỉ dùng để AI xem, không được lưu") → ảnh thu nhỏ hiện trên ô nhập, bỏ được → khách gõ thêm mô tả (vị trí, bao
+  lâu, ngứa hay đau) rồi gửi. Ảnh hiện trong bong bóng của khách.
+- AC-13: AI mô tả những gì thấy (màu, hình dạng, vị trí, kích thước ước lượng), gợi ý khoa + mức độ khẩn, nói rõ không
+  chẩn đoán qua ảnh. Ảnh không phải da / quá mờ → nói không xem được, mời mô tả bằng chữ. Dấu hiệu cấp cứu vẫn cảnh báo.
+- AC-14: ảnh không lưu ở server (không DB, không MinIO, không ghi log), chỉ gửi kèm câu hỏi đó; câu sau không gửi lại ảnh
+  cũ. Tải lại trang là mất.
+- AC-15: ảnh gốc tối đa 10 MB; trình duyệt thu nhỏ còn cạnh dài 768 px JPEG trước khi gửi. Sai định dạng / quá lớn → báo
+  lỗi rõ, không gửi. Server từ chối ảnh > 1,5 MB hoặc không phải JPEG/PNG/WebP (400).
+
 ## Thiết kế
 
 - API `POST /api/public/ai/chat` (public theo `/api/public/**`).
@@ -41,6 +53,27 @@ phòng khám; triệu chứng nguy hiểm thì luôn được khuyên đi cấp 
   `index.ts`, gắn vào `LandingLayout`.
 
 Bỏ qua (demo): stream từng chữ, lưu lịch sử, chọn sẵn chuyên khoa trong form đặt lịch.
+
+## Thiết kế streaming (task ai-chat-stream)
+
+- Model trả chữ thường (bỏ JSON), dòng cuối là thẻ `[[KHOA: <tên khoa|KHONG>; CAP_CUU: CO|KHONG]]`; server giữ lại phần
+  từ `[[` trở đi, không gửi cho khách. Thiếu thẻ → không gợi ý khoa, cấp cứu vẫn có từ khoá cứng.
+- `POST /api/public/ai/chat/stream` (body như `/chat`) trả `text/event-stream`: `delta {text}` nhiều lần, rồi
+  `done {reply, specialty, emergency}`; lỗi khi đang sinh → `error {code, message}`. Kiểm đầu vào / rate limit chạy
+  trước khi mở stream nên lỗi đó vẫn là JSON 400 / 429 như cũ. `/chat` giữ nguyên (dùng cho `scripts/ai_eval.py`), cùng
+  prompt.
+- Backend đọc stream của Ollama (`stream: true`) trên virtual thread, đẩy qua `SseEmitter` (timeout 120 s).
+- Web: tách phần đọc SSE trong `shared/api/sse.ts` thành `readEventStream` dùng chung; khung AI dùng `fetch` POST.
+
+## Thiết kế ảnh da liễu (task ai-derm-image)
+
+- `ChatRequest` thêm `image` (tuỳ chọn, base64 không có tiền tố `data:`). Server giải mã, kiểm ≤ 1,5 MB và magic bytes
+  JPEG/PNG/WebP; gắn ảnh vào tin user cuối theo dạng OpenAI `content: [{type: text}, {type: image_url, url: data:...}]`
+  (Ollama hỗ trợ; `gemma4:e4b` có khả năng `vision`). Cả `/chat` và `/chat/stream` nhận.
+- Prompt thêm quy tắc xem ảnh (mô tả, không chẩn đoán, ảnh không phải da thì nói không xem được). Không log nội dung ảnh.
+- Web: nút đính ảnh + `Modal.confirm` đồng ý (một lần mỗi phiên trang), thu nhỏ bằng canvas, xem trước trên ô nhập,
+  ảnh của lượt đó hiện trong bong bóng (object URL, không gửi lại ở lượt sau).
+- Không dùng bảng `ai_analysis` / MinIO (đó là cho khu bệnh nhân có lưu và bác sĩ duyệt — làm sau nếu cần).
 
 ## TL review
 

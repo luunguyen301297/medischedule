@@ -1591,3 +1591,157 @@ V26 đã bỏ cột patient.relation, mỗi tài khoản tối đa 1 hồ sơ (u
 
 - tl-review (inline, APPROVED): Nguyên nhân CI "too many clients": 12 lớp *IntegrationTest mỗi lớp tự khai báo `@DynamicPropertySource qaDatabaseOnly` → key cache context khác nhau → 12 context × Hikari 10 = 120 > max_connections 100. Kế hoạch: lớp cha trừu tượng `vn.medischedule.QaIntegrationTest` giữ một bản `qaDatabaseOnly` (giữ nguyên guard DB qa_*); 12 lớp `extends` nó, xoá bản sao. Annotation `@SpringBootTest/@AutoConfigureMockMvc/properties/@MockBean` giữ ở lớp con → 8 lớp cấu hình giống nhau dùng chung 1 context; còn 4 context riêng (ClinicCatalog props, StaffDocument RANDOM_PORT+props, PatientArea @MockBean, SupportChatStream RANDOM_PORT+props) → 5 context ≈ 50 kết nối. Rủi ro: trạng thái bộ nhớ dùng chung — BookingRateLimiter đã được clear trong @BeforeEach, SupportChat dùng IP riêng mỗi ca. Không đổi code sản phẩm. Kiểm: chạy cả `*IntegrationTest` trên qa_ trước/sau.
 - dev+qa: thêm `QaIntegrationTest`, 12 lớp extends (−167 dòng bản sao). Chạy cả `*IntegrationTest` trên qa_ci_shared_context: trước 53 lỗi too many clients (PatientArea 19, SupportChat 27, SupportChatStream 7) → sau 160/160 xanh, 0 dòng "too many clients"; các lớp nhỏ nhanh hơn (Appointment 10,6 s → 1,8 s).
+
+---
+
+### B — Xếp nút AI cạnh nút CSKH (`chat-fab-row`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 0p | 0p | 0p |
+| **Cộng** | 0p | 0p | 0p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/chat-fab-row-ba-spec.md |
+| Tech Design | ⬜ | docs/design/chat-fab-row-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-chat-fab-row.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/chat-fab-row-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/chat-fab-row-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/chat-fab-row-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+- dev+qa (Solo, B): nút AI sang ngang bên trái nút CSKH (right 88px / mobile 70px), bỏ vị trí riêng của khung AI (mở cùng chỗ khung CSKH), Tooltip placement top. Typecheck sạch. Kiểm trên trình duyệt 1280×800 + 375×812: nút AI bấm được khi khung CSKH mở, bấm AI thì khung CSKH đóng, không cuộn ngang.
+
+---
+
+### B — Nút chat xếp dọc, khung chat mở bên trái (`chat-fab-column`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 0p | 0p | 0p |
+| **Cộng** | 0p | 0p | 0p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/chat-fab-column-ba-spec.md |
+| Tech Design | ⬜ | docs/design/chat-fab-column-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-chat-fab-column.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/chat-fab-column-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/chat-fab-column-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/chat-fab-column-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+- dev+qa (Solo, B): đổi lại theo yêu cầu: 2 nút xếp dọc (AI trên CSKH: bottom 88px / mobile 70px), khung chat (.sc-panel) mở bên trái cột nút, đáy ngang nút dưới cùng (right 88px bottom 20px; mobile left 8 right 70 bottom 12). Typecheck sạch. Kiểm 1280×800 + 375×812: khung cách cột nút 12px, cả hai nút bấm được khi khung mở, chuyển khung loại trừ nhau, không cuộn ngang.
+
+---
+
+### C — Trợ lý AI hiện chữ dần (streaming) (`ai-chat-stream`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 0p | 0p | 0p |
+| dev | 18p | 0p | 18p |
+| **Cộng** | 18p | 0p | 18p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/ai-chat-stream-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-chat-stream-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ai-chat-stream.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-chat-stream-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-chat-stream-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-chat-stream-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+- tl-review inline APPROVED: thiết kế ở docs/tasks/ai-chat-ba-spec.md § Thiết kế streaming; không đổi schema/quyền; endpoint public mới dùng chung rate limit 20/10 phút/IP.
+- dev+qa+review (Solo): prompt văn xuôi + thẻ [[KHOA; CAP_CUU]], POST /api/public/ai/chat/stream (SseEmitter, virtual thread), sse.ts tách readEventStream, AiChatWidget hiện chữ dần. Unit 11/11; ai_eval 24/24 qua /chat; stream thật chữ đầu ~0,8 s; UI: chữ dần ~1 s → 15 s rồi 'Gợi ý: Nhi'. Review LGTM (nit: chưa abort khi đóng khung, chưa test stream() bằng server giả). Đã sửa: prompt 'chữ thường' khiến model viết không hoa → đổi câu chữ.
+
+---
+
+### C-nho — Hướng dẫn da liễu chi tiết cho trợ lý AI (`ai-derm-guide`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 29p | 0p | 29p |
+| **Cộng** | 29p | 0p | 29p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/ai-derm-guide-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-derm-guide-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ai-derm-guide.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-derm-guide-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-derm-guide-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-derm-guide-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+- dev+qa (Solo, C-nhỏ): thêm mục 'Da liễu chi tiết' vào symptom-guide.md + 10 câu da liễu vào scripts/ai_eval.py (34 câu). Mốc trước 32/34 (sai: bong tróc da sau thuốc không báo cấp cứu; ngứa + vàng da → Da liễu). Sau 33/34: cả 2 ca đúng; câu sai duy nhất là lỗi 503 hạ tầng (Ollama trả Content-Type octet-stream ở câu đầu sau khởi động) — đã sửa trong task ai-derm-image (đọc body dạng chuỗi). Unit 13/13.
+
+---
+
+### C — Trợ lý AI xem ảnh da liễu (không lưu ảnh) (`ai-derm-image`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 1p | 0p | 1p |
+| dev | 28p | 0p | 28p |
+| **Cộng** | 30p | 0p | 30p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/ai-derm-image-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-derm-image-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ai-derm-image.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-derm-image-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-derm-image-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-derm-image-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+- tl-review inline APPROVED: thiết kế § Thiết kế ảnh da liễu trong docs/tasks/ai-chat-ba-spec.md; không schema mới, không lưu ảnh; dùng chung rate limit.
+- dev+qa+review (Solo): ảnh da liễu trong khung AI (đồng ý 1 lần, thu nhỏ 768 px, không lưu), backend imageDataUrl (≤1,5 MB, magic bytes), content nhiều phần gửi Ollama, prompt Nhiệm vụ 3; read timeout 90→180 s, stream 240 s (câu đầu có ảnh sau khởi động ~60 s, trước 503). Đo: ảnh ≤512 px model không nhận → giữ 768. Unit 13/13; API + UI chạy thật đạt. Review LGTM; đã làm 2 nit (nền trắng PNG, rate limit trước decode). Kèm yêu cầu UI trong lúc làm: nút rung + vòng viền mỗi 2 s (không box-shadow), nút AI viền 3 px + icon xanh, icon 2 nút đậm hơn.

@@ -3,11 +3,37 @@
 .sc-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- Nút nổi + bảng chat khách ---------- */
+/* Cột nút ở góc phải dưới; khung chat mở bên trái cột nút, đáy ngang nút dưới cùng (right = 20 + 56 + 12) */
 .sc-fab { position: fixed; right: 20px; bottom: 20px; z-index: 1000; }
 .sc-fab .ant-btn { width: 56px; height: 56px; font-size: 22px; }
+/* Nút chat đang đóng rung nhẹ mỗi 2 s để khách chú ý (rung ~0,6 s = 30% chu kỳ rồi đứng yên); khung mở thì thôi rung */
+.sc-fab .ant-btn[aria-expanded="false"] { animation: sc-nudge 2s ease-in-out infinite; }
+@keyframes sc-nudge {
+  0%, 70%, 100% { transform: rotate(0); }
+  75% { transform: rotate(-12deg); }
+  80% { transform: rotate(10deg); }
+  85% { transform: rotate(-8deg); }
+  90% { transform: rotate(5deg); }
+  95% { transform: rotate(-2deg); }
+}
+/* Cùng nhịp rung: một vòng viền mảnh lan ra ngoài rồi mờ dần (vòng viền, không dùng box-shadow theo quy ước) */
+.sc-fab .ant-btn[aria-expanded="false"]::after {
+  content: ''; position: absolute; inset: -1px; border-radius: 50%; pointer-events: none;
+  border: 1px solid var(--ms-primary); opacity: 0;
+  animation: sc-ripple 2s ease-out infinite;
+}
+@keyframes sc-ripple {
+  0%, 66% { transform: scale(1); opacity: 0; }
+  70% { transform: scale(1); opacity: 0.45; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sc-fab .ant-btn[aria-expanded="false"],
+  .sc-fab .ant-btn[aria-expanded="false"]::after { animation: none; }
+}
 .sc-panel {
-  position: fixed; right: 20px; bottom: 88px; z-index: 1000;
-  width: min(380px, calc(100vw - 24px)); height: min(560px, calc(100vh - 120px));
+  position: fixed; right: 88px; bottom: 20px; z-index: 1000;
+  width: min(380px, calc(100vw - 100px)); height: min(560px, calc(100vh - 40px));
   display: flex; flex-direction: column; overflow: hidden;
   background: var(--ms-surface); border: 1px solid var(--ms-border); border-radius: 16px;
 }
@@ -27,19 +53,31 @@
 .sc-avatar.is-visitor { background: var(--ms-chat-wall); color: var(--ms-ink-soft); font-size: 18px; }
 .sc-avatar.is-brand { background: var(--ms-on-primary); color: var(--ms-primary); font-size: 20px; }
 
-/* Trợ lý AI: nút ngay trên nút CSKH, khung chat đặt cao hơn để không che nút */
+/* Trợ lý AI: nút ngay trên nút CSKH (bottom = 20 + 56 + 12); khung AI mở cùng chỗ khung CSKH */
 .sc-fab.ai-fab { bottom: 88px; }
-.sc-panel.ai-panel { bottom: 156px; height: min(560px, calc(100vh - 188px)); }
+/* Icon hai nút chat trang chủ đậm hơn: thêm nét viền cùng màu (icon antd là nét mảnh, viewBox 1024) */
+.sc-fab .ant-btn[aria-expanded] .anticon svg { stroke: currentColor; stroke-width: 56px; }
+/* Nút AI nền trắng: viền 3 px và icon màu xanh chủ đạo cho hợp tông trang */
+.sc-fab.ai-fab .ant-btn,
+.sc-fab.ai-fab .ant-btn:not(:disabled):hover { border: 3px solid var(--ms-primary); color: var(--ms-primary); }
 .ai-turn { display: flex; flex-direction: column; }
 .ai-alert { margin-top: 6px; }
+/* Ảnh da khách gửi: trong bong bóng của khách (canh phải) và bản xem trước trên ô nhập */
+.ai-photo { align-self: flex-end; max-width: 180px; max-height: 180px; margin-top: 8px; border-radius: 8px; object-fit: cover; }
+.ai-attach {
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; background: var(--ms-chat-wall);
+  font-size: 12.5px; color: var(--ms-ink-soft);
+}
+.ai-attach img { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; flex: none; }
+.ai-attach span { flex: 1; min-width: 0; }
+.ai-attach-btn { flex: none; }
 
-/* Màn hẹp: nút chat nhỏ, sát góc; bảng chat gần full màn hình */
+/* Màn hẹp: nút chat nhỏ, sát góc; khung chat chiếm phần còn lại bên trái cột nút (right = 12 + 48 + 10) */
 @media (max-width: 576px) {
   .sc-fab { right: 12px; bottom: 12px; }
   .sc-fab .ant-btn { width: 48px; height: 48px; font-size: 20px; }
-  .sc-panel { left: 8px; right: 8px; width: auto; bottom: 72px; height: calc(100dvh - 88px); }
-  .sc-fab.ai-fab { bottom: 72px; }
-  .sc-panel.ai-panel { bottom: 132px; height: calc(100dvh - 148px); }
+  .sc-panel { left: 8px; right: 70px; width: auto; bottom: 12px; height: calc(100dvh - 24px); }
+  .sc-fab.ai-fab { bottom: 70px; }
 }
 
 /* ---------- Tin nhắn (dùng chung) — bố cục kiểu ứng dụng nhắn tin ---------- */

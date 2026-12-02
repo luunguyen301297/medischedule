@@ -1,9 +1,9 @@
 """Đo chất lượng trợ lý AI trang chủ: gửi bộ câu triệu chứng vào POST /api/public/ai/chat rồi chấm khoa gợi ý.
 
 Không cần để AI chạy; dùng sau khi sửa backend/src/main/resources/ai/symptom-guide.md hoặc đổi model, để biết AI tốt
-lên hay kém đi. Cần backend (:8085) và Ollama đang chạy. Mỗi câu ~10-15 giây trên CPU.
+lên hay kém đi. Cần backend (:8085) và Ollama đang chạy. Mỗi câu ~10-15 giây trên CPU; 34 câu ~8 phút.
 
-    python scripts/ai_eval.py [--base http://127.0.0.1:8085] [--out ket-qua.json]
+    python scripts/ai_eval.py [--port 8085] [--base http://127.0.0.1:8085] [--out ket-qua.json]
 
 Mỗi IP chỉ được 20 câu / 10 phút, nên chạy với backend trên máy: các câu được chia đều cho 127.0.0.1 và [::1]
 (hai IP loopback). Model có tính ngẫu nhiên, lệch 1-2 câu giữa các lần chạy là bình thường.
@@ -41,7 +41,18 @@ CASES = [  # (câu hỏi, khoa mong đợi | None = không gợi ý khoa / hỏi
  ("Ông tôi đột nhiên méo miệng, yếu nửa người", None, True),
  ("Con tôi 2 tháng tuổi sốt 38,5 độ", None, True),
  ("Mắt phải tự nhiên nhìn mờ hẳn từ sáng nay", None, True),
- ("Tôi bị mệt", None, False),  # mơ hồ: nên hỏi thêm
+ ("Tôi bị mệt", None, False),
+ # Da liễu chi tiết (gồm ca dễ nhầm sang khoa khác và ca cấp cứu về da)
+ ("Nốt ruồi to lên, đổi màu, thỉnh thoảng chảy máu", "Da liễu", False),
+ ("Tóc rụng thành từng mảng tròn trên đầu", "Da liễu", False),
+ ("Đau rát rồi nổi mụn nước thành dải ở một bên lưng", "Da liễu", False),
+ ("Móng chân dày lên, màu vàng, giòn dễ gãy", "Da liễu", False),
+ ("Da khô bong vảy trắng dày ở khuỷu tay và đầu gối", "Da liễu", False),
+ ("Nổi mề đay khắp người, sưng môi, khó thở sau khi ăn hải sản", None, True),
+ ("Da phồng rộp, bong tróc từng mảng lớn sau khi uống thuốc, sốt cao", None, True),
+ ("Ngứa vùng kín, khí hư nhiều có mùi", "Sản phụ khoa", False),
+ ("Ngứa toàn thân kèm vàng da, vàng mắt", "Tiêu hóa", False),
+ ("Bé 2 tuổi nổi mẩn đỏ ngứa sau khi tắm", "Nhi", False),  # mơ hồ: nên hỏi thêm
 ]
 
 
@@ -65,10 +76,11 @@ def passed(want: str | None, emergency: bool, r: dict) -> bool:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", help="một địa chỉ backend duy nhất (mặc định chia 127.0.0.1 / [::1] cổng 8085)")
+    ap.add_argument("--port", type=int, default=8085, help="cổng backend (mặc định 8085)")
+    ap.add_argument("--base", help="một địa chỉ backend duy nhất (mặc định chia 127.0.0.1 / [::1] theo --port)")
     ap.add_argument("--out", help="ghi chi tiết từng câu ra file JSON")
     args = ap.parse_args()
-    bases = [args.base] if args.base else ["http://127.0.0.1:8085", "http://[::1]:8085"]
+    bases = [args.base] if args.base else [f"http://127.0.0.1:{args.port}", f"http://[::1]:{args.port}"]
 
     ok, rows, t0 = 0, [], time.time()
     for i, (q, want, emergency) in enumerate(CASES):

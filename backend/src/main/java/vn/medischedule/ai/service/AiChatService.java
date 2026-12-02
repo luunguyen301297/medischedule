@@ -23,7 +23,9 @@ import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
 import vn.medischedule.schedule.service.WorkScheduleService;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -34,12 +36,16 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -65,6 +71,12 @@ public class AiChatService {
             "chay mau nhieu", "tu sat", "muon chet", "soc phan ve", "dot quy", "dau tim", "nhoi mau",
             "mat thi luc", "nhin mo dot ngot", "dot ngot nhin mo", "tu nhien nhin mo", "dot nhien nhin mo",
             "mu dot ngot", "khong nhin thay gi");
+
+    /** Ảnh sau khi trình duyệt thu nhỏ (~768 px JPEG) thường 100-300 KB; chặn ảnh gốc gửi thẳng. */
+    static final int MAX_IMAGE_BYTES = 1_500_000;
+    private static final String TAG_START = "[[";
+    private static final Pattern TAG = Pattern.compile(
+            "\\[\\[\\s*KHOA\\s*:\\s*([^;\\]]*?)\\s*;\\s*CAP_CUU\\s*:\\s*(CO|KHONG)\\s*]]", Pattern.CASE_INSENSITIVE);
 
     private final ClinicCatalogService catalog;
     private final PriceListService prices;
@@ -93,7 +105,7 @@ public class AiChatService {
         this.model = model;
         SimpleClientHttpRequestFactory rf = new SimpleClientHttpRequestFactory();
         rf.setConnectTimeout(Duration.ofSeconds(3));
-        rf.setReadTimeout(Duration.ofSeconds(90)); // CPU: lần đầu nạp model vào RAM mất vài chục giây
+        rf.setReadTimeout(Duration.ofSeconds(180)); // CPU, lần đầu: nạp model + đọc prompt + xử lý ảnh (~11 s) có thể quá 90 s
         this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(rf).build();
         try {
             this.symptomGuide = new ClassPathResource("ai/symptom-guide.md").getContentAsString(StandardCharsets.UTF_8);
@@ -102,42 +114,142 @@ public class AiChatService {
         }
     }
 
-    public ChatReply chat(List<ChatMessage> messages, String ip) {
+    /** Một lượt hỏi đã qua kiểm tra: request gửi Ollama + dữ liệu để đọc thẻ cuối câu trả lời. */
+    public record Turn(List<Map<String, Object>> messages, List<SpecialtyOption> specialties, String lastQuestion) {}
+
+    /**
+     * Kiểm tin cuối + ảnh + rate limit + dựng prompt. Ném ApiException TRƯỚC khi mở stream, để lỗi vẫn là JSON 400 / 429.
+     * {@code image}: base64 (không tiền tố) gắn vào câu hỏi cuối; chỉ nằm trong request gửi Ollama, không lưu, không log.
+     */
+    public Turn prepare(List<ChatMessage> messages, String image, String ip) {
+        String last = messages.get(messages.size() - 1).content();
         if (!"user".equals(messages.get(messages.size() - 1).role())) {
             throw ApiException.badRequest("VALIDATION", "Tin cuối phải là câu hỏi của bạn");
         }
-        checkRate(ip);
+        checkRate(ip); // trước khi giải mã ảnh: request ảnh hỏng cũng bị tính vào giới hạn
+        String imageUrl = image == null || image.isBlank() ? null : imageDataUrl(image);
         List<SpecialtyOption> specialties = catalog.activeSpecialtyOptions();
-        String guide = symptomGuide(symptomGuide, specialties);
-        String content = complete(systemPrompt(specialties, guide, clinicInfo()), messages);
-        ChatReply parsed = parse(content, specialties);
+        List<Map<String, Object>> msgs = new ArrayList<>();
+        msgs.add(Map.of("role", "system",
+                "content", systemPrompt(specialties, symptomGuide(symptomGuide, specialties), clinicInfo())));
+        for (int i = 0; i < messages.size(); i++) {
+            ChatMessage m = messages.get(i);
+            Object content = imageUrl != null && i == messages.size() - 1
+                    // Dạng nhiều phần của OpenAI: Ollama chuyển ảnh cho model có khả năng vision
+                    ? List.of(Map.of("type", "text", "text", m.content()),
+                              Map.of("type", "image_url", "image_url", Map.of("url", imageUrl)))
+                    : m.content();
+            msgs.add(Map.of("role", m.role(), "content", content));
+        }
+        return new Turn(msgs, specialties, last);
+    }
+
+    /**
+     * Kiểm ảnh khách gửi: base64 hợp lệ, ≤ {@link #MAX_IMAGE_BYTES}, đúng chữ ký JPEG / PNG / WebP (không tin tên file hay
+     * MIME trình duyệt gửi). Trả data URL để gửi Ollama.
+     */
+    static String imageDataUrl(String base64) {
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(base64.strip());
+        } catch (IllegalArgumentException e) {
+            throw ApiException.badRequest("INVALID_IMAGE", "Ảnh không hợp lệ, vui lòng chọn lại");
+        }
+        if (bytes.length > MAX_IMAGE_BYTES) {
+            throw ApiException.badRequest("IMAGE_TOO_LARGE", "Ảnh quá lớn, vui lòng chọn ảnh khác");
+        }
+        String mime = imageMime(bytes);
+        if (mime == null) {
+            throw ApiException.badRequest("INVALID_IMAGE", "Chỉ nhận ảnh JPG, PNG hoặc WebP");
+        }
+        return "data:" + mime + ";base64," + Base64.getEncoder().encodeToString(bytes);
+    }
+
+    private static String imageMime(byte[] b) {
+        if (b.length > 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) return "image/jpeg";
+        if (b.length > 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') return "image/png";
+        if (b.length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
+                && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return "image/webp";
+        return null;
+    }
+
+    public ChatReply chat(List<ChatMessage> messages, String image, String ip) {
+        Turn turn = prepare(messages, image, ip);
+        try {
+            JsonNode res = http.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
+                    .body(request(turn, false)).retrieve().body(JsonNode.class);
+            String text = res == null ? null : res.path("choices").path(0).path("message").path("content").asText(null);
+            if (text == null || text.isBlank()) throw new RestClientException("empty completion");
+            return finish(text, turn);
+        } catch (RestClientException e) {
+            throw unavailable(e);
+        }
+    }
+
+    /**
+     * Như {@link #chat} nhưng đẩy từng đoạn chữ qua {@code onDelta} ngay khi model sinh ra (phần thẻ {@code [[...]]}
+     * cuối câu bị giữ lại), rồi trả kết quả đầy đủ. Chạy blocking: gọi trên thread riêng.
+     */
+    public ChatReply stream(Turn turn, Consumer<String> onDelta) {
+        try {
+            String full = http.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
+                    .body(request(turn, true))
+                    .exchange((req, res) -> {
+                        if (res.getStatusCode().isError()) throw new RestClientException("Ollama " + res.getStatusCode());
+                        StringBuilder sb = new StringBuilder();
+                        int sent = 0;
+                        try (BufferedReader in = new BufferedReader(
+                                new InputStreamReader(res.getBody(), StandardCharsets.UTF_8))) {
+                            for (String line; (line = in.readLine()) != null; ) {
+                                if (!line.startsWith("data:")) continue;
+                                String data = line.substring(5).trim();
+                                if (data.equals("[DONE]")) break;
+                                sb.append(json.readTree(data).path("choices").path(0).path("delta").path("content").asText(""));
+                                String visible = visiblePart(sb);
+                                if (visible.length() > sent) {
+                                    onDelta.accept(visible.substring(sent));
+                                    sent = visible.length();
+                                }
+                            }
+                        }
+                        return sb.toString();
+                    });
+            if (full == null || full.isBlank()) throw new RestClientException("empty completion");
+            return finish(full, turn);
+        } catch (RestClientException e) {
+            throw unavailable(e);
+        }
+    }
+
+    private Map<String, Object> request(Turn turn, boolean stream) {
+        return Map.of(
+                "model", model,
+                "messages", turn.messages(),
+                "temperature", 0.2,
+                "reasoning_effort", "none", // tắt chế độ suy luận: ~5 giây thay vì vài phút trên CPU
+                "stream", stream);
+    }
+
+    private ChatReply finish(String text, Turn turn) {
+        ChatReply parsed = parse(text, turn.specialties());
         // Chỉ quét tin cuối: quét cả lịch sử thì mọi câu sau một lần "đau ngực" đều bị gắn cảnh báo. Hỏi tiếp có ngữ cảnh
-        // ("vậy khám khoa nào") thì model thấy lịch sử và tự báo emergency.
-        boolean emergency = parsed.emergency() || hasRedFlag(messages.get(messages.size() - 1).content());
+        // ("vậy khám khoa nào") thì model thấy lịch sử và tự báo cấp cứu.
+        boolean emergency = parsed.emergency() || hasRedFlag(turn.lastQuestion());
         return new ChatReply(parsed.reply(), parsed.specialty(), emergency);
     }
 
-    private String complete(String system, List<ChatMessage> messages) {
-        List<Map<String, String>> msgs = new ArrayList<>();
-        msgs.add(Map.of("role", "system", "content", system));
-        messages.forEach(m -> msgs.add(Map.of("role", m.role(), "content", m.content())));
-        Map<String, Object> req = Map.of(
-                "model", model,
-                "messages", msgs,
-                "temperature", 0.2,
-                "reasoning_effort", "none", // tắt chế độ suy luận: ~5 giây thay vì vài phút trên CPU
-                "response_format", Map.of("type", "json_object"));
-        try {
-            JsonNode res = http.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
-                    .body(req).retrieve().body(JsonNode.class);
-            String text = res == null ? null : res.path("choices").path(0).path("message").path("content").asText(null);
-            if (text == null || text.isBlank()) throw new RestClientException("empty completion");
-            return text;
-        } catch (RestClientException e) {
-            log.warn("AI chat lỗi: {}", e.getMessage());
-            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE",
-                    "Trợ lý AI đang bận, vui lòng thử lại sau ít phút");
-        }
+    private static ApiException unavailable(RuntimeException e) {
+        log.warn("AI chat lỗi: {}", e.getMessage());
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE",
+                "Trợ lý AI đang bận, vui lòng thử lại sau ít phút");
+    }
+
+    /** Phần chữ được gửi cho khách: cắt từ thẻ {@code [[} trở đi; dấu {@code [} cuối có thể là nửa đầu thẻ nên giữ lại. */
+    static String visiblePart(CharSequence full) {
+        String s = full.toString();
+        int tag = s.indexOf(TAG_START);
+        if (tag >= 0) return s.substring(0, tag);
+        return s.endsWith("[") ? s.substring(0, s.length() - 1) : s;
     }
 
     static String systemPrompt(List<SpecialtyOption> specialties, String symptomGuide, String clinicInfo) {
@@ -150,17 +262,23 @@ public class AiChatService {
                 - Người bệnh là trẻ em (dưới 16 tuổi, "con tôi", "bé") thì chọn Nhi nếu có trong danh sách.
                 - Câu trả lời gồm: vì sao hợp khoa đó (một câu, không chẩn đoán tên bệnh chắc chắn), nên khám sớm cỡ nào theo
                   "Mức độ khẩn", và dấu hiệu nặng hơn thì cần đi cấp cứu. Kết bằng lời mời đặt lịch.
-                - Chỉ khi triệu chứng quá mơ hồ (theo mục "Khi nào hỏi lại") thì hỏi lại đúng một câu, specialty=null.
+                - Chỉ khi triệu chứng quá mơ hồ (theo mục "Khi nào hỏi lại") thì hỏi lại đúng một câu, KHOA: KHONG.
                 Nhiệm vụ 2 — câu hỏi về phòng khám (địa chỉ, giờ, ca khám, giá, bác sĩ): CHỈ dựa vào "Thông tin phòng khám";
                 không có thì nói không rõ và mời gọi hotline. Không bịa giá hay tên bác sĩ.
+                Nhiệm vụ 3 — khách gửi kèm ảnh: mô tả ngắn những gì nhìn thấy (màu, hình dạng, vị trí, kích thước ước lượng),
+                nói rõ AI không chẩn đoán qua ảnh, rồi gợi ý khoa và mức độ khẩn như Nhiệm vụ 1 (vùng da → Da liễu, trẻ em →
+                Nhi). Ảnh không phải vùng da / cơ thể, hoặc quá mờ, thì nói không xem được và mời mô tả bằng chữ, KHOA: KHONG.
 
                 Không chẩn đoán bệnh, không kê thuốc hay liều thuốc.
                 Khách ĐANG có dấu hiệu nguy hiểm (đau ngực dữ dội, khó thở, co giật, ngất, méo miệng / yếu nửa người, chảy máu
-                nhiều, hoặc các ca "Cấp cứu ngay" trong "Mức độ khẩn") thì emergency=true, specialty=null và khuyên gọi 115 hoặc tới cơ sở cấp cứu gần nhất ngay.
+                nhiều, hoặc các ca "Cấp cứu ngay" trong "Mức độ khẩn") thì CAP_CUU: CO, KHOA: KHONG và khuyên gọi 115 hoặc tới cơ sở cấp cứu gần nhất ngay.
                 Ca chỉ cần "khám trong hôm nay hoặc ngày mai", hay câu trả lời chỉ dặn "nếu nặng hơn thì đi cấp cứu", vẫn là
-                emergency=false và vẫn chọn khoa.
+                CAP_CUU: KHONG và vẫn chọn khoa.
                 Câu hỏi không liên quan sức khoẻ hay phòng khám thì từ chối lịch sự.
-                Chỉ trả về JSON: {"reply": "<câu trả lời>", "specialty": "<tên khoa đúng như danh sách hoặc null>", "emergency": true|false}
+
+                Định dạng: viết như một tin nhắn bình thường, đúng chính tả, viết hoa đầu câu (văn xuôi; không JSON, không
+                markdown, không gạch đầu dòng). Dòng CUỐI CÙNG bắt buộc đúng mẫu, không thêm gì sau nó:
+                [[KHOA: <tên khoa đúng như danh sách, hoặc KHONG>; CAP_CUU: <CO hoặc KHONG>]]
 
                 Hướng dẫn triệu chứng:
                 %s
@@ -248,25 +366,18 @@ public class AiChatService {
         return String.format(Locale.ROOT, "%,d", v.longValue()).replace(',', '.') + "đ";
     }
 
-    /** Đọc JSON model trả về; hỏng định dạng thì dùng nguyên văn. Khoa không có trong danh sách → null. */
-    ChatReply parse(String content, List<SpecialtyOption> specialties) {
-        int start = content.indexOf('{');
-        int end = content.lastIndexOf('}');
-        if (start >= 0 && end > start) {
-            try {
-                JsonNode n = json.readTree(content.substring(start, end + 1));
-                String reply = n.path("reply").asText("").trim();
-                if (!reply.isEmpty()) {
-                    String want = n.path("specialty").asText("").trim();
-                    String specialty = specialties.stream().map(SpecialtyOption::name)
-                            .filter(s -> s.equalsIgnoreCase(want)).findFirst().orElse(null);
-                    return new ChatReply(reply, specialty, n.path("emergency").asBoolean(false));
-                }
-            } catch (Exception e) {
-                log.debug("AI trả JSON hỏng: {}", e.getMessage());
-            }
-        }
-        return new ChatReply(content.trim(), null, false);
+    /**
+     * Tách câu trả lời và thẻ cuối {@code [[KHOA: ...; CAP_CUU: CO|KHONG]]}. Thiếu / hỏng thẻ → không gợi ý khoa, không
+     * báo cấp cứu (từ khoá cứng vẫn bắt ca nguy hiểm). Khoa không có trong danh sách đang hoạt động → null.
+     */
+    static ChatReply parse(String content, List<SpecialtyOption> specialties) {
+        String reply = visiblePart(content).strip();
+        Matcher m = TAG.matcher(content);
+        if (!m.find()) return new ChatReply(reply, null, false);
+        String want = m.group(1).strip();
+        String specialty = specialties.stream().map(SpecialtyOption::name)
+                .filter(n -> n.equalsIgnoreCase(want)).findFirst().orElse(null);
+        return new ChatReply(reply, specialty, m.group(2).equalsIgnoreCase("CO"));
     }
 
     static boolean hasRedFlag(String text) {

@@ -82,8 +82,12 @@ không gửi dữ liệu ra ngoài, không lưu hội thoại.
 
 - `docker compose up -d` tự tải model ở **lần đầu (~6,6 GB)**, các lần sau dùng lại. Xem tiến độ:
   `docker compose logs -f ollama-init` (dòng `success` là xong). Kiểm tra: `docker compose exec ollama ollama list`.
-- Cần **16 GB RAM** trở lên (model chiếm ~7 GB khi chạy; Docker Desktop phải được cấp đủ RAM). Chạy CPU mỗi câu
-  ~10–15 giây; câu đầu sau khi bật Ollama ~40 giây vì nạp model.
+- Cần **16 GB RAM** trở lên (model chiếm ~7 GB khi chạy; Docker Desktop phải được cấp đủ RAM). Câu trả lời hiện
+  dần: chữ đầu sau ~1 giây, đủ câu sau ~10–15 giây khi chạy CPU; câu đầu sau khi bật Ollama hoặc khởi động lại
+  backend ~40 giây vì nạp model và prompt.
+- Ảnh da: nút ảnh trong khung AI. Khách đồng ý một lần, trình duyệt thu nhỏ ảnh còn 768 px rồi gửi kèm câu hỏi; ảnh không
+  được lưu (không DB, không MinIO). AI chỉ mô tả và gợi ý khoa, không chẩn đoán. Có ảnh thì câu trả lời chậm thêm ~10 giây.
+- Cách huấn luyện thêm cho AI (sửa hướng dẫn, RAG, fine-tune): [`docs/ai-training.md`](docs/ai-training.md).
 - Không bật Ollama (ví dụ `docker compose up -d postgres redis minio`) thì app vẫn chạy bình thường, chỉ khung chat AI
   báo "Trợ lý AI đang bận".
 - Sửa cách AI chọn khoa: `backend/src/main/resources/ai/symptom-guide.md` (Markdown thường) rồi khởi động lại backend.

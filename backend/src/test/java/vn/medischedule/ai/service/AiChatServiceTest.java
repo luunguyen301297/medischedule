@@ -11,10 +11,12 @@ import vn.medischedule.clinic.dto.ClinicDtos.SpecialtyOption;
 import vn.medischedule.common.exception.ApiException;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
+import java.util.Base64;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,20 +31,31 @@ class AiChatServiceTest {
     private final AiChatService service = new AiChatService(null, null, null, null, new ObjectMapper(), "http://localhost:1", "m");
 
     @Test
-    void parse_keepsSpecialtyOnlyWhenInActiveList() {
-        ChatReply ok = service.parse("```json\n{\"reply\":\"Bạn nên khám Tim mạch\",\"specialty\":\"tim mạch\",\"emergency\":false}\n```", SPECIALTIES);
-        assertThat(ok.reply()).isEqualTo("Bạn nên khám Tim mạch");
-        assertThat(ok.specialty()).isEqualTo("Tim mạch");
+    void parse_readsTrailingTag_keepsSpecialtyOnlyWhenInActiveList() {
+        ChatReply ok = AiChatService.parse("Bạn nên khám Tim mạch.\n[[KHOA: tim mạch; CAP_CUU: KHONG]]", SPECIALTIES);
+        assertThat(ok).isEqualTo(new ChatReply("Bạn nên khám Tim mạch.", "Tim mạch", false));
 
-        ChatReply invented = service.parse("{\"reply\":\"Khám Thần kinh\",\"specialty\":\"Thần kinh\",\"emergency\":true}", SPECIALTIES);
-        assertThat(invented.specialty()).isNull();
-        assertThat(invented.emergency()).isTrue();
+        ChatReply invented = AiChatService.parse("Gọi 115 ngay.\n[[ KHOA : Thần kinh ; CAP_CUU : CO ]]", SPECIALTIES);
+        assertThat(invented).isEqualTo(new ChatReply("Gọi 115 ngay.", null, true));
+
+        ChatReply none = AiChatService.parse("Bạn đau ở đâu ạ?\n[[KHOA: KHONG; CAP_CUU: KHONG]]", SPECIALTIES);
+        assertThat(none).isEqualTo(new ChatReply("Bạn đau ở đâu ạ?", null, false));
     }
 
     @Test
-    void parse_fallsBackToRawTextWhenNotJson() {
-        ChatReply r = service.parse("  Xin chào, tôi giúp gì được?  ", SPECIALTIES);
-        assertThat(r).isEqualTo(new ChatReply("Xin chào, tôi giúp gì được?", null, false));
+    void parse_withoutOrBrokenTag_keepsTextWithoutSuggestion() {
+        assertThat(AiChatService.parse("  Xin chào, tôi giúp gì được?  ", SPECIALTIES))
+                .isEqualTo(new ChatReply("Xin chào, tôi giúp gì được?", null, false));
+        assertThat(AiChatService.parse("Khám Da liễu nhé. [[KHOA: Da liễu", SPECIALTIES))
+                .isEqualTo(new ChatReply("Khám Da liễu nhé.", null, false));
+    }
+
+    @Test
+    void visiblePart_hidesTagAndPossibleTagStartWhileStreaming() {
+        assertThat(AiChatService.visiblePart("Bạn nên khám")).isEqualTo("Bạn nên khám");
+        assertThat(AiChatService.visiblePart("Bạn nên khám.\n[")).isEqualTo("Bạn nên khám.\n");
+        assertThat(AiChatService.visiblePart("Bạn nên khám.\n[[KHO")).isEqualTo("Bạn nên khám.\n");
+        assertThat(AiChatService.visiblePart("A [[KHOA: Nhi; CAP_CUU: KHONG]]")).isEqualTo("A ");
     }
 
     @Test
@@ -58,8 +71,31 @@ class AiChatServiceTest {
 
     @Test
     void chat_rejectsHistoryNotEndingWithUser() {
-        assertThatThrownBy(() -> service.chat(List.of(new ChatMessage("assistant", "Chào bạn")), "1.1.1.1"))
+        assertThatThrownBy(() -> service.chat(List.of(new ChatMessage("assistant", "Chào bạn")), null, "1.1.1.1"))
                 .isInstanceOf(ApiException.class);
+    }
+
+    @Test
+    void imageDataUrl_acceptsJpegPngWebpBySignature() {
+        String jpeg = Base64.getEncoder().encodeToString(new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2});
+        assertThat(AiChatService.imageDataUrl(jpeg)).isEqualTo("data:image/jpeg;base64," + jpeg);
+        String png = Base64.getEncoder().encodeToString(new byte[]{(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, 0});
+        assertThat(AiChatService.imageDataUrl(png)).startsWith("data:image/png;base64,");
+        String webp = Base64.getEncoder().encodeToString("RIFF\0\0\0\0WEBPVP8 ".getBytes(StandardCharsets.ISO_8859_1));
+        assertThat(AiChatService.imageDataUrl(webp)).startsWith("data:image/webp;base64,");
+    }
+
+    @Test
+    void imageDataUrl_rejectsGarbageWrongTypeAndOversize() {
+        assertThatThrownBy(() -> AiChatService.imageDataUrl("không phải base64!"))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_IMAGE"));
+        String pdf = Base64.getEncoder().encodeToString("%PDF-1.7 xxxxxxxx".getBytes(StandardCharsets.ISO_8859_1));
+        assertThatThrownBy(() -> AiChatService.imageDataUrl(pdf))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_IMAGE"));
+        byte[] big = new byte[AiChatService.MAX_IMAGE_BYTES + 1];
+        big[0] = (byte) 0xFF; big[1] = (byte) 0xD8; big[2] = (byte) 0xFF;
+        assertThatThrownBy(() -> AiChatService.imageDataUrl(Base64.getEncoder().encodeToString(big)))
+                .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("IMAGE_TOO_LARGE"));
     }
 
     @Test

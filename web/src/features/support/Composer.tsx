@@ -1,6 +1,6 @@
 import { SendOutlined } from '@ant-design/icons'
 import { Button, Input } from 'antd'
-import { useState, type KeyboardEvent } from 'react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { MAX_BODY } from './api'
 
 /**
@@ -12,8 +12,11 @@ export default function Composer({
   onSend,
   busy,
   placeholder = 'Nhập tin nhắn…',
+  before,
 }: {
   id: string
+  /** Nút thêm đặt trước ô nhập (vd. đính ảnh ở khung trợ lý AI) */
+  before?: ReactNode
   /** Trả false thì giữ nguyên nội dung ô nhập (gửi lỗi) */
   onSend: (body: string) => void | boolean | Promise<void | boolean>
   busy?: boolean
@@ -38,6 +41,7 @@ export default function Composer({
 
   return (
     <div className="sc-compose">
+      {before}
       <div className="sc-compose-input">
         <label htmlFor={id} className="sc-sr-only">Nội dung tin nhắn</label>
         <Input.TextArea

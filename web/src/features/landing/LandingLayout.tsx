@@ -183,7 +183,7 @@ export default function LandingLayout({
         </Reveal>
       </footer>}
 
-      {/* Trợ lý AI ngay trên nút CSKH; đặt trước để khung CSKH khi mở che lên nút này */}
+      {/* Trợ lý AI: nút ngay trên nút CSKH; hai khung chat mở bên trái cột nút, cùng chỗ và loại trừ nhau */}
       <AiChatWidget />
       {/* Ô chat CSKH nổi góc phải dưới: khách vãng lai và bệnh nhân; vai trò khác tự ẩn (AC-12) */}
       <CustomerChatWidget />

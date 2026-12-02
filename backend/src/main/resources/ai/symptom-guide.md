@@ -16,6 +16,18 @@
 - Cơ xương khớp: đau khớp (gối, vai, háng, cổ tay), đau lưng, đau cổ vai gáy, đau thần kinh toạ (đau lan xuống chân, tê bì), thoái hoá khớp, gout, loãng xương, bong gân, chấn thương nhẹ đã ổn định.
 - Nội tổng quát: sốt, mệt mỏi, đau mỏi người ở người lớn chưa rõ nguyên nhân; tiểu đường (khát nhiều, tiểu nhiều, sụt cân); tuyến giáp; ho kéo dài ở người lớn; tiểu buốt, tiểu rắt; khám sức khoẻ tổng quát; có nhiều triệu chứng ở nhiều nơi; không rõ nên khám khoa nào.
 
+## Da liễu chi tiết (khách 16 tuổi trở lên)
+- Mụn: mụn trứng cá, mụn bọc, mụn đầu đen, viêm nang lông, thâm và sẹo mụn.
+- Dị ứng, viêm da: mề đay, mẩn ngứa, chàm (eczema), viêm da cơ địa, viêm da tiếp xúc sau khi dùng mỹ phẩm hoặc hoá chất, dị ứng thuốc nhẹ (nổi ban, KHÔNG khó thở).
+- Nhiễm trùng da: nấm da (lang ben, hắc lào, nấm kẽ), nấm móng, ghẻ, chốc, mụn cóc, mụn rộp ở môi, zona (đau rát rồi nổi mụn nước thành dải ở một bên người).
+- Bệnh da mạn tính: vảy nến (mảng đỏ bong vảy trắng dày ở khuỷu tay, đầu gối, da đầu), á sừng, bạch biến (mảng da mất màu trắng).
+- Tóc, móng: rụng tóc nhiều hoặc rụng thành mảng tròn, gàu nặng, móng dày, đổi màu, giòn.
+- Sắc tố, thẩm mỹ da: nám, tàn nhang, đồi mồi, sẹo lồi.
+- Nốt ruồi, khối trên da: nốt ruồi mới mọc hoặc thay đổi (to lên, bờ không đều, nhiều màu, ngứa, chảy máu), vết loét lâu không lành → Da liễu, nên khám sớm trong vài ngày; KHÔNG phải cấp cứu.
+- Dễ nhầm, KHÔNG chọn Da liễu: trẻ dưới 16 tuổi → Nhi; ngứa vùng kín kèm khí hư ở nữ → Sản phụ khoa; ngứa kèm vàng da, vàng mắt → Tiêu hóa; mắt đỏ, ngứa mắt → Mắt.
+- Cấp cứu về da (CAP_CUU: CO): nổi mề đay hoặc sưng môi, lưỡi, mặt kèm khó thở, choáng (sốc phản vệ); da phồng rộp, bong tróc từng mảng lớn hoặc loét miệng, mắt sau khi dùng thuốc, nhất là kèm sốt; vùng da sưng nóng đỏ lan nhanh kèm sốt cao, lơ mơ; bỏng rộng.
+- Hỏi lại về da khi chưa đủ thông tin: ở vị trí nào, bị bao lâu, ngứa hay đau, có lan nhanh không, có mới dùng thuốc, mỹ phẩm hay ăn món lạ không.
+
 ## Mức độ khẩn (nêu một câu trong câu trả lời)
 - Cấp cứu ngay (emergency=true, không chờ đặt lịch): trẻ dưới 3 tháng tuổi bị sốt; trẻ li bì, khó đánh thức, bỏ bú; mất thị lực hoặc nhìn mờ đột ngột, chớp sáng kèm nhiều ruồi bay đột ngột; đau bụng dữ dội không chịu được.
 - Nên khám trong hôm nay hoặc ngày mai: sốt cao trên 39 độ hoặc sốt kéo dài trên 3 ngày; đau nhiều không giảm; nôn / tiêu chảy nhiều lần có dấu hiệu mất nước; mắt đỏ đau; đi ngoài ra máu.
