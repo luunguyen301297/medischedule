@@ -1434,3 +1434,127 @@ V26 đã bỏ cột patient.relation, mỗi tài khoản tối đa 1 hồ sơ (u
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### B — Chạy Gemma 4 E4B local bằng Ollama trong Docker (`gemma-ollama`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 23p | 0p | 23p |
+| **Cộng** | 23p | 0p | 23p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/gemma-ollama-ba-spec.md |
+| Tech Design | ⬜ | docs/design/gemma-ollama-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-gemma-ollama.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/gemma-ollama-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/gemma-ollama-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/gemma-ollama-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Nút chat với AI (Gemma) ở trang chủ (`ai-chat`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 0p | 0p | 0p |
+| dev | 8p | 0p | 8p |
+| **Cộng** | 9p | 0p | 9p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/ai-chat-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-chat-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | inline trong docs/tasks/ai-chat-ba-spec.md |
+| API Spec | ⬜ | docs/api/ai-chat-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-chat-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-chat-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+- dev+review+qa (Solo): BE `POST /api/public/ai/chat` + `AiChatServiceTest` 6/6 xanh; web `AiChatWidget` (feature support) + `useExclusivePanel`; typecheck sạch. Review subagent: 2 Major (NotNull, test rate limit) đã sửa. Chạy thật: Da liễu / Nhi / cấp cứu đúng, input null → 400, mở CSKH thì khung AI đóng, nút "Đặt lịch khám" cuộn tới form. ~10–15 giây/câu trên CPU.
+
+---
+
+### C-nho — Đưa thông tin phòng khám vào prompt trợ lý AI (`ai-clinic-info`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 3p | 0p | 3p |
+| **Cộng** | 3p | 0p | 3p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/ai-clinic-info-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-clinic-info-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ai-clinic-info.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-clinic-info-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-clinic-info-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-clinic-info-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+- dev+review+qa (Solo, C-nhỏ): `AiChatService` thêm khối "Thông tin phòng khám" (SiteContentService, WorkScheduleService.activeShifts, PriceListService.bySpecialty, ClinicCatalogService.publicDoctors) vào system prompt; test 8/8 xanh; review LGTM. Chạy thật: giá Tim mạch 150.000đ (khớp DB), giờ làm việc, bác sĩ khoa Mắt, địa chỉ đúng; hỏi dịch vụ không có → từ chối + mời gọi hotline. Câu mở: phí khám (CONSULT) trước đây chưa công khai qua /api/public — cần PO xác nhận được công khai.
+
+---
+
+### C-nho — Hướng dẫn triệu chứng cho trợ lý AI (`ai-symptom-guide`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 34p | 0p | 34p |
+| **Cộng** | 34p | 0p | 34p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/ai-symptom-guide-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-symptom-guide-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ai-symptom-guide.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-symptom-guide-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-symptom-guide-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-symptom-guide-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+- dev+qa (Solo, C-nhỏ): thêm `resources/ai/symptom-guide.md` + `AiChatService.symptomGuide` + prompt mới (lý do, mức khẩn, dấu hiệu cấp cứu, hỏi lại khi mơ hồ, emergency chỉ khi ĐANG nguy hiểm). Unit 10/10. Eval 22 câu: trước 19/22 (2 báo cấp cứu nhầm, "tôi bị mệt" đoán bừa) → 21/22 (còn 1 ca hỏi lại tuổi thay vì chọn Nội tổng quát — chấp nhận). Thời gian ~16 s/câu (trước ~12 s) do câu trả lời dài hơn.
+- review vòng 1: REQUEST CHANGES (Major: trẻ < 3 tháng sốt đang xếp "khám hôm nay"). Đã sửa: thêm mức "Cấp cứu ngay" trong guide + prompt; từ khoá cứng mất thị lực đột ngột; bỏ 2 cụm Tim mạch trùng red flag. Unit 10/10. Eval 24 câu (thêm 2 ca cấp cứu): 24/24, ~15 s/câu. Nit để lại: so tên khoa chưa chuẩn hoá NFC, chưa test CRLF.

@@ -2,6 +2,7 @@
 // code khu quản trị vào bundle.
 import { lazy } from 'react'
 
+export { default as AiChatWidget } from './AiChatWidget'
 export { default as CustomerChatWidget } from './CustomerChatWidget'
 export { useStaffUnread, useSupportStream } from './admin/useSupportStream'
 export const SupportPage = lazy(() => import('./admin/SupportPage'))

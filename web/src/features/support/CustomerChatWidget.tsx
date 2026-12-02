@@ -8,6 +8,7 @@ import { openEventStream } from '@/shared/api/sse'
 import { customerSupportApi, visitorHeaders, type CustomerMessage, type CustomerThread } from './api'
 import Composer from './Composer'
 import MessageBubble, { ChatNotice, layoutMessages } from './MessageBubble'
+import { useExclusivePanel } from './useExclusivePanel'
 import { visitorStore } from './visitor'
 import './support.css'
 
@@ -56,6 +57,7 @@ function CustomerChat({ identity }: { identity: string }) {
   const openRef = useRef(open)
   openRef.current = open
   const bodyRef = useRef<HTMLDivElement>(null)
+  useExclusivePanel('support', open, () => setOpen(false))
   const keepScroll = useRef(false)
 
   // TL Action Item 3: chỉ giữ kết nối SSE khi đã có hội thoại hoặc đang mở bảng; unmount / đổi danh tính thì đóng

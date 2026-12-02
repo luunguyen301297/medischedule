@@ -8,7 +8,7 @@ import { readBookingPrefill } from './bookingPrefill'
 import BookingWidget, { type Booker } from './components/BookingWidget'
 import SiteNav, { Logo } from './components/SiteNav'
 import TopDoctors from './components/TopDoctors'
-import { CustomerChatWidget } from '@/features/support'
+import { AiChatWidget, CustomerChatWidget } from '@/features/support'
 import Reveal from '@/shared/ui/Reveal'
 import './landing.css'
 
@@ -183,6 +183,8 @@ export default function LandingLayout({
         </Reveal>
       </footer>}
 
+      {/* Trợ lý AI ngay trên nút CSKH; đặt trước để khung CSKH khi mở che lên nút này */}
+      <AiChatWidget />
       {/* Ô chat CSKH nổi góc phải dưới: khách vãng lai và bệnh nhân; vai trò khác tự ẩn (AC-12) */}
       <CustomerChatWidget />
     </div>

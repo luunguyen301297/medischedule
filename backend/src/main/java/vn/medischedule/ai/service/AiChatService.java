@@ -1,0 +1,300 @@
+package vn.medischedule.ai.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import vn.medischedule.ai.dto.AiChatDtos.ChatMessage;
+import vn.medischedule.ai.dto.AiChatDtos.ChatReply;
+import vn.medischedule.billing.dto.BillingDtos.SpecialtyFeeRow;
+import vn.medischedule.billing.service.PriceListService;
+import vn.medischedule.clinic.dto.ClinicDtos.PublicDoctor;
+import vn.medischedule.clinic.dto.ClinicDtos.SpecialtyOption;
+import vn.medischedule.clinic.service.ClinicCatalogService;
+import vn.medischedule.cms.service.SiteContentService;
+import vn.medischedule.common.exception.ApiException;
+import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
+import vn.medischedule.schedule.service.WorkScheduleService;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+
+import java.text.Normalizer;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+
+/**
+ * Trợ lý AI trang chủ: gọi LLM local (Ollama, API tương thích OpenAI) để trả lời và gợi ý chuyên khoa. Không lưu hội
+ * thoại; trình duyệt gửi kèm lịch sử.
+ */
+@Slf4j
+@Service
+public class AiChatService {
+
+    static final int MAX_PER_IP = 20;
+    static final Duration WINDOW = Duration.ofMinutes(10);
+    private static final int PURGE_AT = 10_000;
+
+    /**
+     * Dấu hiệu cấp cứu, viết không dấu để khớp cả khi khách gõ không dấu. Model nhỏ từng gợi ý sai khoa cho "đau ngực,
+     * khó thở" nên cảnh báo cấp cứu không phụ thuộc model.
+     * ponytail: danh sách từ khoá thô, cần độ phủ cao hơn thì thay bằng bộ phân loại riêng.
+     */
+    private static final List<String> RED_FLAGS = List.of(
+            "dau nguc", "tuc nguc", "kho tho", "ngat tho", "co giat", "bat tinh", "ngat xiu", "ngat di",
+            "yeu liet", "liet nua nguoi", "liet tay", "liet chan", "meo mieng", "noi ngong", "non ra mau", "ho ra mau",
+            "chay mau nhieu", "tu sat", "muon chet", "soc phan ve", "dot quy", "dau tim", "nhoi mau",
+            "mat thi luc", "nhin mo dot ngot", "dot ngot nhin mo", "tu nhien nhin mo", "dot nhien nhin mo",
+            "mu dot ngot", "khong nhin thay gi");
+
+    private final ClinicCatalogService catalog;
+    private final PriceListService prices;
+    private final WorkScheduleService schedule;
+    private final SiteContentService siteContent;
+    private final ObjectMapper json;
+    private final RestClient http;
+    private final String model;
+    /** Nội dung resources/ai/symptom-guide.md (đọc một lần lúc khởi động). */
+    private final String symptomGuide;
+    private final Map<String, ArrayDeque<Instant>> hits = new ConcurrentHashMap<>();
+
+    /** Đổi được trong test. */
+    Clock clock = Clock.systemUTC();
+
+    public AiChatService(ClinicCatalogService catalog, PriceListService prices, WorkScheduleService schedule,
+                         SiteContentService siteContent, ObjectMapper json,
+                         @Value("${app.ai.base-url:http://localhost:11440/v1}") String baseUrl,
+                         @Value("${app.ai.model:gemma4:e4b}") String model) {
+        // ponytail: RestClient dựng tại chỗ vì chỉ module này gọi ra ngoài; thêm client khác thì tách bean cấu hình chung
+        this.catalog = catalog;
+        this.prices = prices;
+        this.schedule = schedule;
+        this.siteContent = siteContent;
+        this.json = json;
+        this.model = model;
+        SimpleClientHttpRequestFactory rf = new SimpleClientHttpRequestFactory();
+        rf.setConnectTimeout(Duration.ofSeconds(3));
+        rf.setReadTimeout(Duration.ofSeconds(90)); // CPU: lần đầu nạp model vào RAM mất vài chục giây
+        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(rf).build();
+        try {
+            this.symptomGuide = new ClassPathResource("ai/symptom-guide.md").getContentAsString(StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Thiếu resources/ai/symptom-guide.md", e);
+        }
+    }
+
+    public ChatReply chat(List<ChatMessage> messages, String ip) {
+        if (!"user".equals(messages.get(messages.size() - 1).role())) {
+            throw ApiException.badRequest("VALIDATION", "Tin cuối phải là câu hỏi của bạn");
+        }
+        checkRate(ip);
+        List<SpecialtyOption> specialties = catalog.activeSpecialtyOptions();
+        String guide = symptomGuide(symptomGuide, specialties);
+        String content = complete(systemPrompt(specialties, guide, clinicInfo()), messages);
+        ChatReply parsed = parse(content, specialties);
+        // Chỉ quét tin cuối: quét cả lịch sử thì mọi câu sau một lần "đau ngực" đều bị gắn cảnh báo. Hỏi tiếp có ngữ cảnh
+        // ("vậy khám khoa nào") thì model thấy lịch sử và tự báo emergency.
+        boolean emergency = parsed.emergency() || hasRedFlag(messages.get(messages.size() - 1).content());
+        return new ChatReply(parsed.reply(), parsed.specialty(), emergency);
+    }
+
+    private String complete(String system, List<ChatMessage> messages) {
+        List<Map<String, String>> msgs = new ArrayList<>();
+        msgs.add(Map.of("role", "system", "content", system));
+        messages.forEach(m -> msgs.add(Map.of("role", m.role(), "content", m.content())));
+        Map<String, Object> req = Map.of(
+                "model", model,
+                "messages", msgs,
+                "temperature", 0.2,
+                "reasoning_effort", "none", // tắt chế độ suy luận: ~5 giây thay vì vài phút trên CPU
+                "response_format", Map.of("type", "json_object"));
+        try {
+            JsonNode res = http.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
+                    .body(req).retrieve().body(JsonNode.class);
+            String text = res == null ? null : res.path("choices").path(0).path("message").path("content").asText(null);
+            if (text == null || text.isBlank()) throw new RestClientException("empty completion");
+            return text;
+        } catch (RestClientException e) {
+            log.warn("AI chat lỗi: {}", e.getMessage());
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE",
+                    "Trợ lý AI đang bận, vui lòng thử lại sau ít phút");
+        }
+    }
+
+    static String systemPrompt(List<SpecialtyOption> specialties, String symptomGuide, String clinicInfo) {
+        String names = specialties.stream().map(SpecialtyOption::name).collect(Collectors.joining(", "));
+        return """
+                Bạn là trợ lý của phòng khám MediSchedule, trả lời bằng tiếng Việt, thân thiện, ngắn gọn (tối đa 5 câu).
+
+                Nhiệm vụ 1 — khách mô tả triệu chứng:
+                - Chọn MỘT chuyên khoa CHỈ trong danh sách: %s. Dựa vào "Hướng dẫn triệu chứng" bên dưới.
+                - Người bệnh là trẻ em (dưới 16 tuổi, "con tôi", "bé") thì chọn Nhi nếu có trong danh sách.
+                - Câu trả lời gồm: vì sao hợp khoa đó (một câu, không chẩn đoán tên bệnh chắc chắn), nên khám sớm cỡ nào theo
+                  "Mức độ khẩn", và dấu hiệu nặng hơn thì cần đi cấp cứu. Kết bằng lời mời đặt lịch.
+                - Chỉ khi triệu chứng quá mơ hồ (theo mục "Khi nào hỏi lại") thì hỏi lại đúng một câu, specialty=null.
+                Nhiệm vụ 2 — câu hỏi về phòng khám (địa chỉ, giờ, ca khám, giá, bác sĩ): CHỈ dựa vào "Thông tin phòng khám";
+                không có thì nói không rõ và mời gọi hotline. Không bịa giá hay tên bác sĩ.
+
+                Không chẩn đoán bệnh, không kê thuốc hay liều thuốc.
+                Khách ĐANG có dấu hiệu nguy hiểm (đau ngực dữ dội, khó thở, co giật, ngất, méo miệng / yếu nửa người, chảy máu
+                nhiều, hoặc các ca "Cấp cứu ngay" trong "Mức độ khẩn") thì emergency=true, specialty=null và khuyên gọi 115 hoặc tới cơ sở cấp cứu gần nhất ngay.
+                Ca chỉ cần "khám trong hôm nay hoặc ngày mai", hay câu trả lời chỉ dặn "nếu nặng hơn thì đi cấp cứu", vẫn là
+                emergency=false và vẫn chọn khoa.
+                Câu hỏi không liên quan sức khoẻ hay phòng khám thì từ chối lịch sự.
+                Chỉ trả về JSON: {"reply": "<câu trả lời>", "specialty": "<tên khoa đúng như danh sách hoặc null>", "emergency": true|false}
+
+                Hướng dẫn triệu chứng:
+                %s
+
+                Thông tin phòng khám:
+                %s
+                """.formatted(names, symptomGuide, clinicInfo.isBlank() ? "(chưa có)" : clinicInfo);
+    }
+
+    /**
+     * Lọc symptom-guide.md: bỏ dòng ghi chú "# ..."; trong mục "Chọn khoa" chỉ giữ dòng "- Tên khoa: ..." của khoa đang
+     * hoạt động, để model không gợi ý khoa đã ngừng.
+     */
+    static String symptomGuide(String raw, List<SpecialtyOption> active) {
+        Set<String> names = active.stream().map(o -> o.name().toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+        StringBuilder sb = new StringBuilder();
+        boolean pickSection = false;
+        for (String line : raw.split("\\R")) {
+            String t = line.strip();
+            if (t.startsWith("#") && !t.startsWith("##")) continue;
+            if (t.startsWith("##")) pickSection = t.toLowerCase(Locale.ROOT).contains("chọn khoa");
+            if (pickSection && t.startsWith("- ") && t.indexOf(':') > 2
+                    && !names.contains(t.substring(2, t.indexOf(':')).strip().toLowerCase(Locale.ROOT))) continue;
+            sb.append(line).append('\n');
+        }
+        return sb.toString().strip();
+    }
+
+    /**
+     * Thông tin phòng khám đọc thẳng từ DB mỗi lần hỏi: admin sửa giá / bác sĩ / trang chủ là AI dùng ngay. Lỗi đọc thì
+     * vẫn trả lời được (chỉ thiếu phần này).
+     * ponytail: ~4 truy vấn nhỏ mỗi câu hỏi, không cache; chậm (so với vài giây của model thì không đáng kể) mới thêm cache.
+     */
+    private String clinicInfo() {
+        try {
+            return formatClinicInfo(siteContent.get("homepage").path("intro"), schedule.activeShifts(),
+                    prices.bySpecialty(), catalog.publicDoctors());
+        } catch (RuntimeException e) {
+            log.warn("Không đọc được thông tin phòng khám cho AI: {}", e.getMessage());
+            return "";
+        }
+    }
+
+    static String formatClinicInfo(JsonNode intro, List<WorkShiftResponse> shifts, List<SpecialtyFeeRow> fees,
+                                   List<PublicDoctor> doctors) {
+        StringBuilder sb = new StringBuilder();
+        line(sb, "Địa chỉ", intro.path("address").asText(""));
+        line(sb, "Hotline", intro.path("hotline").asText(""));
+        line(sb, "Giờ làm việc", intro.path("workingHours").asText(""));
+        line(sb, "Ca khám", shifts.stream()
+                .map(s -> "%s %s–%s".formatted(s.name(), hhmm(s.startTime()), hhmm(s.endTime())))
+                .collect(Collectors.joining(", ")));
+        line(sb, "Đặt lịch", "trên trang chủ (form \"Đặt lịch khám\") hoặc gọi hotline; không thu phí đặt lịch");
+
+        Map<String, List<String>> bySpecialty = new LinkedHashMap<>();
+        doctors.stream().filter(d -> d.specialtyName() != null).forEach(d -> bySpecialty
+                .computeIfAbsent(d.specialtyName(), k -> new ArrayList<>())
+                .add(d.fullName() + (d.acceptsDesignation() ? " (nhận chỉ định)" : "")));
+        List<SpecialtyFeeRow> active = fees.stream().filter(SpecialtyFeeRow::specialtyActive).toList();
+        if (!active.isEmpty()) {
+            sb.append("Theo chuyên khoa (phí khám; phí chỉ định bác sĩ khi khách chọn đích danh bác sĩ; bác sĩ):\n");
+            for (SpecialtyFeeRow f : active) {
+                List<String> docs = bySpecialty.getOrDefault(f.specialtyName(), List.of());
+                sb.append("- ").append(f.specialtyName())
+                        .append(": phí khám ").append(money(f.consultFee()))
+                        .append("; phí chỉ định ").append(money(f.designationFee()))
+                        .append("; bác sĩ: ").append(docs.isEmpty() ? "chưa có" : String.join(", ", docs))
+                        .append('\n');
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    private static void line(StringBuilder sb, String label, String value) {
+        if (value != null && !value.isBlank()) sb.append(label).append(": ").append(value.trim()).append('\n');
+    }
+
+    private static String hhmm(java.time.LocalTime t) {
+        return t == null ? "?" : "%02d:%02d".formatted(t.getHour(), t.getMinute());
+    }
+
+    /** 100000 → "100.000đ"; null → chưa có giá. */
+    static String money(BigDecimal v) {
+        if (v == null) return "chưa có giá";
+        return String.format(Locale.ROOT, "%,d", v.longValue()).replace(',', '.') + "đ";
+    }
+
+    /** Đọc JSON model trả về; hỏng định dạng thì dùng nguyên văn. Khoa không có trong danh sách → null. */
+    ChatReply parse(String content, List<SpecialtyOption> specialties) {
+        int start = content.indexOf('{');
+        int end = content.lastIndexOf('}');
+        if (start >= 0 && end > start) {
+            try {
+                JsonNode n = json.readTree(content.substring(start, end + 1));
+                String reply = n.path("reply").asText("").trim();
+                if (!reply.isEmpty()) {
+                    String want = n.path("specialty").asText("").trim();
+                    String specialty = specialties.stream().map(SpecialtyOption::name)
+                            .filter(s -> s.equalsIgnoreCase(want)).findFirst().orElse(null);
+                    return new ChatReply(reply, specialty, n.path("emergency").asBoolean(false));
+                }
+            } catch (Exception e) {
+                log.debug("AI trả JSON hỏng: {}", e.getMessage());
+            }
+        }
+        return new ChatReply(content.trim(), null, false);
+    }
+
+    static boolean hasRedFlag(String text) {
+        String s = Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replace('đ', 'd');
+        return RED_FLAGS.stream().anyMatch(s::contains);
+    }
+
+    /** Tối đa {@link #MAX_PER_IP} câu / {@link #WINDOW} mỗi IP; đếm trong bộ nhớ (cùng cách BookingRateLimiter). */
+    // ponytail: không giới hạn đồng thời toàn cục (mỗi request giữ thread tới 90 giây); đủ cho demo, mở công khai thì thêm semaphore
+    void checkRate(String ip) {
+        Instant now = clock.instant();
+        Instant cutoff = now.minus(WINDOW);
+        if (hits.size() > PURGE_AT) {
+            hits.entrySet().removeIf(e -> {
+                synchronized (e.getValue()) {
+                    return e.getValue().isEmpty() || !e.getValue().peekLast().isAfter(cutoff);
+                }
+            });
+        }
+        ArrayDeque<Instant> q = hits.computeIfAbsent(ip == null ? "?" : ip, k -> new ArrayDeque<>());
+        synchronized (q) {
+            while (!q.isEmpty() && !q.peekFirst().isAfter(cutoff)) q.pollFirst();
+            if (q.size() >= MAX_PER_IP) {
+                throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED",
+                        "Bạn hỏi quá nhanh, vui lòng chờ một lát rồi thử lại");
+            }
+            q.addLast(now);
+        }
+    }
+}

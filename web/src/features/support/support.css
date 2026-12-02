@@ -27,11 +27,19 @@
 .sc-avatar.is-visitor { background: var(--ms-chat-wall); color: var(--ms-ink-soft); font-size: 18px; }
 .sc-avatar.is-brand { background: var(--ms-on-primary); color: var(--ms-primary); font-size: 20px; }
 
+/* Trợ lý AI: nút ngay trên nút CSKH, khung chat đặt cao hơn để không che nút */
+.sc-fab.ai-fab { bottom: 88px; }
+.sc-panel.ai-panel { bottom: 156px; height: min(560px, calc(100vh - 188px)); }
+.ai-turn { display: flex; flex-direction: column; }
+.ai-alert { margin-top: 6px; }
+
 /* Màn hẹp: nút chat nhỏ, sát góc; bảng chat gần full màn hình */
 @media (max-width: 576px) {
   .sc-fab { right: 12px; bottom: 12px; }
   .sc-fab .ant-btn { width: 48px; height: 48px; font-size: 20px; }
   .sc-panel { left: 8px; right: 8px; width: auto; bottom: 72px; height: calc(100dvh - 88px); }
+  .sc-fab.ai-fab { bottom: 72px; }
+  .sc-panel.ai-panel { bottom: 132px; height: calc(100dvh - 148px); }
 }
 
 /* ---------- Tin nhắn (dùng chung) — bố cục kiểu ứng dụng nhắn tin ---------- */

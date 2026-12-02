@@ -49,6 +49,10 @@ app:
     ip-window-minutes: ${SUPPORT_IP_WINDOW_MINUTES:10}
     messages-per-minute: ${SUPPORT_MESSAGES_PER_MINUTE:10}
     streams-per-ip: ${SUPPORT_STREAMS_PER_IP:10}
+  # Trợ lý AI trang chủ: Ollama trong docker compose (API tương thích OpenAI)
+  ai:
+    base-url: ${AI_BASE_URL:http://localhost:11440/v1}
+    model: ${OLLAMA_MODEL:gemma4:e4b}
 
 management:
   endpoints:
