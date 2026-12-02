@@ -28,7 +28,7 @@ Luồng request, module boundary, settings: [`.claude/PROJECT/architecture.md`](
 
 ## Lệnh
 
-- Hạ tầng: `docker compose up -d` (Postgres :5435, Redis :6390, MinIO :9010 / console :9011)
+- Hạ tầng: `docker compose up -d` (Postgres :5435, Redis :6390, MinIO :9010 / console :9011, Ollama :11440 — lần đầu tải model ~6,6 GB)
 - Backend trên máy (cần JDK 21): `powershell -File scripts\run-backend.ps1` (nạp `.env` rồi `mvnw spring-boot:run`)
 - Web: `npm run dev` trong `web/` (:5175, proxy `/api` → :8085); kiểm kiểu: `npm run typecheck`
 - VS Code: Run and Debug → **Run Full Stack**
