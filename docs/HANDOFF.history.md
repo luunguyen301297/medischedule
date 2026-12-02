@@ -1558,3 +1558,36 @@ V26 đã bỏ cột patient.relation, mỗi tài khoản tối đa 1 hồ sơ (u
 
 - dev+qa (Solo, C-nhỏ): thêm `resources/ai/symptom-guide.md` + `AiChatService.symptomGuide` + prompt mới (lý do, mức khẩn, dấu hiệu cấp cứu, hỏi lại khi mơ hồ, emergency chỉ khi ĐANG nguy hiểm). Unit 10/10. Eval 22 câu: trước 19/22 (2 báo cấp cứu nhầm, "tôi bị mệt" đoán bừa) → 21/22 (còn 1 ca hỏi lại tuổi thay vì chọn Nội tổng quát — chấp nhận). Thời gian ~16 s/câu (trước ~12 s) do câu trả lời dài hơn.
 - review vòng 1: REQUEST CHANGES (Major: trẻ < 3 tháng sốt đang xếp "khám hôm nay"). Đã sửa: thêm mức "Cấp cứu ngay" trong guide + prompt; từ khoá cứng mất thị lực đột ngột; bỏ 2 cụm Tim mạch trùng red flag. Unit 10/10. Eval 24 câu (thêm 2 ca cấp cứu): 24/24, ~15 s/câu. Nit để lại: so tên khoa chưa chuẩn hoá NFC, chưa test CRLF.
+
+---
+
+### D — Gộp Spring context dùng chung cho test tích hợp (CI too many clients) (`ci-shared-context`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| tl-review | 0p | 0p | 0p |
+| dev | 6p | 0p | 6p |
+| **Cộng** | 7p | 0p | 7p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/ci-shared-context-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ci-shared-context-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ci-shared-context.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ci-shared-context-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ci-shared-context-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ci-shared-context-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+- tl-review (inline, APPROVED): Nguyên nhân CI "too many clients": 12 lớp *IntegrationTest mỗi lớp tự khai báo `@DynamicPropertySource qaDatabaseOnly` → key cache context khác nhau → 12 context × Hikari 10 = 120 > max_connections 100. Kế hoạch: lớp cha trừu tượng `vn.medischedule.QaIntegrationTest` giữ một bản `qaDatabaseOnly` (giữ nguyên guard DB qa_*); 12 lớp `extends` nó, xoá bản sao. Annotation `@SpringBootTest/@AutoConfigureMockMvc/properties/@MockBean` giữ ở lớp con → 8 lớp cấu hình giống nhau dùng chung 1 context; còn 4 context riêng (ClinicCatalog props, StaffDocument RANDOM_PORT+props, PatientArea @MockBean, SupportChatStream RANDOM_PORT+props) → 5 context ≈ 50 kết nối. Rủi ro: trạng thái bộ nhớ dùng chung — BookingRateLimiter đã được clear trong @BeforeEach, SupportChat dùng IP riêng mỗi ca. Không đổi code sản phẩm. Kiểm: chạy cả `*IntegrationTest` trên qa_ trước/sau.
+- dev+qa: thêm `QaIntegrationTest`, 12 lớp extends (−167 dòng bản sao). Chạy cả `*IntegrationTest` trên qa_ci_shared_context: trước 53 lỗi too many clients (PatientArea 19, SupportChat 27, SupportChatStream 7) → sau 160/160 xanh, 0 dòng "too many clients"; các lớp nhỏ nhanh hơn (Appointment 10,6 s → 1,8 s).

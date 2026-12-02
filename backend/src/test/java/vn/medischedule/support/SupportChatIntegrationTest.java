@@ -10,11 +10,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import vn.medischedule.QaIntegrationTest;
 import vn.medischedule.auth.domain.RoleCode;
 import vn.medischedule.auth.domain.User;
 import vn.medischedule.auth.security.JwtService;
@@ -42,7 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-class SupportChatIntegrationTest {
+class SupportChatIntegrationTest extends QaIntegrationTest {
 
     private static final AtomicInteger IP = new AtomicInteger(1);
 
@@ -64,17 +63,6 @@ class SupportChatIntegrationTest {
     Long supportBId;
     Long patientId;
     User patientUser;
-
-    @DynamicPropertySource
-    static void qaDatabaseOnly(DynamicPropertyRegistry registry) {
-        String url = System.getenv("DB_URL");
-        if (url == null || System.getenv("SPRING_FLYWAY_URL") != null
-                || !url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1)(:\\d+)?/qa_\\w+(\\?.*)?")) {
-            throw new IllegalStateException("Test tích hợp chỉ chạy trên DB qa_*. Dùng lệnh INTEGRATION_TEST_COMMAND "
-                    + "trong .claude/PROJECT/stack-and-commands.md");
-        }
-        registry.add("spring.datasource.url", () -> url);
-    }
 
     @BeforeEach
     void setUp() {

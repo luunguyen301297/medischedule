@@ -44,3 +44,4 @@
 {"task": "ai-chat", "flow": "C", "closed": "2026-12-02T13:53:28+07:00", "phases": {"ba": {"wall": 54, "wait": 0}, "dev": {"wall": 520, "wait": 0}}}
 {"task": "ai-clinic-info", "flow": "C-nho", "closed": "2026-12-02T14:06:57+07:00", "phases": {"dev": {"wall": 183, "wait": 0}}}
 {"task": "ai-symptom-guide", "flow": "C-nho", "closed": "2026-12-02T14:43:55+07:00", "phases": {"dev": {"wall": 2079, "wait": 0}}}
+{"task": "ci-shared-context", "flow": "D", "closed": "2026-12-02T15:00:43+07:00", "phases": {"tl-review": {"wall": 39, "wait": 0}, "dev": {"wall": 415, "wait": 0}}}

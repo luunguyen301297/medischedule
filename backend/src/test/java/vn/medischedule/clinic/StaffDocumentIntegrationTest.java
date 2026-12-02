@@ -18,10 +18,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import vn.medischedule.QaIntegrationTest;
 import vn.medischedule.common.config.AppProperties;
 
 import java.io.ByteArrayOutputStream;
@@ -52,7 +51,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         "app.admin.password=" + StaffDocumentIntegrationTest.ADMIN_PASSWORD
 })
 @AutoConfigureMockMvc
-class StaffDocumentIntegrationTest {
+class StaffDocumentIntegrationTest extends QaIntegrationTest {
 
     static final String ADMIN_PASSWORD = "qa-admin@123";
     private static final String DEMO_PASSWORD = "demo@123";
@@ -64,17 +63,6 @@ class StaffDocumentIntegrationTest {
     @Autowired MinioClient minio;
     @Autowired AppProperties props;
     @LocalServerPort int port;
-
-    @DynamicPropertySource
-    static void qaDatabaseOnly(DynamicPropertyRegistry registry) {
-        String url = System.getenv("DB_URL");
-        if (url == null || System.getenv("SPRING_FLYWAY_URL") != null
-                || !url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1)(:\\d+)?/qa_\\w+(\\?.*)?")) {
-            throw new IllegalStateException("Test tích hợp chỉ chạy trên DB qa_*. Dùng lệnh INTEGRATION_TEST_COMMAND "
-                    + "trong .claude/PROJECT/stack-and-commands.md");
-        }
-        registry.add("spring.datasource.url", () -> url);
-    }
 
     private String admin;
     private long adminId;
