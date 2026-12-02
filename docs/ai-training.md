@@ -15,6 +15,7 @@ trợ lý này, mức 1 gần như luôn đủ; chỉ lên mức sau khi bộ đ
 | Muốn AI... | Sửa ở đâu | Hiệu lực |
 |---|---|---|
 | Chọn khoa đúng hơn, thêm triệu chứng, đổi mức độ khẩn, khi nào hỏi lại | `backend/src/main/resources/ai/symptom-guide.md` (Markdown thường) | Khởi động lại backend |
+| Xem ảnh da tốt hơn: khung trả lời, câu mẫu, thuật ngữ, bảng hình ảnh → khả năng thường gặp | `backend/src/main/resources/ai/image-guide.md` (chỉ gửi kèm khi khách có ảnh) | Khởi động lại backend |
 | Biết giá, bác sĩ, giờ làm việc, địa chỉ mới | Trang quản trị: bảng giá, nhân sự, `/admin/homepage` | Ngay (đọc DB mỗi câu hỏi) |
 | Đổi giọng văn, độ dài, quy tắc chung | `systemPrompt` trong `backend/src/main/java/vn/medischedule/ai/service/AiChatService.java` | Khởi động lại backend |
 | Bắt thêm dấu hiệu cấp cứu chắc chắn, không phụ thuộc model | `RED_FLAGS` trong cùng file (viết không dấu) | Khởi động lại backend |
@@ -26,8 +27,9 @@ Quy trình mỗi lần sửa:
 3. Khởi động lại backend, chạy `python scripts/ai_eval.py` (cần backend :8085 và Ollama). Câu mới phải đúng, câu cũ
    không được sai đi. Model có tính ngẫu nhiên: lệch 1–2 câu giữa các lần chạy là bình thường, chạy lại để chắc.
 
-Giới hạn: prompt càng dài thì câu đầu sau khi khởi động càng chậm. Hiện prompt khoảng 1.200 token, model được cấu hình
-đọc tối đa 4.096 token (gồm cả lịch sử chat), nên còn chỗ cho vài trang nữa. Dài hơn thì chuyển sang mức 2.
+Giới hạn: prompt càng dài thì câu đầu sau khi khởi động càng chậm (CPU phải đọc lại cả prompt). Ollama được cấu hình
+đọc tối đa 8.192 token (`OLLAMA_CONTEXT_LENGTH` trong `docker-compose.yml`), gồm prompt, ảnh và lịch sử chat; câu có
+ảnh hiện dùng khoảng 3.700 token. Dài hơn nữa thì chuyển sang mức 2.
 
 ## Mức 2 — kho kiến thức (RAG)
 
@@ -64,7 +66,9 @@ mức 3.
 
 - **Văn bản (mức 1):** mục "Da liễu chi tiết" trong `symptom-guide.md` — nhóm triệu chứng, dấu hiệu cần khám sớm / cấp
   cứu, ca dễ nhầm với khoa khác. Bộ đo có nhóm câu da liễu riêng.
-- **Ảnh:** model `gemma4:e4b` đọc được ảnh. Ảnh da chỉ dùng để mô tả và gợi ý mức độ khẩn, **không chẩn đoán**; bác sĩ
+- **Ảnh:** model `gemma4:e4b` đọc được ảnh. Hướng dẫn xem ảnh ở `ai/image-guide.md`: AI mô tả, nêu 2–3 khả năng thường
+  gặp kèm câu "chỉ là khả năng, bác sĩ cần khám để kết luận", hỏi thêm, dặn chăm sóc không dùng thuốc; không khẳng định
+  bệnh, không kê thuốc. Thử nhanh bằng ảnh thật trước/sau khi sửa. Bác sĩ
   da liễu phải xem lại. DB đã có bảng `ai_analysis` (ảnh ở MinIO, cột đồng ý xử lý dữ liệu, bác sĩ duyệt) cho phần này.
   Muốn AI nhận diện tổn thương da tốt hơn mức mô tả chung thì cần mức 3 với bộ ảnh đã được bác sĩ gán nhãn, hoặc một
   model phân loại ảnh da riêng.

@@ -50,3 +50,4 @@
 {"task": "ai-chat-stream", "flow": "C", "closed": "2026-12-02T15:45:59+07:00", "phases": {"ba": {"wall": 11, "wait": 0}, "dev": {"wall": 1098, "wait": 0}}}
 {"task": "ai-derm-guide", "flow": "C-nho", "closed": "2026-12-02T16:31:15+07:00", "phases": {"dev": {"wall": 1781, "wait": 0}}}
 {"task": "ai-derm-image", "flow": "C", "closed": "2026-12-02T16:42:52+07:00", "phases": {"ba": {"wall": 87, "wait": 0}, "dev": {"wall": 1726, "wait": 0}}}
+{"task": "ai-derm-image-answer", "flow": "C-nho", "closed": "2026-12-02T17:39:51+07:00", "phases": {"dev": {"wall": 3117, "wait": 0}}}

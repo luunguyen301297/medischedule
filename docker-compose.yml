@@ -74,6 +74,7 @@ services:
     restart: unless-stopped
     environment:
       OLLAMA_KEEP_ALIVE: 24h # giữ model trong RAM, tránh nạp lại mỗi lần gọi khi demo
+      OLLAMA_CONTEXT_LENGTH: 8192 # prompt + hướng dẫn xem ảnh + ảnh ~3.700 token, mặc định 4096 dễ tràn khi có lịch sử chat
     ports:
       - "${OLLAMA_PORT:-11440}:11434"
     volumes:

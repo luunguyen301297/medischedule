@@ -1745,3 +1745,33 @@ V26 đã bỏ cột patient.relation, mỗi tài khoản tối đa 1 hồ sơ (u
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
 - tl-review inline APPROVED: thiết kế § Thiết kế ảnh da liễu trong docs/tasks/ai-chat-ba-spec.md; không schema mới, không lưu ảnh; dùng chung rate limit.
 - dev+qa+review (Solo): ảnh da liễu trong khung AI (đồng ý 1 lần, thu nhỏ 768 px, không lưu), backend imageDataUrl (≤1,5 MB, magic bytes), content nhiều phần gửi Ollama, prompt Nhiệm vụ 3; read timeout 90→180 s, stream 240 s (câu đầu có ảnh sau khởi động ~60 s, trước 503). Đo: ảnh ≤512 px model không nhận → giữ 768. Unit 13/13; API + UI chạy thật đạt. Review LGTM; đã làm 2 nit (nền trắng PNG, rate limit trước decode). Kèm yêu cầu UI trong lúc làm: nút rung + vòng viền mỗi 2 s (không box-shadow), nút AI viền 3 px + icon xanh, icon 2 nút đậm hơn.
+
+---
+
+### C-nho — Câu trả lời ảnh da liễu tốt hơn (`ai-derm-image-answer`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-02).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 51p | 0p | 51p |
+| **Cộng** | 51p | 0p | 51p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/ai-derm-image-answer-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-derm-image-answer-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ai-derm-image-answer.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-derm-image-answer-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-derm-image-answer-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-derm-image-answer-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+- dev+qa+review (Solo, C-nhỏ): image-guide.md (khung 5 phần, câu mẫu ca nhẹ, thuật ngữ, bảng hình ảnh→khả năng, zona khám hôm nay/mai) chỉ ghép khi có ảnh (prompt có ảnh ~3.700 token → tách để câu chữ gọn); OLLAMA_CONTEXT_LENGTH 8192 (RAM 4,4/7,6 GB); làm nóng khi khởi động (135 s nền, câu đầu sau đó 16 s thay vì 503); thẻ thiếu → suy khoa nếu câu trả lời nhắc đúng 1 khoa; red flag bong da diện rộng. Unit 14/14. Ảnh thật: từ 'xin lỗi... nốt đỏ' → mô tả dát đỏ + sẩn, nêu viêm da tiếp xúc / trứng cá đỏ / mụn viêm, hỏi thêm, dặn chăm sóc, mức khẩn; ảnh vòng tròn → nấm da. Bộ 34 câu chữ: 33/34 (câu sai bong da sau thuốc — đã thêm từ khoá, kiểm lại → cấp cứu). Còn hạn chế: model vẫn hỏi lại 'bao lâu' khi khách đã nói. Review: 1 Major (mức khẩn zona) đã sửa + nit.

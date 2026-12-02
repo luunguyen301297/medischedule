@@ -29,8 +29,9 @@ phòng khám; triệu chứng nguy hiểm thì luôn được khuyên đi cấp 
 - AC-12 (task ai-derm-image): khung AI có nút "Gửi ảnh da". Chọn ảnh JPG/PNG/WebP → lần đầu mỗi phiên trang hỏi đồng ý
   ("ảnh chỉ dùng để AI xem, không được lưu") → ảnh thu nhỏ hiện trên ô nhập, bỏ được → khách gõ thêm mô tả (vị trí, bao
   lâu, ngứa hay đau) rồi gửi. Ảnh hiện trong bong bóng của khách.
-- AC-13: AI mô tả những gì thấy (màu, hình dạng, vị trí, kích thước ước lượng), gợi ý khoa + mức độ khẩn, nói rõ không
-  chẩn đoán qua ảnh. Ảnh không phải da / quá mờ → nói không xem được, mời mô tả bằng chữ. Dấu hiệu cấp cứu vẫn cảnh báo.
+- AC-13: AI mô tả những gì thấy (vị trí, màu, dạng tổn thương, phân bố, ranh giới), nêu 2–3 khả năng thường gặp kèm
+  câu "chỉ là khả năng, bác sĩ cần khám để kết luận" (PO duyệt 2026-12-02), hỏi thêm điều khách chưa kể, dặn chăm sóc
+  không dùng thuốc, rồi gợi ý khoa + mức độ khẩn. Không mở đầu bằng xin lỗi, không khẳng định bệnh, không kê thuốc. Ảnh không phải da / quá mờ → nói không xem được, mời mô tả bằng chữ. Dấu hiệu cấp cứu vẫn cảnh báo.
 - AC-14: ảnh không lưu ở server (không DB, không MinIO, không ghi log), chỉ gửi kèm câu hỏi đó; câu sau không gửi lại ảnh
   cũ. Tải lại trang là mất.
 - AC-15: ảnh gốc tối đa 10 MB; trình duyệt thu nhỏ còn cạnh dài 768 px JPEG trước khi gửi. Sai định dạng / quá lớn → báo

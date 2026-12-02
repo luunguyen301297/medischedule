@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -70,7 +72,8 @@ public class AiChatService {
             "yeu liet", "liet nua nguoi", "liet tay", "liet chan", "meo mieng", "noi ngong", "non ra mau", "ho ra mau",
             "chay mau nhieu", "tu sat", "muon chet", "soc phan ve", "dot quy", "dau tim", "nhoi mau",
             "mat thi luc", "nhin mo dot ngot", "dot ngot nhin mo", "tu nhien nhin mo", "dot nhien nhin mo",
-            "mu dot ngot", "khong nhin thay gi");
+            "mu dot ngot", "khong nhin thay gi",
+            "bong troc tung mang", "bong troc dien rong", "bong da dien rong", "phong rop toan than", "phong rop khap nguoi");
 
     /** Ảnh sau khi trình duyệt thu nhỏ (~768 px JPEG) thường 100-300 KB; chặn ảnh gốc gửi thẳng. */
     static final int MAX_IMAGE_BYTES = 1_500_000;
@@ -87,6 +90,8 @@ public class AiChatService {
     private final String model;
     /** Nội dung resources/ai/symptom-guide.md (đọc một lần lúc khởi động). */
     private final String symptomGuide;
+    /** Nội dung resources/ai/image-guide.md, chỉ ghép vào prompt khi khách gửi kèm ảnh. */
+    private final String imageGuide;
     private final Map<String, ArrayDeque<Instant>> hits = new ConcurrentHashMap<>();
 
     /** Đổi được trong test. */
@@ -107,11 +112,22 @@ public class AiChatService {
         rf.setConnectTimeout(Duration.ofSeconds(3));
         rf.setReadTimeout(Duration.ofSeconds(180)); // CPU, lần đầu: nạp model + đọc prompt + xử lý ảnh (~11 s) có thể quá 90 s
         this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(rf).build();
+        this.symptomGuide = resource("ai/symptom-guide.md");
+        this.imageGuide = withoutComments(resource("ai/image-guide.md"));
+    }
+
+    private static String resource(String path) {
         try {
-            this.symptomGuide = new ClassPathResource("ai/symptom-guide.md").getContentAsString(StandardCharsets.UTF_8);
+            return new ClassPathResource(path).getContentAsString(StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new UncheckedIOException("Thiếu resources/ai/symptom-guide.md", e);
+            throw new UncheckedIOException("Thiếu resources/" + path, e);
         }
+    }
+
+    /** Bỏ dòng ghi chú "# ..." (giữ tiêu đề "## ..."). */
+    static String withoutComments(String raw) {
+        return raw.lines().filter(l -> !(l.strip().startsWith("#") && !l.strip().startsWith("##")))
+                .collect(Collectors.joining("\n")).strip();
     }
 
     /** Một lượt hỏi đã qua kiểm tra: request gửi Ollama + dữ liệu để đọc thẻ cuối câu trả lời. */
@@ -130,8 +146,11 @@ public class AiChatService {
         String imageUrl = image == null || image.isBlank() ? null : imageDataUrl(image);
         List<SpecialtyOption> specialties = catalog.activeSpecialtyOptions();
         List<Map<String, Object>> msgs = new ArrayList<>();
-        msgs.add(Map.of("role", "system",
-                "content", systemPrompt(specialties, symptomGuide(symptomGuide, specialties), clinicInfo())));
+        String system = systemPrompt(specialties, symptomGuide(symptomGuide, specialties), clinicInfo());
+        // Hướng dẫn xem ảnh chỉ gửi khi có ảnh: gửi cả cho câu chữ thì prompt gần chạm giới hạn 4096 token và câu đầu
+        // sau khởi động quá read timeout trên CPU
+        if (imageUrl != null) system += "\n\n" + imageGuide;
+        msgs.add(Map.of("role", "system", "content", system));
         for (int i = 0; i < messages.size(); i++) {
             ChatMessage m = messages.get(i);
             Object content = imageUrl != null && i == messages.size() - 1
@@ -171,6 +190,31 @@ public class AiChatService {
         if (b.length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
                 && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P') return "image/webp";
         return null;
+    }
+
+    /**
+     * Làm nóng khi backend khởi động: gửi sẵn system prompt để Ollama nạp model và cache prompt. Không có bước này, câu
+     * hỏi đầu tiên trên CPU phải chờ nạp model + đọc ~2.500 token prompt, có thể quá read timeout. Lỗi (Ollama chưa
+     * bật...) chỉ ghi log; chạy trên virtual thread nên không làm chậm khởi động.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void warmUp() {
+        Thread.ofVirtual().name("ai-warmup").start(() -> {
+            try {
+                List<SpecialtyOption> specialties = catalog.activeSpecialtyOptions();
+                String system = systemPrompt(specialties, symptomGuide(symptomGuide, specialties), clinicInfo());
+                Map<String, Object> req = Map.of("model", model, "max_tokens", 1, "stream", false,
+                        "reasoning_effort", "none",
+                        "messages", List.of(Map.of("role", "system", "content", system),
+                                Map.of("role", "user", "content", "Xin chào")));
+                long t0 = System.nanoTime();
+                http.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON).body(req).retrieve()
+                        .toBodilessEntity();
+                log.info("Đã làm nóng trợ lý AI ({} s)", (System.nanoTime() - t0) / 1_000_000_000);
+            } catch (RuntimeException e) {
+                log.info("Bỏ qua làm nóng trợ lý AI: {}", e.getMessage());
+            }
+        });
     }
 
     public ChatReply chat(List<ChatMessage> messages, String image, String ip) {
@@ -265,11 +309,8 @@ public class AiChatService {
                 - Chỉ khi triệu chứng quá mơ hồ (theo mục "Khi nào hỏi lại") thì hỏi lại đúng một câu, KHOA: KHONG.
                 Nhiệm vụ 2 — câu hỏi về phòng khám (địa chỉ, giờ, ca khám, giá, bác sĩ): CHỈ dựa vào "Thông tin phòng khám";
                 không có thì nói không rõ và mời gọi hotline. Không bịa giá hay tên bác sĩ.
-                Nhiệm vụ 3 — khách gửi kèm ảnh: mô tả ngắn những gì nhìn thấy (màu, hình dạng, vị trí, kích thước ước lượng),
-                nói rõ AI không chẩn đoán qua ảnh, rồi gợi ý khoa và mức độ khẩn như Nhiệm vụ 1 (vùng da → Da liễu, trẻ em →
-                Nhi). Ảnh không phải vùng da / cơ thể, hoặc quá mờ, thì nói không xem được và mời mô tả bằng chữ, KHOA: KHONG.
 
-                Không chẩn đoán bệnh, không kê thuốc hay liều thuốc.
+                Không khẳng định chắc chắn khách mắc bệnh gì, không kê thuốc hay liều thuốc.
                 Khách ĐANG có dấu hiệu nguy hiểm (đau ngực dữ dội, khó thở, co giật, ngất, méo miệng / yếu nửa người, chảy máu
                 nhiều, hoặc các ca "Cấp cứu ngay" trong "Mức độ khẩn") thì CAP_CUU: CO, KHOA: KHONG và khuyên gọi 115 hoặc tới cơ sở cấp cứu gần nhất ngay.
                 Ca chỉ cần "khám trong hôm nay hoặc ngày mai", hay câu trả lời chỉ dặn "nếu nặng hơn thì đi cấp cứu", vẫn là
@@ -373,7 +414,14 @@ public class AiChatService {
     static ChatReply parse(String content, List<SpecialtyOption> specialties) {
         String reply = visiblePart(content).strip();
         Matcher m = TAG.matcher(content);
-        if (!m.find()) return new ChatReply(reply, null, false);
+        if (!m.find()) {
+            // Model nhỏ đôi khi quên dòng thẻ: câu trả lời nhắc đúng MỘT khoa đang hoạt động thì dùng khoa đó; nhắc nhiều
+            // khoa thì không đoán. Cấp cứu vẫn có từ khoá cứng trong finish().
+            String lower = reply.toLowerCase(Locale.ROOT);
+            List<String> named = specialties.stream().map(SpecialtyOption::name)
+                    .filter(n -> lower.contains(n.toLowerCase(Locale.ROOT))).toList();
+            return new ChatReply(reply, named.size() == 1 ? named.get(0) : null, false);
+        }
         String want = m.group(1).strip();
         String specialty = specialties.stream().map(SpecialtyOption::name)
                 .filter(n -> n.equalsIgnoreCase(want)).findFirst().orElse(null);

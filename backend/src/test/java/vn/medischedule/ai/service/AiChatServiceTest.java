@@ -43,11 +43,14 @@ class AiChatServiceTest {
     }
 
     @Test
-    void parse_withoutOrBrokenTag_keepsTextWithoutSuggestion() {
+    void parse_withoutOrBrokenTag_guessesOnlyWhenExactlyOneSpecialtyNamed() {
         assertThat(AiChatService.parse("  Xin chào, tôi giúp gì được?  ", SPECIALTIES))
                 .isEqualTo(new ChatReply("Xin chào, tôi giúp gì được?", null, false));
         assertThat(AiChatService.parse("Khám Da liễu nhé. [[KHOA: Da liễu", SPECIALTIES))
-                .isEqualTo(new ChatReply("Khám Da liễu nhé.", null, false));
+                .isEqualTo(new ChatReply("Khám Da liễu nhé.", "Da liễu", false));
+        assertThat(AiChatService.parse("Bạn nên đưa bé khám tại khoa tim mạch hôm nay.", SPECIALTIES).specialty())
+                .isEqualTo("Tim mạch");
+        assertThat(AiChatService.parse("Có thể khám Tim mạch hoặc Da liễu.", SPECIALTIES).specialty()).isNull();
     }
 
     @Test
@@ -64,6 +67,8 @@ class AiChatServiceTest {
         assertThat(AiChatService.hasRedFlag("con toi bi co giat")).isTrue();
         assertThat(AiChatService.hasRedFlag("Mắt phải tự nhiên nhìn mờ hẳn từ sáng nay")).isTrue();
         assertThat(AiChatService.hasRedFlag("Nhìn mờ, nhìn xa không rõ")).isFalse();
+        assertThat(AiChatService.hasRedFlag("Da phồng rộp, bong tróc từng mảng lớn sau khi uống thuốc")).isTrue();
+        assertThat(AiChatService.hasRedFlag("Da đầu bong vảy trắng")).isFalse();
         assertThat(AiChatService.hasRedFlag("Liệt kê giúp tôi các khoa")).isFalse();
         assertThat(AiChatService.hasRedFlag("Uống thuốc từ từ được không")).isFalse();
         assertThat(AiChatService.hasRedFlag("Tôi bị nổi mẩn ngứa")).isFalse();
@@ -96,6 +101,15 @@ class AiChatServiceTest {
         big[0] = (byte) 0xFF; big[1] = (byte) 0xD8; big[2] = (byte) 0xFF;
         assertThatThrownBy(() -> AiChatService.imageDataUrl(Base64.getEncoder().encodeToString(big)))
                 .isInstanceOfSatisfying(ApiException.class, e -> assertThat(e.getCode()).isEqualTo("IMAGE_TOO_LARGE"));
+    }
+
+    @Test
+    void imageGuide_realFileDropsCommentsKeepsSections() throws Exception {
+        String raw = new org.springframework.core.io.ClassPathResource("ai/image-guide.md")
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        String g = AiChatService.withoutComments(raw);
+        assertThat(g).startsWith("## Nhiệm vụ 3").contains("Hình ảnh → khả năng thường gặp", "[[KHOA: Da liễu")
+                .doesNotContain("Sửa xong khởi động lại backend");
     }
 
     @Test

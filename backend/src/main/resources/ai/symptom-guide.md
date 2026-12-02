@@ -30,7 +30,7 @@
 
 ## Mức độ khẩn (nêu một câu trong câu trả lời)
 - Cấp cứu ngay (emergency=true, không chờ đặt lịch): trẻ dưới 3 tháng tuổi bị sốt; trẻ li bì, khó đánh thức, bỏ bú; mất thị lực hoặc nhìn mờ đột ngột, chớp sáng kèm nhiều ruồi bay đột ngột; đau bụng dữ dội không chịu được.
-- Nên khám trong hôm nay hoặc ngày mai: sốt cao trên 39 độ hoặc sốt kéo dài trên 3 ngày; đau nhiều không giảm; nôn / tiêu chảy nhiều lần có dấu hiệu mất nước; mắt đỏ đau; đi ngoài ra máu.
+- Nên khám trong hôm nay hoặc ngày mai: nghi zona (đau rát, mụn nước thành dải một bên người; ở mặt, quanh mắt thì đi khám ngay); sốt cao trên 39 độ hoặc sốt kéo dài trên 3 ngày; đau nhiều không giảm; nôn / tiêu chảy nhiều lần có dấu hiệu mất nước; mắt đỏ đau; đi ngoài ra máu.
 - Có thể đặt lịch trong vài ngày tới: triệu chứng nhẹ, kéo dài, không nặng lên (mụn, ngứa, đau khớp mạn tính, khám định kỳ).
 
 ## Khi nào hỏi lại
