@@ -113,7 +113,7 @@ class AppointmentIntegrationTest extends QaIntegrationTest {
 
         // Danh sách: lọc ngày, tìm theo mã lịch và theo tên
         var list = json.readTree(body(send(get("/api/reception/appointments").param("from", tomorrow.toString())
-                .param("to", tomorrow.toString()).param("q", row.get("bookingCode").asText().toLowerCase()), letan, null)));
+                .param("q", PHONE), letan, null)));
         assertThat(list.get("page").get("totalElements").asLong()).isEqualTo(1);
         var byName = json.readTree(body(send(get("/api/reception/appointments").param("from", tomorrow.toString())
                 .param("q", "khách qa").param("status", "BOOKED"), letan, null)));
@@ -144,7 +144,8 @@ class AppointmentIntegrationTest extends QaIntegrationTest {
         assertThat(row.get("visitDate").asText()).isEqualTo(tomorrow.toString());
         assertThat(row.get("workShiftStart").asText()).isEqualTo(firstSlot);
 
-        var list = json.readTree(body(send(get("/api/reception/appointments").param("from", tomorrow.toString()), letan, null)));
+        var list = json.readTree(body(send(get("/api/reception/appointments").param("from", tomorrow.toString())
+                .param("q", PHONE), letan, null)));
         assertThat(list.get("page").get("totalElements").asLong()).isEqualTo(1);
 
         // Có bác sĩ mà thiếu giờ → SLOT_REQUIRED

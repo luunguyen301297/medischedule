@@ -6,16 +6,15 @@ import { LandingLayout } from '@/features/landing'
 import { tokenStore } from '@/shared/api/http'
 import UserMenu from './UserMenu'
 
-/** Trang sau đăng nhập. Bệnh nhân: trang chủ kèm đặt lịch cho mình; vai trò khác: trang tạm hiện người dùng. */
+/** Trang sau đăng nhập. Bệnh nhân xem trang chủ; nhân viên được chuyển vào khu của vai trò. */
 export default function HomePage() {
   const navigate = useNavigate()
   const { data: me, isLoading } = useQuery({ queryKey: ['me'], queryFn: authApi.me })
 
-  // Quản trị viên không dùng trang này: vào thẳng khu quản trị
   if (me?.role === 'ADMIN') return <Navigate to="/admin" replace />
-  // Lễ tân làm việc ở menu Lịch hẹn của khu quản trị
   if (me?.role === 'RECEPTIONIST') return <Navigate to="/admin/bookings" replace />
-  // CSKH chỉ làm ở trang Chat CSKH (AC-14)
+  if (me?.role === 'PHARMACIST') return <Navigate to="/admin/pharmacy" replace />
+  // CSKH chỉ làm ở trang Chat CSKH
   if (me?.role === 'SUPPORT') return <Navigate to="/admin/support" replace />
 
   const logout = () => {

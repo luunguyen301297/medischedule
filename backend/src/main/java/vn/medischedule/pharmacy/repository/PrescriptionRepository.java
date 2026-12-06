@@ -1,6 +1,8 @@
 package vn.medischedule.pharmacy.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.medischedule.pharmacy.domain.Prescription;
@@ -14,6 +16,11 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
 
     /** Mỗi lượt khám tối đa một đơn (prescription.appointment_id UNIQUE). */
     Optional<Prescription> findByAppointmentId(Long appointmentId);
+
+    /** Khóa đơn thuốc bằng lock ghi để đảm bảo không có sự thay đổi đồng thời. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Prescription p where p.id = :id")
+    Optional<Prescription> lockById(@Param("id") Long id);
 
     /** Dòng thuốc của đơn kèm thuốc kê và thuốc thay thế trong một query (không N+1). */
     @Query("""
