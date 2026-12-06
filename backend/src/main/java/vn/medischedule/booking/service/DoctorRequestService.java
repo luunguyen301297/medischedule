@@ -176,7 +176,8 @@ public class DoctorRequestService {
         // Khi lễ tân tạo hồ sơ mới từ yêu cầu: dùng createAtReception thay vì findOrCreate tự gộp mù nếu lễ tân chủ đích tạo mới
         AppointmentRow created = appointments.createFromDoctorRequest(staffUserId,
                 new StaffBookingRequest(req.date(), req.workShiftId(), null, req.doctorUserId(), req.startTime(),
-                        req.phone(), req.patientId(), req.newPatient()));
+                        req.phone(), req.patientId(), req.newPatient(), r.getSymptoms()),
+                r.getBookerUserId());
         r.setStatus(DoctorRequest.Status.SCHEDULED);
         r.setAppointmentId(created.id());
         r.setHandledByUserId(staffUserId);

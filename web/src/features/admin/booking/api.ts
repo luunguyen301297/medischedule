@@ -55,6 +55,7 @@ export interface AppointmentRow {
   createdByName: string | null
   cancelReason: string | null
   createdAt: string
+  symptoms: string | null
   /** Số lần bệnh nhân đã tự đổi lịch (0–2) */
   rescheduleCount: number
 }
@@ -84,6 +85,7 @@ export interface StaffBookingRequest {
   phone: string
   patientId?: number
   newPatient?: NewPatient
+  symptoms?: string | null
 }
 
 export interface Slot { /** "HH:mm:ss" */ time: string; available: boolean }

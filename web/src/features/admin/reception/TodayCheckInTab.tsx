@@ -129,6 +129,7 @@ export default function TodayCheckInTab() {
             )}
           </div>
           <div className="appt-sub">{a.phone} · {a.patientCode ?? 'Chưa có hồ sơ'}</div>
+          {a.symptoms && <div className="appt-sub rcp-symptoms">Triệu chứng: {a.symptoms}</div>}
         </div>
       ),
     },
@@ -209,7 +210,7 @@ export default function TodayCheckInTab() {
               }}
               aria-label={`Hủy ${a.bookingCode}`}
             >
-              {a.status === 'CHECKED_IN' ? 'Xin về' : 'Hủy'}
+              {a.status === 'CHECKED_IN' ? 'Hủy khám' : 'Hủy'}
             </Button>
           )}
         </div>
@@ -306,7 +307,7 @@ export default function TodayCheckInTab() {
         title={
           cancelling
             ? cancelling.status === 'CHECKED_IN'
-              ? `Hủy lượt khám (Khách xin về) · ${cancelling.bookingCode}`
+              ? `Hủy lượt khám · ${cancelling.bookingCode}`
               : `Hủy lịch hẹn · ${cancelling.bookingCode}`
             : ''
         }
@@ -332,13 +333,13 @@ export default function TodayCheckInTab() {
         >
           <Form.Item
             name="reason"
-            label="Lý do hủy / xin về"
+            label="Lý do hủy"
             rules={[
               { required: true, whitespace: true, message: 'Nhập lý do hủy' },
               { max: 255, message: 'Lý do tối đa 255 ký tự' },
             ]}
           >
-            <Input.TextArea id="rcp-cancel-reason" rows={3} maxLength={255} placeholder="Ví dụ: Khách có việc gấp xin về..." />
+            <Input.TextArea id="rcp-cancel-reason" rows={3} maxLength={255} placeholder="Ví dụ: Bệnh nhân có việc đột xuất, không tiếp tục chờ khám..." />
           </Form.Item>
         </Form>
       </Modal>

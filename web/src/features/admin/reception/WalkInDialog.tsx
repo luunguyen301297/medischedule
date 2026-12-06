@@ -15,6 +15,7 @@ interface FormValues extends PatientFieldsModel {
   specialtyId?: number
   doctorUserId?: number
   searchPhone?: string
+  symptoms?: string
 }
 
 interface Props {
@@ -104,6 +105,7 @@ export default function WalkInDialog({ open, onClose }: Props) {
         patientId: selectedProfile === 'NEW' ? undefined : selectedProfile,
         newPatient: selectedProfile === 'NEW' ? patientPayload : undefined,
         patientPatch: selectedProfile === 'NEW' ? undefined : patientPayload,
+        symptoms: v.symptoms?.trim() || undefined,
       })
     },
     onSuccess: (a) => {
@@ -296,6 +298,19 @@ export default function WalkInDialog({ open, onClose }: Props) {
           )}
 
           <PatientFormFields form={form} prefix="walkin-pt" hidePhone />
+          <Form.Item
+            name="symptoms"
+            label="Mô tả triệu chứng / Lý do khám (tùy chọn)"
+            rules={[{ max: 500, message: 'Mô tả triệu chứng tối đa 500 ký tự' }]}
+          >
+            <Input.TextArea
+              id="walkin-symptoms"
+              rows={2}
+              maxLength={500}
+              showCount
+              placeholder="Ví dụ: Đau bụng âm ỉ từ sáng, buồn nôn..."
+            />
+          </Form.Item>
         </section>
       </Form>
     </Modal>

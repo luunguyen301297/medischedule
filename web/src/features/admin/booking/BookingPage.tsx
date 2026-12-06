@@ -115,6 +115,7 @@ export default function BookingPage() {
           <b>{a.patientName}</b>
           {a.allergyNote && <Tag color="error" className="ws-tag">Dị ứng: {a.allergyNote}</Tag>}
           <div className="appt-sub">{a.phone} · {a.patientCode ?? 'Chưa có hồ sơ'}</div>
+          {a.symptoms && <div className="appt-sub booking-symptoms">Triệu chứng: {a.symptoms}</div>}
         </div>
       ),
     },
@@ -173,7 +174,7 @@ export default function BookingPage() {
             }}
             aria-label={`Hủy lịch ${a.bookingCode}`}
           >
-            {a.status === 'CHECKED_IN' ? 'Xin về' : 'Hủy'}
+            {a.status === 'CHECKED_IN' ? 'Hủy khám' : 'Hủy'}
           </Button>
         ),
     },
@@ -259,9 +260,15 @@ export default function BookingPage() {
       <BookingCreateDialog open={creating} onClose={() => setCreating(false)} />
 
       <Modal
-        title={cancelling ? `Hủy lịch ${cancelling.bookingCode}` : ''}
+        title={
+          cancelling
+            ? cancelling.status === 'CHECKED_IN'
+              ? `Hủy lượt khám · ${cancelling.bookingCode}`
+              : `Hủy lịch ${cancelling.bookingCode}`
+            : ''
+        }
         open={!!cancelling}
-        okText="Hủy lịch"
+        okText={cancelling?.status === 'CHECKED_IN' ? 'Xác nhận hủy khám' : 'Hủy lịch'}
         okButtonProps={{ danger: true, loading: cancel.isPending }}
         cancelText="Đóng"
         onCancel={() => setCancelling(null)}

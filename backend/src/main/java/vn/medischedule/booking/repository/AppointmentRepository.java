@@ -158,7 +158,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                    sp.id AS "specialtyId", sp.name AS "specialtyName", r.name AS "roomName",
                    ws.id AS "workShiftId", ws.name AS "workShiftName",
                    to_char(ws.start_time, 'HH24:MI') AS "workShiftStart",
-                   to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd"
+                   to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd",
+                   a.symptoms AS "symptoms"
             FROM appointment a
             JOIN patient p ON p.id = a.patient_id
             JOIN shift sh ON sh.id = a.shift_id
@@ -322,6 +323,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         String getWorkShiftName();
         String getWorkShiftStart();
         String getWorkShiftEnd();
+        String getSymptoms();
     }
 
     interface DoctorShiftCountView {

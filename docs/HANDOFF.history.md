@@ -1775,3 +1775,42 @@ V26 đã bỏ cột patient.relation, mỗi tài khoản tối đa 1 hồ sơ (u
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
 - dev+qa+review (Solo, C-nhỏ): image-guide.md (khung 5 phần, câu mẫu ca nhẹ, thuật ngữ, bảng hình ảnh→khả năng, zona khám hôm nay/mai) chỉ ghép khi có ảnh (prompt có ảnh ~3.700 token → tách để câu chữ gọn); OLLAMA_CONTEXT_LENGTH 8192 (RAM 4,4/7,6 GB); làm nóng khi khởi động (135 s nền, câu đầu sau đó 16 s thay vì 503); thẻ thiếu → suy khoa nếu câu trả lời nhắc đúng 1 khoa; red flag bong da diện rộng. Unit 14/14. Ảnh thật: từ 'xin lỗi... nốt đỏ' → mô tả dát đỏ + sẩn, nêu viêm da tiếp xúc / trứng cá đỏ / mụn viêm, hỏi thêm, dặn chăm sóc, mức khẩn; ảnh vòng tròn → nấm da. Bộ 34 câu chữ: 33/34 (câu sai bong da sau thuốc — đã thêm từ khoá, kiểm lại → cấp cứu). Còn hạn chế: model vẫn hỏi lại 'bao lâu' khi khách đã nói. Review: 1 Major (mức khẩn zona) đã sửa + nit.
+
+---
+
+### C-nho — Đồng bộ dữ liệu tiếp đón, triệu chứng và sửa lỗi thông báo đặt hộ (`reception-sync-and-fixes`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-06).
+
+Đồng bộ designationFee/symptoms/bookedByUserId từ doctor_request, thêm triệu chứng đặt hộ & vãng lai, sửa toast Invalid Date, đổi nhãn Hủy khám
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 5p | 0p | 5p |
+| code-review | 11p | 0p | 11p |
+| qa-run | 5p | 0p | 5p |
+| **Cộng** | 23p | 0p | 23p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/reception-sync-and-fixes-ba-spec.md |
+| Tech Design | ⬜ | docs/design/reception-sync-and-fixes-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-reception-sync-and-fixes.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/reception-sync-and-fixes-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/reception-sync-and-fixes-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/reception-sync-and-fixes-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+- dev+review+qa (Solo, C-nhỏ):
+  - Backend: sửa `AppointmentService.createFromDoctorRequest` gán `designationFee` theo khoa bác sĩ (`PriceListService.designationFee`), chép `symptoms` và `bookedByUserId` từ `DoctorRequest`; thêm nhận/lưu `symptoms` (tối đa 500 ký tự) khi nhân viên đặt hộ (`StaffBookingRequest`), tiếp nhận vãng lai (`WalkInRequest`) và trả `symptoms` trong `QueueItem` (`findQueueRows`).
+  - Frontend: thêm ô nhập triệu chứng ở `BookingCreateDialog` và `WalkInDialog`; hiển thị triệu chứng ở `BookingPage`, `TodayCheckInTab`, `ClinicQueueTab`; sửa lỗi toast `Invalid Date` khi đặt lịch hộ không chọn bác sĩ (`startAt == null`); đồng nhất nhãn `"Xin về"` thành `"Hủy khám"` trên 3 màn.
+  - Review độc lập (subagent `code-reviewer`): LGTM (0 Critical/Major), đã áp 2 Nit (bỏ ctor dư `QueueItem`, thêm `.booking-symptoms` giới hạn độ rộng cột & đồng nhất tiêu đề Modal hủy lượt khám).
+  - QA: `npm --prefix web run typecheck` sạch; 6 lớp JUnit Unit + Integration (`ReceptionDeskServiceTest`, `DoctorRequestServiceTest`, `AppointmentServiceTest`, `ReceptionDeskIntegrationTest`, `AppointmentIntegrationTest`, `DoctorRequestIntegrationTest`) xanh 100% trên `qa_reception_sync_and_fixes` (đã drop DB tạm); chạy thật Backend `:8085` + Frontend `:5175` + kiểm thử API/Chrome đạt.
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)

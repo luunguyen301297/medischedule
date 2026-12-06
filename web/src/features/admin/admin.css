@@ -156,6 +156,7 @@
 }
 .booking-form-row-2 { grid-template-columns: 1fr 1fr; }
 .booking-hint { margin: -4px 0 12px; color: var(--ms-ink-soft); font-size: 13.5px; }
+.booking-symptoms { max-width: 320px; white-space: pre-wrap; word-break: break-word; }
 .booking-existing { margin-bottom: 16px; }
 .booking-existing .booking-hint { margin: 0 0 8px; }
 

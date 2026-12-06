@@ -24,6 +24,7 @@ interface FormValues {
   phone?: string
   patientId?: number
   fullName?: string
+  symptoms?: string
 }
 
 const hm = (t: string) => t.slice(0, 5)
@@ -93,7 +94,10 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
   const create = useMutation({
     mutationFn: (body: StaffBookingRequest) => receptionApi.create(body),
     onSuccess: (a) => {
-      message.success(`Đã đặt lịch ${a.bookingCode} cho ${a.patientName}, ${dayjs(a.startAt).format('HH:mm DD/MM/YYYY')}`)
+      const when = a.startAt
+        ? dayjs(a.startAt).format('HH:mm DD/MM/YYYY')
+        : `${a.workShiftName ? `${a.workShiftName} ` : ''}${dayjs(a.visitDate).format('DD/MM/YYYY')}`
+      message.success(`Đã đặt lịch ${a.bookingCode} cho ${a.patientName}, ${when}`)
       qc.invalidateQueries({ queryKey: ['reception'] })
       close()
     },
@@ -156,6 +160,7 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
       newPatient: isNew
         ? { fullName: v.fullName!.trim() }
         : undefined,
+      symptoms: v.symptoms?.trim() || undefined,
     })
   }
 
@@ -355,6 +360,19 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
               />
             </div>
           )}
+          <Form.Item
+            name="symptoms"
+            label="Mô tả triệu chứng (tùy chọn)"
+            rules={[{ max: 500, message: 'Mô tả triệu chứng tối đa 500 ký tự' }]}
+          >
+            <Input.TextArea
+              id="booking-symptoms"
+              rows={2}
+              maxLength={500}
+              showCount
+              placeholder="Ví dụ: Ho, sốt nhẹ 2 ngày..."
+            />
+          </Form.Item>
         </section>
       </Form>
     </Modal>

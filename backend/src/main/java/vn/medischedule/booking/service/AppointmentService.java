@@ -218,7 +218,7 @@ public class AppointmentService {
             return patients.findOrCreateAtReception(np.fullName(), phone, np.dateOfBirth(), np.gender());
         };
         return row(place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), req.startTime(),
-                phone, Appointment.Channel.STAFF, staffUserId, null, null), patient));
+                phone, Appointment.Channel.STAFF, staffUserId, req.symptoms(), null), patient));
     }
 
     // ---------- Khách / bệnh nhân tự đặt trên trang chủ ----------
@@ -364,6 +364,10 @@ public class AppointmentService {
      * hồ sơ độc lập, không tự gộp hay ghi đè hồ sơ cũ cùng SĐT.
      */
     public AppointmentRow createFromDoctorRequest(Long staffUserId, StaffBookingRequest req) {
+        return createFromDoctorRequest(staffUserId, req, null);
+    }
+
+    public AppointmentRow createFromDoctorRequest(Long staffUserId, StaffBookingRequest req, Long bookedByUserId) {
         if (req.doctorUserId() == null || req.startTime() == null) {
             throw ApiException.badRequest("SLOT_REQUIRED", "Chọn bác sĩ và giờ khám để xếp lịch");
         }
@@ -408,8 +412,11 @@ public class AppointmentService {
         a.setDoctorId(c.doctor.staffId());
         a.setStartAt(req.date().atTime(time).atZone(CLINIC_ZONE).toOffsetDateTime());
         a.setDesignated(true);
+        a.setDesignationFee(prices.designationFee(c.doctor.specialtyId()));
         a.setChannel(Appointment.Channel.STAFF);
         a.setCreatedByUserId(staffUserId);
+        a.setBookedByUserId(bookedByUserId);
+        a.setSymptoms(req.symptoms() == null || req.symptoms().isBlank() ? null : req.symptoms().trim());
         a = saveFlushCatchingSlotTaken(a);
         return row(a.getId());
     }
@@ -537,6 +544,7 @@ public class AppointmentService {
         a.setQueueNumber(nextQueue);
         a.setCheckedInAt(now);
         a.setCreatedByUserId(staffUserId);
+        a.setSymptoms(req.symptoms() == null || req.symptoms().isBlank() ? null : req.symptoms().trim());
         a = saveFlushCatchingSlotTaken(a);
         return row(a.getId());
     }
@@ -951,7 +959,7 @@ public class AppointmentService {
                     r.getAppointmentId(), r.getBookingCode(), r.getQueueNumber(), r.getPatientId(), r.getPatientCode(),
                     r.getPatientName(), r.getPhone(), r.getAllergyNote(), r.getChannel(),
                     Boolean.TRUE.equals(r.getDesignated()), clinicTime(r.getStartAt()), clinicTime(r.getCheckedInAt()),
-                    waited, warn, r.getStatus()));
+                    waited, warn, r.getStatus(), r.getSymptoms()));
         }
 
         return cards.values().stream().map(c -> {

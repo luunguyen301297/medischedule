@@ -350,10 +350,13 @@ class ReceptionDeskServiceTest {
         pending.setWorkShiftId(1L);
         pending.setPhone(PHONE);
         pending.setFullName("Trần B");
+        pending.setSymptoms("Đau đầu, chóng mặt 2 ngày");
+        pending.setBookerUserId(88L);
         pending.setStatus(DoctorRequest.Status.PENDING);
         when(doctorRequests.lockById(5L)).thenReturn(Optional.of(pending));
         when(schedule.isAssigned(TODAY.plusDays(1), 1L, 101L)).thenReturn(true);
         when(schedule.lockOrCreateClinicShift(eq(51L), eq(TODAY.plusDays(1)), any(), anyLong(), anyInt())).thenReturn(shiftB);
+        when(prices.designationFee(3L)).thenReturn(new BigDecimal("100000"));
         when(patients.requireActive(77L)).thenReturn(new PatientLite(77L, "BN000077", "Trần B", null, null, PHONE));
 
         StaffDoctorRequestView sView = mock(StaffDoctorRequestView.class);
@@ -369,9 +372,25 @@ class ReceptionDeskServiceTest {
         assertThat(pending.getStatus()).isEqualTo(DoctorRequest.Status.SCHEDULED);
         assertThat(pending.getAppointmentId()).isEqualTo(10L);
         assertThat(pending.getHandledByUserId()).isEqualTo(9L);
+        verify(appointments).saveAndFlush(argThat(a -> a.isDesignated()
+                && new BigDecimal("100000").compareTo(a.getDesignationFee()) == 0
+                && "Đau đầu, chóng mặt 2 ngày".equals(a.getSymptoms())
+                && Long.valueOf(88L).equals(a.getBookedByUserId())));
 
         // Đã SCHEDULED thì không thể từ chối lại
         assertCode(() -> requestService.rejectByStaff(9L, 5L, new RejectDoctorRequest("Đổi ý")), "REQUEST_ALREADY_HANDLED");
+    }
+
+    @Test
+    void walkInPersistsSymptomsWhenProvided() {
+        when(patients.requireActive(77L)).thenReturn(new PatientLite(77L, "BN000077", "Lê C", null, null, PHONE));
+        when(appointments.maxQueueNumber(900L)).thenReturn(2);
+
+        service.walkIn(9L, new WalkInRequest(1L, 100L, PHONE, 77L, null, null, "  Sốt cao 39 độ  "));
+
+        verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.WALK_IN
+                && "Sốt cao 39 độ".equals(a.getSymptoms())
+                && a.getQueueNumber() == (short) 3));
     }
 
     /** Lịch đặt hộ không SĐT hôm nay, đã xếp bác sĩ A, chưa gắn hồ sơ. */

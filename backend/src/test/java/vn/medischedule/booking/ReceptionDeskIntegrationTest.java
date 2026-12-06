@@ -411,6 +411,12 @@ class ReceptionDeskIntegrationTest extends QaIntegrationTest {
         assertThat(scheduled.get("status").asText()).isEqualTo("SCHEDULED");
         long createdApptId = scheduled.get("appointmentId").asLong();
 
+        // Đồng bộ symptoms + designationFee theo khoa bác sĩ B vào appointment vừa tạo từ doctor_request
+        assertThat(jdbc.queryForObject("SELECT symptoms FROM appointment WHERE id = ?", String.class, createdApptId))
+                .isEqualTo("Đau đầu 2 ngày");
+        assertThat(jdbc.queryForObject("SELECT designation_fee FROM appointment WHERE id = ?", java.math.BigDecimal.class, createdApptId))
+                .isGreaterThanOrEqualTo(java.math.BigDecimal.ZERO);
+
         // Hủy lịch hẹn vừa tạo sau đó → trạng thái doctor_request vẫn giữ nguyên SCHEDULED (AC-22)
         assertThat(send(post("/api/reception/appointments/" + createdApptId + "/cancel"), letan,
                 Map.of("reason", "Khách dời sang tuần sau")).getStatus()).isEqualTo(200);

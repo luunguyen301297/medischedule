@@ -37,6 +37,7 @@ export interface WalkInRequest {
   patientId?: number
   newPatient?: ReceptionPatientRequest
   patientPatch?: ReceptionPatientRequest
+  symptoms?: string | null
 }
 
 export interface ReassignRequest {
@@ -76,6 +77,7 @@ export interface QueueItem {
   waitedMinutes: number
   waitWarning: boolean
   status: AppointmentStatus
+  symptoms: string | null
 }
 
 export interface DoctorQueueCard {

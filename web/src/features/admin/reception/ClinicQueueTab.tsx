@@ -136,6 +136,7 @@ export default function ClinicQueueTab() {
                               )
                             )}
                           </div>
+                          {item.symptoms && <div className="appt-sub rcp-symptoms">Triệu chứng: {item.symptoms}</div>}
                         </div>
                       </div>
 
@@ -166,9 +167,9 @@ export default function ClinicQueueTab() {
                                 leaveForm.resetFields()
                                 setLeaving(item)
                               }}
-                              aria-label={`Xin về ${item.patientName}`}
+                              aria-label={`Hủy khám ${item.patientName}`}
                             >
-                              Xin về
+                              Hủy khám
                             </Button>
                           </>
                         )}
@@ -186,9 +187,9 @@ export default function ClinicQueueTab() {
       <PatientQuickModal patientId={editingPatientId} onClose={() => setEditingPatientId(null)} />
 
       <Modal
-        title={leaving ? `Khách xin về / Hủy chờ khám · ${leaving.patientName} (STT #${leaving.queueNumber ?? '—'})` : ''}
+        title={leaving ? `Hủy lượt khám · ${leaving.patientName} (STT #${leaving.queueNumber ?? '—'})` : ''}
         open={!!leaving}
-        okText="Xác nhận rút khỏi hàng đợi"
+        okText="Xác nhận hủy khám"
         okButtonProps={{ danger: true, loading: cancelMut.isPending }}
         cancelText="Đóng"
         onCancel={() => setLeaving(null)}
@@ -202,13 +203,13 @@ export default function ClinicQueueTab() {
         >
           <Form.Item
             name="reason"
-            label="Lý do xin về / hủy lượt khám"
+            label="Lý do hủy lượt khám"
             rules={[
               { required: true, whitespace: true, message: 'Nhập lý do' },
               { max: 255, message: 'Tối đa 255 ký tự' },
             ]}
           >
-            <Input.TextArea id="rcp-leave-reason" rows={3} maxLength={255} placeholder="Ví dụ: Bệnh nhân bận việc đột xuất xin về..." />
+            <Input.TextArea id="rcp-leave-reason" rows={3} maxLength={255} placeholder="Ví dụ: Bệnh nhân có việc đột xuất, không tiếp tục chờ khám..." />
           </Form.Item>
         </Form>
       </Modal>
