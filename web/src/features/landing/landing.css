@@ -5,27 +5,6 @@
 .landing { overflow-x: clip; }
 .landing section, .landing footer { scroll-margin-top: 64px; }   /* chừa chỗ cho thanh điều hướng cố định */
 
-/* Thanh điều hướng cố định */
-.site-nav {
-  position: sticky; top: 0; z-index: 20;
-  height: 64px; padding: 0 56px;
-  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 32px;
-  background: color-mix(in srgb, var(--ms-surface) 92%, transparent);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--ms-border);
-}
-
-.site-nav .brand-logo { font-size: 18px; color: var(--ms-ink); }
-.site-nav .brand-mark { width: 34px; height: 34px; background: var(--ms-primary); color: #fff; }
-.nav-home { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
-.site-nav nav { display: flex; gap: 4px; }
-.site-nav nav button {
-  background: none; border: 0; cursor: pointer; font: inherit; font-size: 15px; font-weight: 500; color: var(--ms-ink);
-  padding: 8px 14px; border-radius: 8px; transition: background-color 0.2s, color 0.2s;
-}
-.site-nav nav button:hover { background: var(--ms-primary-soft); color: var(--ms-primary); }
-.nav-right { display: flex; align-items: center; gap: 16px; }
-.nav-hotline { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--ms-primary); }
 
 /* Tông màu chung của trang giới thiệu (theo khối đặt lịch):
    nền xanh ngọc nhạt / trắng xen kẽ, thẻ trắng viền mảnh bo 20px, tiêu đề màu mực, nhấn cyan, nút hành động xanh lá. */
@@ -109,6 +88,8 @@
 .booking-card .ant-form-item-label, .booking-modal .ant-form-item-label { padding-bottom: 6px; }
 .booking-card .ant-form-item-label > label, .booking-modal .ant-form-item-label > label { font-weight: 600; font-size: 14px; }
 .booking-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.booking-fee { margin: -8px 0 14px; font-size: 14px; color: var(--ms-ink-soft); }
+.booking-fee b { color: var(--ms-primary); }
 .booking-divider { border-top: 1px dashed var(--ms-border); margin: 4px 0 16px; }
 
 /* Nút chọn chuyên khoa (mở hộp thoại) */
@@ -140,44 +121,20 @@
 .spec-option:hover { border-color: var(--ms-primary); color: var(--ms-primary); }
 .spec-option.is-active { background: var(--ms-primary-soft); border-color: var(--ms-primary); color: var(--ms-primary); }
 .spec-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.spec-chip, .date-chip, .session-tile {
+.spec-chip {
   font: inherit; cursor: pointer; color: var(--ms-ink);
   background: var(--ms-surface); border: 1px solid var(--ms-border);
   transition: border-color 0.15s, background-color 0.15s, color 0.15s;
 }
 .spec-chip { font-size: 14px; padding: 6px 14px; border-radius: 999px; }
-.spec-chip:hover, .date-chip:hover, .session-tile:hover { border-color: var(--ms-primary); color: var(--ms-primary); }
+.spec-chip:hover { border-color: var(--ms-primary); color: var(--ms-primary); }
 .spec-chip.is-active { background: var(--ms-primary); border-color: var(--ms-primary); color: #fff; }
-
-.date-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
-.date-chip { border-radius: 12px; padding: 7px 0 6px; display: grid; justify-items: center; line-height: 1.2; }
-.date-dow { font-size: 11.5px; font-weight: 600; color: var(--ms-ink-soft); }
-.date-num { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.date-mon { font-size: 11px; color: var(--ms-ink-soft); }
-.date-chip.is-active { background: var(--ms-primary); border-color: var(--ms-primary); color: #fff; }
-.date-chip.is-active .date-dow, .date-chip.is-active .date-mon { color: var(--ms-brand-ink); }
-
-.session-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.session-tile { border-radius: 12px; padding: 8px 12px; display: grid; gap: 1px; text-align: left; }
-.session-tile b { font-size: 15px; }
-.session-tile span { font-size: 12.5px; color: var(--ms-ink-soft); }
-.session-tile.is-active { background: var(--ms-primary-soft); border-color: var(--ms-primary); color: var(--ms-primary); }
-.session-tile.is-active span { color: var(--ms-primary); }
-.session-tile:disabled, .session-tile:disabled:hover { cursor: not-allowed; opacity: 0.45; border-color: var(--ms-border); color: var(--ms-ink); }
 
 .booking-submit.ant-btn { height: 50px; font-size: 16px; margin-top: 4px; border-radius: 12px; }
 .booking-other.ant-btn { height: 46px; margin-top: 10px; border-radius: 12px; font-weight: 600; color: var(--ms-primary); border-color: var(--ms-primary); }
 
-/* Avatar + menu tài khoản trên thanh điều hướng */
-.nav-user { display: inline-flex; align-items: center; gap: 10px; background: none; border: 1px solid var(--ms-border); border-radius: 999px; padding: 3px 12px 3px 3px; cursor: pointer; font: inherit; color: var(--ms-ink); }
-.nav-user:hover { border-color: var(--ms-primary); }
-.nav-user .ant-avatar { background: var(--ms-primary); }
-.nav-user-name { font-weight: 600; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.user-card { min-width: 260px; padding: 12px 14px; display: grid; gap: 4px; }
-.user-card b { font-size: 15px; }
 .booking-confirm { margin-top: 12px; }
 .booking-confirm .ant-descriptions-item-label { min-width: 110px; }
-.user-card span { font-size: 13px; color: var(--ms-ink-soft); }
 .booking-trust { display: flex; justify-content: center; gap: 20px; margin-top: 12px; font-size: 13px; color: var(--ms-ink-soft); }
 .booking-trust .anticon { color: var(--ms-accent); margin-right: 4px; }
 .booking-note { margin: 8px 0 0; font-size: 12.5px; color: var(--ms-ink-soft); text-align: center; }

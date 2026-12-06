@@ -39,8 +39,9 @@ export interface AppointmentRow {
   channel: AppointmentChannel
   /** Khách chỉ định bác sĩ */
   designated: boolean
-  patientId: number
-  patientCode: string
+  /** null = lịch đặt hộ không SĐT, chưa có hồ sơ; lễ tân tạo hồ sơ lúc check-in */
+  patientId: number | null
+  patientCode: string | null
   patientName: string
   phone: string
   allergyNote: string | null
@@ -54,6 +55,8 @@ export interface AppointmentRow {
   createdByName: string | null
   cancelReason: string | null
   createdAt: string
+  /** Số lần bệnh nhân đã tự đổi lịch (0–2) */
+  rescheduleCount: number
 }
 
 export interface AppointmentFilter {

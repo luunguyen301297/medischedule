@@ -44,6 +44,9 @@ public final class AuthDtos {
     /** Phát khi admin sửa tài khoản, để module khác đồng bộ bản sao họ tên / SĐT (vd. clinic.staff). */
     public record UserUpdatedEvent(Long userId, String fullName, String phone) {}
 
+    /** Phát khi tạo tài khoản (cùng transaction), để module khác khởi tạo dữ liệu đi kèm (vd. hồ sơ bệnh nhân). */
+    public record UserCreatedEvent(Long userId, String fullName, String phone, String roleCode) {}
+
     public record ChangeRoleRequest(@NotBlank String role) {}
 
     public record UserResponse(Long id, String email, String username, String fullName, String phone, String role,
@@ -59,6 +62,9 @@ public final class AuthDtos {
 
     /** Tài khoản nhân viên (mọi vai trò trừ PATIENT), kể cả đã khóa. */
     public record StaffAccount(Long userId, String fullName, String role, boolean enabled) {}
+
+    /** Thông tin rút gọn của một tài khoản, cho module khác hiển thị tên / liên hệ (vd. support). */
+    public record UserBrief(Long id, String fullName, String phone, String email) {}
 
     public record TokenResponse(String accessToken, String tokenType, long expiresIn, UserResponse user) {}
 }

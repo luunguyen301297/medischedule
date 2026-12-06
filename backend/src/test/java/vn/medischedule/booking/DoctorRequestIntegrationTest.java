@@ -11,8 +11,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
@@ -20,6 +18,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import vn.medischedule.QaIntegrationTest;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,7 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /** Tích hợp yêu cầu đặt bác sĩ qua HTTP trên DB qa_*. Không đặt @Transactional trên lớp. */
 @SpringBootTest
 @AutoConfigureMockMvc
-class DoctorRequestIntegrationTest {
+class DoctorRequestIntegrationTest extends QaIntegrationTest {
 
     private static final String DEMO_PASSWORD = "demo@123";
     private static final String PHONE = "0977000333";
@@ -39,17 +38,6 @@ class DoctorRequestIntegrationTest {
     long doctorUserId;
     long shiftId;
     LocalDate tomorrow = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1);
-
-    @DynamicPropertySource
-    static void qaDatabaseOnly(DynamicPropertyRegistry registry) {
-        String url = System.getenv("DB_URL");
-        if (url == null || System.getenv("SPRING_FLYWAY_URL") != null
-                || !url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1)(:\\d+)?/qa_\\w+(\\?.*)?")) {
-            throw new IllegalStateException("Test tích hợp chỉ chạy trên DB qa_*. Dùng lệnh INTEGRATION_TEST_COMMAND "
-                    + "trong .claude/PROJECT/stack-and-commands.md");
-        }
-        registry.add("spring.datasource.url", () -> url);
-    }
 
     @BeforeEach
     void setUp() {

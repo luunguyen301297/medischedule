@@ -1,22 +1,25 @@
-import { ApartmentOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, BellOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, MessageOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Menu, Spin, Tooltip } from 'antd'
-import { useEffect, useState } from 'react'
+import { Badge, Button, Menu, Spin, Tooltip } from 'antd'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { authApi, ROLE_LABEL } from '@/features/auth'
 import { contentApi } from '@/features/landing'
+import { StaffChatWidget, useStaffUnread, useSupportStream } from '@/features/support'
 import { tokenStore } from '@/shared/api/http'
 import '../admin.css'
 
-type MenuItem = { key: string; icon: JSX.Element; label: string; children?: MenuItem[] }
+type MenuItem = { key: string; icon: JSX.Element; label: ReactNode; children?: MenuItem[] }
 
 const BOOKINGS = '/admin/bookings'
 const RECEPTION = '/admin/reception'
 const PHARMACY = '/admin/pharmacy'
-/** Phạm vi quyền trang lễ tân. */
-const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION]
-/** Phạm vi quyền trang dược sĩ. */
+const FOLLOW_UPS = '/admin/follow-ups'
+const SUPPORT = '/admin/support'
+/** Trang lễ tân được vào; trang dược sĩ, support và các trang khác của khu quản trị chỉ ADMIN vai trò tương ứng. */
+const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION, FOLLOW_UPS]
 const PHARMACIST_PAGES = [PHARMACY]
+const CHAT_ROLES = ['ADMIN', 'SUPPORT']
 
 const MENU: MenuItem[] = [
   { key: BOOKINGS, icon: <ScheduleOutlined />, label: 'Lịch hẹn' },
@@ -24,34 +27,41 @@ const MENU: MenuItem[] = [
   { key: '/admin/doctor', icon: <MedicineBoxOutlined />, label: 'Bác sĩ' },
   { key: PHARMACY, icon: <ExperimentOutlined />, label: 'Dược sĩ' },
   { key: '/admin/work-schedule', icon: <CalendarOutlined />, label: 'Lịch làm việc' },
+  { key: FOLLOW_UPS, icon: <BellOutlined />, label: 'Nhắc tái khám' },
+  { key: SUPPORT, icon: <MessageOutlined />, label: 'Chat CSKH' },
   {
-    key: 'accounts',
-    icon: <SafetyCertificateOutlined />,
-    label: 'Quản trị',
+    key: 'accounts', icon: <SafetyCertificateOutlined />, label: 'Quản trị',
     children: [
       { key: '/admin/staff', icon: <TeamOutlined />, label: 'Nhân viên' },
       { key: '/admin/patients', icon: <UserOutlined />, label: 'Bệnh nhân' },
     ],
   },
   {
-    key: 'settings',
-    icon: <SettingOutlined />,
-    label: 'Cài đặt',
+    key: 'settings', icon: <SettingOutlined />, label: 'Cài đặt',
     children: [
       { key: '/admin/homepage', icon: <LayoutOutlined />, label: 'Trang chủ' },
       { key: '/admin/specialties', icon: <ApartmentOutlined />, label: 'Chuyên khoa' },
       { key: '/admin/work-shifts', icon: <ClockCircleOutlined />, label: 'Ca làm việc' },
+      { key: '/admin/prices', icon: <DollarOutlined />, label: 'Bảng giá' },
     ],
   },
 ]
 
-const menuFor = (role: string) => {
-  if (role === 'RECEPTIONIST') return MENU.filter((m) => RECEPTIONIST_PAGES.includes(m.key))
-  if (role === 'PHARMACIST') return MENU.filter((m) => PHARMACIST_PAGES.includes(m.key))
-  return MENU
+/** Lọc menu theo role và kèm số hội thoại chưa đọc. */
+function menuFor(role: string, unread: number): MenuItem[] {
+  const items = role === 'RECEPTIONIST'
+    ? MENU.filter((m) => RECEPTIONIST_PAGES.includes(m.key))
+    : role === 'SUPPORT'
+      ? MENU.filter((m) => m.key === SUPPORT)
+      : role === 'PHARMACIST'
+        ? MENU.filter((m) => PHARMACIST_PAGES.includes(m.key))
+        : MENU
+
+  return items.map((m) => (m.key === SUPPORT && unread > 0
+    ? { ...m, label: <span className="admin-menu-badge">{m.label}<Badge count={unread} size="small" /></span> }
+    : m))
 }
 
-/** Mục lá đang khớp đường dẫn, kèm key menu cha (nếu có) để mở sẵn. */
 function findActive(pathname: string) {
   for (const m of MENU) {
     if (!m.children) {
@@ -64,7 +74,6 @@ function findActive(pathname: string) {
   return { key: '', parent: undefined }
 }
 
-/** Khung khu quản trị: ADMIN đủ; RECEPTIONIST chỉ hai trang lễ tân; PHARMACIST chỉ trang Dược sĩ. */
 export default function AdminLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -75,14 +84,23 @@ export default function AdminLayout() {
   const [collapsed, setCollapsed] = useState(true)
   useEffect(() => setOpenKeys(active.parent ? [active.parent] : []), [active.parent])
 
+  const canChat = !!me && CHAT_ROLES.includes(me.role)
+  useSupportStream(canChat)
+  const unread = useStaffUnread(canChat)
+
   if (isLoading) return <Spin fullscreen />
   if (!me) return <Navigate to="/login" replace />
-  if (!['ADMIN', 'RECEPTIONIST', 'PHARMACIST'].includes(me.role)) return <Navigate to="/" replace />
+  if (me.role !== 'ADMIN' && me.role !== 'RECEPTIONIST' && me.role !== 'PHARMACIST' && me.role !== 'SUPPORT') {
+    return <Navigate to="/" replace />
+  }
   if (me.role === 'RECEPTIONIST' && !RECEPTIONIST_PAGES.some((p) => pathname.startsWith(p))) {
     return <Navigate to={BOOKINGS} replace />
   }
   if (me.role === 'PHARMACIST' && !PHARMACIST_PAGES.some((p) => pathname.startsWith(p))) {
     return <Navigate to={PHARMACY} replace />
+  }
+  if (me.role === 'SUPPORT' && !pathname.startsWith(SUPPORT)) {
+    return <Navigate to={SUPPORT} replace />
   }
 
   const logout = () => {
@@ -116,10 +134,12 @@ export default function AdminLayout() {
           mode="inline"
           inlineCollapsed={collapsed}
           selectedKeys={[active.key]}
-          openKeys={openKeys}
-          onOpenChange={setOpenKeys}
-          items={menuFor(me.role)}
-          onClick={({ key }) => !key.startsWith('accounts') && !key.startsWith('settings') && navigate(key)}
+          {...(collapsed ? {} : { openKeys, onOpenChange: setOpenKeys })}
+          items={menuFor(me.role, unread)}
+          onClick={(e) => {
+            navigate(e.key)
+            setCollapsed(true)
+          }}
         />
         <div className="admin-user">
           {!collapsed && (
@@ -142,7 +162,14 @@ export default function AdminLayout() {
           </Tooltip>
         </div>
       </aside>
-      <main className="admin-main"><Outlet /></main>
+      <main className="admin-main">
+        <Outlet />
+      </main>
+      {me.role === 'ADMIN' && (
+        <Suspense fallback={null}>
+          <StaffChatWidget />
+        </Suspense>
+      )}
     </div>
   )
 }

@@ -114,7 +114,7 @@ export default function BookingPage() {
         <div>
           <b>{a.patientName}</b>
           {a.allergyNote && <Tag color="error" className="ws-tag">Dị ứng: {a.allergyNote}</Tag>}
-          <div className="appt-sub">{a.phone} · {a.patientCode}</div>
+          <div className="appt-sub">{a.phone} · {a.patientCode ?? 'Chưa có hồ sơ'}</div>
         </div>
       ),
     },
@@ -148,6 +148,7 @@ export default function BookingPage() {
         <div>
           <Tag color={STATUS_TAG[a.status]}>{STATUS_LABEL[a.status]}</Tag>
           {a.cancelReason && <div className="appt-sub">{a.cancelReason}</div>}
+          {a.rescheduleCount > 0 && <div className="appt-sub">Đã đổi lịch {a.rescheduleCount} lần</div>}
         </div>
       ),
     },

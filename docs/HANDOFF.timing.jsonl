@@ -24,3 +24,30 @@
 {"task": "web-deps-cve", "flow": "F", "closed": "2026-11-29T09:25:33+07:00", "phases": {"design": {"wall": 9, "wait": 0}, "dev": {"wall": 135, "wait": 0}}}
 {"task": "web-vite7", "flow": "F", "closed": "2026-11-29T09:34:01+07:00", "phases": {"design": {"wall": 1, "wait": 0}, "dev": {"wall": 78, "wait": 0}}}
 {"task": "web-react-router7", "flow": "F", "closed": "2026-11-29T09:45:43+07:00", "phases": {"design": {"wall": 0, "wait": 0}, "dev": {"wall": 135, "wait": 0}}}
+{"task": "patient-history", "flow": "full", "closed": "2026-11-30T10:18:11+07:00", "phases": {"ba": {"wall": 430, "wait": 0}, "design": {"wall": 174, "wait": 0}, "tl-review": {"wall": 40, "wait": 0}, "dev": {"wall": 1452, "wait": 0}, "code-review": {"wall": 443, "wait": 0}, "qa-run": {"wall": 1328, "wait": 0}}}
+{"task": "patient-nav", "flow": "B", "closed": "2026-11-30T10:29:25+07:00", "phases": {"dev": {"wall": 63, "wait": 0}}}
+{"task": "pending-limit", "flow": "C", "closed": "2026-11-30T10:41:31+07:00", "phases": {"ba": {"wall": 180, "wait": 0}}}
+{"task": "pending-per-day", "flow": "C", "closed": "2026-11-30T10:59:27+07:00", "phases": {"ba": {"wall": 38, "wait": 0}, "dev": {"wall": 175, "wait": 0}}}
+{"task": "patient-reschedule", "flow": "C", "closed": "2026-11-30T11:35:07+07:00", "phases": {"ba": {"wall": 336, "wait": 0}, "tl-review": {"wall": 31, "wait": 0}, "dev": {"wall": 481, "wait": 0}, "code-review": {"wall": 150, "wait": 0}, "qa-run": {"wall": 766, "wait": 0}}}
+{"task": "remove-patient-relatives", "flow": "C", "closed": "2026-11-30T14:10:27+07:00", "phases": {"ba": {"wall": 226, "wait": 0}, "tl-review": {"wall": 80, "wait": 0}, "dev": {"wall": 998, "wait": 0}, "qa-run": {"wall": 267, "wait": 0}}}
+{"task": "staff-credentials", "flow": "full", "closed": "2026-11-30T14:41:26+07:00", "phases": {"ba": {"wall": 148, "wait": 0}, "design": {"wall": 84, "wait": 0}, "tl-review": {"wall": 20, "wait": 0}, "dev": {"wall": 457, "wait": 0}, "code-review": {"wall": 138, "wait": 0}, "qa-run": {"wall": 1290, "wait": 0}}}
+{"task": "price-list", "flow": "C", "closed": "2026-11-30T14:41:46+07:00", "phases": {"ba": {"wall": 292, "wait": 0}, "tl-review": {"wall": 79, "wait": 0}, "dev": {"wall": 909, "wait": 0}, "qa-run": {"wall": 103, "wait": 0}}}
+{"task": "modify-price-list-specialty-fee", "flow": "C", "closed": "2026-11-30T15:44:13+07:00", "phases": {"ba": {"wall": 239, "wait": 0}, "tl-review": {"wall": 76, "wait": 0}, "dev": {"wall": 329, "wait": 0}, "code-review": {"wall": 46, "wait": 0}, "qa-run": {"wall": 424, "wait": 0}}}
+{"task": "visit-review", "flow": "Full", "closed": "2026-11-30T16:05:38+07:00", "phases": {"ba": {"wall": 578, "wait": 0}, "design": {"wall": 97, "wait": 0}, "tl-review": {"wall": 22, "wait": 0}, "dev": {"wall": 289, "wait": 0}, "code-review": {"wall": 60, "wait": 0}, "qa-plan": {"wall": 5, "wait": 0}, "qa-run": {"wall": 822, "wait": 0}}}
+{"task": "patient-head-compact", "flow": "B", "closed": "2026-11-30T16:16:45+07:00", "phases": {"dev": {"wall": 265, "wait": 0}}}
+{"task": "booking-other-phone", "flow": "B", "closed": "2026-11-30T16:36:12+07:00", "phases": {"dev": {"wall": 103, "wait": 0}}}
+{"task": "patient-medical-profile", "flow": "C", "closed": "2026-11-30T17:15:16+07:00", "phases": {"ba": {"wall": 342, "wait": 0}, "tl-review": {"wall": 94, "wait": 0}, "dev": {"wall": 819, "wait": 0}, "code-review": {"wall": 434, "wait": 0}, "qa-run": {"wall": 96, "wait": 0}}}
+{"task": "follow-up-reminder", "flow": "full", "closed": "2026-11-30T17:39:39+07:00", "phases": {"ba": {"wall": 179, "wait": 0}, "design": {"wall": 134, "wait": 0}, "tl-review": {"wall": 32, "wait": 0}, "dev": {"wall": 885, "wait": 25}, "code-review": {"wall": 240, "wait": 0}, "qa-run": {"wall": 1417, "wait": 0}}}
+{"task": "support-chat", "flow": "full", "closed": "2026-11-30T18:16:28+07:00", "phases": {"ba": {"wall": 285, "wait": 0}, "design": {"wall": 157, "wait": 0}, "tl-review": {"wall": 32, "wait": 0}, "dev": {"wall": 1401, "wait": 0}, "code-review": {"wall": 329, "wait": 0}, "qa-run": {"wall": 2695, "wait": 0}}}
+{"task": "support-chat-style", "flow": "c-nho", "closed": "2026-11-30T18:23:53+07:00", "phases": {"dev": {"wall": 197, "wait": 0}}}
+{"task": "gemma-ollama", "flow": "B", "closed": "2026-12-02T11:36:05+07:00", "phases": {"dev": {"wall": 1422, "wait": 0}}}
+{"task": "ai-chat", "flow": "C", "closed": "2026-12-02T13:53:28+07:00", "phases": {"ba": {"wall": 54, "wait": 0}, "dev": {"wall": 520, "wait": 0}}}
+{"task": "ai-clinic-info", "flow": "C-nho", "closed": "2026-12-02T14:06:57+07:00", "phases": {"dev": {"wall": 183, "wait": 0}}}
+{"task": "ai-symptom-guide", "flow": "C-nho", "closed": "2026-12-02T14:43:55+07:00", "phases": {"dev": {"wall": 2079, "wait": 0}}}
+{"task": "ci-shared-context", "flow": "D", "closed": "2026-12-02T15:00:43+07:00", "phases": {"tl-review": {"wall": 39, "wait": 0}, "dev": {"wall": 415, "wait": 0}}}
+{"task": "chat-fab-row", "flow": "B", "closed": "2026-12-02T15:16:46+07:00", "phases": {"dev": {"wall": 38, "wait": 0}}}
+{"task": "chat-fab-column", "flow": "B", "closed": "2026-12-02T15:18:27+07:00", "phases": {"dev": {"wall": 44, "wait": 0}}}
+{"task": "ai-chat-stream", "flow": "C", "closed": "2026-12-02T15:45:59+07:00", "phases": {"ba": {"wall": 11, "wait": 0}, "dev": {"wall": 1098, "wait": 0}}}
+{"task": "ai-derm-guide", "flow": "C-nho", "closed": "2026-12-02T16:31:15+07:00", "phases": {"dev": {"wall": 1781, "wait": 0}}}
+{"task": "ai-derm-image", "flow": "C", "closed": "2026-12-02T16:42:52+07:00", "phases": {"ba": {"wall": 87, "wait": 0}, "dev": {"wall": 1726, "wait": 0}}}
+{"task": "ai-derm-image-answer", "flow": "C-nho", "closed": "2026-12-02T17:39:51+07:00", "phases": {"dev": {"wall": 3117, "wait": 0}}}

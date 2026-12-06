@@ -11,11 +11,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import vn.medischedule.QaIntegrationTest;
 import vn.medischedule.booking.service.BookingRateLimiter;
 
 import java.nio.charset.StandardCharsets;
@@ -46,7 +45,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-class WebBookingIntegrationTest {
+class WebBookingIntegrationTest extends QaIntegrationTest {
 
     private static final String DEMO_PASSWORD = "demo@123";
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
@@ -74,17 +73,6 @@ class WebBookingIntegrationTest {
     String firstSlot;
     String ip;
     LocalDate tomorrow = LocalDate.now(ZONE).plusDays(1);
-
-    @DynamicPropertySource
-    static void qaDatabaseOnly(DynamicPropertyRegistry registry) {
-        String url = System.getenv("DB_URL");
-        if (url == null || System.getenv("SPRING_FLYWAY_URL") != null
-                || !url.matches("jdbc:postgresql://(localhost|127\\.0\\.0\\.1)(:\\d+)?/qa_\\w+(\\?.*)?")) {
-            throw new IllegalStateException("Test tích hợp chỉ chạy trên DB qa_*. Dùng lệnh INTEGRATION_TEST_COMMAND "
-                    + "trong .claude/PROJECT/stack-and-commands.md");
-        }
-        registry.add("spring.datasource.url", () -> url);
-    }
 
     @BeforeEach
     void setUp() {
@@ -380,9 +368,8 @@ class WebBookingIntegrationTest {
         assertThat(a.get("symptoms")).isEqualTo("Ho khan");
         assertThat(a.get("created_by_user_id")).isNull();
         // Hồ sơ bản thân được tạo từ tài khoản (AC-07)
-        Map<String, Object> p = jdbc.queryForMap("SELECT id, relation, source, full_name, phone FROM patient "
+        Map<String, Object> p = jdbc.queryForMap("SELECT id, source, full_name, phone FROM patient "
                 + "WHERE owner_user_id = ?", patientUserId);
-        assertThat(p.get("relation")).isEqualTo("SELF");
         assertThat(p.get("source")).isEqualTo("APP");
         assertThat(p.get("full_name")).isEqualTo(account);
         assertThat(p.get("phone")).isEqualTo(ACCOUNT_PHONE);
@@ -402,6 +389,27 @@ class WebBookingIntegrationTest {
         var third = patient(token, patientBody(null, null));
         assertThat(third.getStatus()).isEqualTo(409);
         assertThat(body(third)).contains("TOO_MANY_PENDING");
+    }
+
+    @Test
+    void pendingLimitIsPerVisitDateNotAcrossDays() throws Exception {
+        // Thuộc mẫu PHONE_LIKE để @AfterEach dọn; trước đây 0977000555 nằm ngoài mẫu nên chạy lần 2 bị sót dữ liệu
+        String phone = "0977000760";
+        assertThat(guest(guestBody("Khách Theo Ngày", phone, null, null)).getStatus()).isEqualTo(201);
+        assertThat(guest(guestBody("Khách Theo Ngày", phone, null, null)).getStatus()).isEqualTo(201);
+        // Lịch thứ ba cùng ngày khám → chặn, thông báo nêu ngày và cách xử lý
+        var sameDay = guest(guestBody("Khách Theo Ngày", phone, null, null));
+        assertThat(sameDay.getStatus()).isEqualTo(409);
+        assertThat(body(sameDay)).contains("TOO_MANY_PENDING")
+                .contains("2 lịch đang chờ khám ngày " + tomorrow.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")))
+                .contains("chọn ngày khác");
+        // Ngày khám khác vẫn đặt được: giới hạn tính theo từng ngày, không cộng dồn mọi ngày
+        Map<String, Object> nextDay = guestBody("Khách Theo Ngày", phone, null, null);
+        nextDay.put("date", tomorrow.plusDays(1).toString());
+        var other = guest(nextDay);
+        assertThat(other.getStatus()).as(body(other)).isEqualTo(201);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM appointment WHERE booker_phone = ?", Long.class, phone))
+                .isEqualTo(3L);
     }
 
     @Test
@@ -439,6 +447,33 @@ class WebBookingIntegrationTest {
         assertThat(body(third)).contains("TOO_MANY_PENDING");
         // Giới hạn tính theo SĐT người khám: đặt cho mình (SĐT tài khoản) vẫn được
         assertThat(patient(token, patientBody(null, null)).getStatus()).isEqualTo(201);
+    }
+
+    /** remove-patient-relatives AC-07, AC-10: đặt hộ không SĐT → lịch không hồ sơ, giới hạn lịch chờ theo SĐT tài khoản. */
+    @Test
+    void patientBooksForSomeoneWithoutPhoneCreatesNoProfileAndCountsAccountPhone() throws Exception {
+        String token = bearer("benhnhan");
+        long patientsBefore = jdbc.queryForObject("SELECT count(*) FROM patient", Long.class);
+        var res = patient(token, patientBody(Map.of("fullName", " Bé Không Số ", "phone", ""), "Sốt"));
+        assertThat(res.getStatus()).as(body(res)).isEqualTo(201);
+        JsonNode row = json.readTree(body(res));
+        assertThat(row.get("patientName").asText()).isEqualTo("Bé Không Số");
+        assertThat(row.get("phone").asText()).isEqualTo(ACCOUNT_PHONE);
+        Map<String, Object> a = jdbc.queryForMap("SELECT patient_id, patient_name, booker_phone, booked_by_user_id "
+                + "FROM appointment WHERE booking_code = ?", row.get("bookingCode").asText());
+        assertThat(a.get("patient_id")).isNull();
+        assertThat(a.get("patient_name")).isEqualTo("Bé Không Số");
+        assertThat(a.get("booker_phone")).isEqualTo(ACCOUNT_PHONE);
+        assertThat(((Number) a.get("booked_by_user_id")).longValue()).isEqualTo(patientUserId);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM patient", Long.class)).isEqualTo(patientsBefore);
+
+        // Giới hạn 2 lịch chờ tính theo SĐT tài khoản: thêm lịch cho mình được, lịch thứ ba (đặt hộ không SĐT) bị chặn
+        assertThat(patient(token, patientBody(null, null)).getStatus()).isEqualTo(201);
+        Map<String, Object> noPhone = new LinkedHashMap<>();
+        noPhone.put("fullName", "Bé Không Số"); // bỏ hẳn field phone
+        var third = patient(token, patientBody(noPhone, null));
+        assertThat(third.getStatus()).as(body(third)).isEqualTo(409);
+        assertThat(body(third)).contains("TOO_MANY_PENDING");
     }
 
     @Test

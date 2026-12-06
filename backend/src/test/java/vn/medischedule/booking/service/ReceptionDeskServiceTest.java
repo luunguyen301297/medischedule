@@ -3,6 +3,7 @@ package vn.medischedule.booking.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.medischedule.auth.service.AuthService;
+import vn.medischedule.billing.service.PriceListService;
 import vn.medischedule.booking.domain.Appointment;
 import vn.medischedule.booking.domain.DoctorRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
@@ -28,6 +29,7 @@ import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
 import vn.medischedule.schedule.service.WorkScheduleService;
 import vn.medischedule.system.service.SystemSettingService;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -60,7 +62,12 @@ class ReceptionDeskServiceTest {
     SystemSettingService settings = mock(SystemSettingService.class);
     AuthService auth = mock(AuthService.class);
 
-    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth);
+    PriceListService prices = mock(PriceListService.class);
+    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth, prices);
+
+    {
+        when(prices.designationFee(any())).thenReturn(BigDecimal.ZERO);
+    }
     DoctorRequestService requestService = new DoctorRequestService(doctorRequests, catalog, schedule, auth, service);
 
     static final LocalDate TODAY = LocalDate.of(2026, 11, 28);
@@ -148,6 +155,39 @@ class ReceptionDeskServiceTest {
     }
 
     @Test
+    void checkInAppointmentWithoutProfileRequiresPatientInfo() {
+        // Lịch đặt hộ không SĐT: chưa có hồ sơ, lễ tân phải nhập thông tin (remove-patient-relatives)
+        Appointment a = noProfileAppointment();
+        when(appointments.lockById(10L)).thenReturn(Optional.of(a));
+
+        assertCode(() -> service.checkIn(10L, null), "PATIENT_REQUIRED");
+        assertCode(() -> service.checkIn(10L, new CheckInRequest(null, null, null)), "PATIENT_REQUIRED");
+
+        assertThat(a.getStatus()).isEqualTo(Appointment.Status.BOOKED);
+        assertThat(a.getPatientId()).isNull();
+        verify(patients, never()).findOrCreateFromReception(any());
+        verify(appointments, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void checkInAppointmentWithoutProfileAttachesFoundOrCreatedProfile() {
+        Appointment a = noProfileAppointment();
+        when(appointments.lockById(10L)).thenReturn(Optional.of(a));
+        when(appointments.maxQueueNumber(900L)).thenReturn(2);
+        var patch = new ReceptionPatientRequest("Trần Bé", null, "Nữ", null, PHONE, null, null, null, null, null);
+        when(patients.findOrCreateFromReception(patch))
+                .thenReturn(new PatientLite(88L, "BN000088", "Trần Bé", null, "Nữ", PHONE, null, null, null, null, null, null));
+
+        service.checkIn(10L, new CheckInRequest(null, null, patch));
+
+        assertThat(a.getStatus()).isEqualTo(Appointment.Status.CHECKED_IN);
+        assertThat(a.getPatientId()).isEqualTo(88L);
+        assertThat(a.getPatientName()).isNull();
+        assertThat(a.getQueueNumber()).isEqualTo((short) 3);
+        verify(patients, never()).updateAtReception(any(), any());
+    }
+
+    @Test
     void checkInRejectsNonTodayAndNoShowAppointments() {
         Appointment future = new Appointment();
         future.setId(10L);
@@ -165,7 +205,7 @@ class ReceptionDeskServiceTest {
     @Test
     void walkInBypassesPendingLimitAndSlotCapAndCreatesCheckedIn() {
         // Dù SĐT đã có 5 lịch BOOKED và ca đã đủ 18 lịch hẹn, khách vãng lai tại quầy vẫn được tiếp nhận (AC-09, AC-10)
-        when(appointments.countByBookerPhoneAndStatus(PHONE, Appointment.Status.BOOKED)).thenReturn(5L);
+        when(appointments.countPendingOn(eq(PHONE), any())).thenReturn(5L);
         when(appointments.countScheduledInShift(900L)).thenReturn(18L);
         when(appointments.maxQueueNumber(900L)).thenReturn(7);
         var newPatient = new ReceptionPatientRequest("Khách Vãng Lai", null, "Nam", null, PHONE, null, null, null, null, null);
@@ -208,6 +248,8 @@ class ReceptionDeskServiceTest {
 
         service.cancel(10L, new CancelRequest("Khách bận việc gấp xin về"));
         assertThat(checkedIn.getStatus()).isEqualTo(Appointment.Status.CANCELLED);
+        // Hồi quy patient-history: lễ tân vẫn hủy được lịch đã check-in, không áp hạn giờ, nay ghi thời điểm hủy
+        assertThat(checkedIn.getCancelledAt()).isNotNull();
 
         Appointment inProgress = new Appointment();
         inProgress.setId(11L);
@@ -227,6 +269,8 @@ class ReceptionDeskServiceTest {
         a.setChannel(Appointment.Channel.STAFF);
         a.setStatus(Appointment.Status.CHECKED_IN);
         a.setQueueNumber((short) 2);
+        a.setDesignated(true);
+        a.setDesignationFee(BigDecimal.valueOf(100_000));
         when(appointments.lockById(10L)).thenReturn(Optional.of(a));
         when(appointments.maxQueueNumber(901L)).thenReturn(6);
 
@@ -239,6 +283,8 @@ class ReceptionDeskServiceTest {
         assertThat(a.getDoctorId()).isEqualTo(51L);
         assertThat(a.getShiftId()).isEqualTo(901L);
         assertThat(a.getQueueNumber()).isEqualTo((short) 7);
+        // Phòng khám đổi bác sĩ thì bỏ phụ phí chỉ định (price-list AC-13)
+        assertThat(a.getDesignationFee()).isEqualByComparingTo(BigDecimal.ZERO);
     }
 
     @Test
@@ -326,6 +372,21 @@ class ReceptionDeskServiceTest {
 
         // Đã SCHEDULED thì không thể từ chối lại
         assertCode(() -> requestService.rejectByStaff(9L, 5L, new RejectDoctorRequest("Đổi ý")), "REQUEST_ALREADY_HANDLED");
+    }
+
+    /** Lịch đặt hộ không SĐT hôm nay, đã xếp bác sĩ A, chưa gắn hồ sơ. */
+    private static Appointment noProfileAppointment() {
+        Appointment a = new Appointment();
+        a.setId(10L);
+        a.setPatientName("Trần Bé");
+        a.setBookerPhone(PHONE);
+        a.setVisitDate(TODAY);
+        a.setWorkShiftId(1L);
+        a.setShiftId(900L);
+        a.setDoctorId(50L);
+        a.setStartAt(TODAY.atTime(11, 15).atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime());
+        a.setStatus(Appointment.Status.BOOKED);
+        return a;
     }
 
     private static void assertCode(Runnable action, String code) {

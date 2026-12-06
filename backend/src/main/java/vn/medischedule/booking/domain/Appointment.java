@@ -39,8 +39,11 @@ public class Appointment {
     /** Mã lịch gửi cho khách, duy nhất; khách tra cứu bằng mã + SĐT. */
     private String bookingCode;
 
-    /** patient.id của người đi khám. */
+    /** patient.id của người đi khám; NULL = lịch đặt hộ không SĐT, chưa có hồ sơ (lễ tân gắn lúc check-in). */
     private Long patientId;
+
+    /** Họ tên người khám khi lịch chưa gắn hồ sơ; NULL khi đã có patientId. */
+    private String patientName;
 
     /** SĐT người đặt; giới hạn tối đa 2 lịch chờ và đếm no-show theo SĐT này. */
     private String bookerPhone;
@@ -106,8 +109,17 @@ public class Appointment {
     /** Lý do hủy. */
     private String cancelReason;
 
+    /** Thời điểm hủy (lễ tân hoặc bệnh nhân); NULL với lịch chưa hủy hoặc hủy trước khi có cột này. */
+    private OffsetDateTime cancelledAt;
+
     /** users.id nhân viên đặt hộ; NULL = khách tự đặt. */
     private Long createdByUserId;
+
+    /**
+     * users.id tài khoản bệnh nhân đã đặt lịch trên web (cho mình hoặc người khác); NULL với khách, lễ tân, vãng lai.
+     * Lịch có cột này hiện trong "Lịch hẹn của tôi" của tài khoản đó.
+     */
+    private Long bookedByUserId;
 
     /** Thời điểm đặt lịch. */
     @CreationTimestamp

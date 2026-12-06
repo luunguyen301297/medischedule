@@ -6,7 +6,7 @@ import { LandingLayout } from '@/features/landing'
 import { tokenStore } from '@/shared/api/http'
 import UserMenu from './UserMenu'
 
-/** Trang sau đăng nhập. Bệnh nhân xem trang chủ; nhân viên được chuyển vào khu quản trị của vai trò. */
+/** Trang sau đăng nhập. Bệnh nhân xem trang chủ; nhân viên được chuyển vào khu của vai trò. */
 export default function HomePage() {
   const navigate = useNavigate()
   const { data: me, isLoading } = useQuery({ queryKey: ['me'], queryFn: authApi.me })
@@ -14,6 +14,8 @@ export default function HomePage() {
   if (me?.role === 'ADMIN') return <Navigate to="/admin" replace />
   if (me?.role === 'RECEPTIONIST') return <Navigate to="/admin/bookings" replace />
   if (me?.role === 'PHARMACIST') return <Navigate to="/admin/pharmacy" replace />
+  // CSKH chỉ làm ở trang Chat CSKH
+  if (me?.role === 'SUPPORT') return <Navigate to="/admin/support" replace />
 
   const logout = () => {
     tokenStore.clear()

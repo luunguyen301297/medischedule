@@ -9,7 +9,8 @@ import 'dayjs/locale/vi'
 import { type ReactNode, useEffect, useState } from 'react'
 import { errorCode, errorMessage, fieldErrors } from '@/shared/api/http'
 import { bookingApi, type WebBookingResult } from '../api'
-import { DateStrip, hhmm, SessionTiles } from './BookingPickers'
+import { useDesignationFee, vnd } from '../useDesignationFee'
+import { DateStrip, dateSelectable, hhmm, SessionTiles } from './BookingPickers'
 
 interface BookingForm {
   specialtyId?: number
@@ -90,14 +91,18 @@ function OptionPicker({ id, icon, title, placeholder, emptyText, options, blocke
  * Gửi: khách → POST /api/public/bookings; bệnh nhân (cho mình hoặc `asPatient` = người khác) → POST /api/bookings.
  * Chọn bác sĩ thì máy chủ tự xếp giờ trống sớm nhất và trả về giờ khám.
  */
-export default function BookingWidget({ specialties, loadFailed, note, booker, asPatient = false, title = 'Đặt lịch khám', formName = 'booking', confirmFirst = !!booker }: {
+export default function BookingWidget({ specialties, loadFailed, note, booker, asPatient = false, accountPhone, title = 'Đặt lịch khám', formName = 'booking', confirmFirst = !!booker, prefillDate }: {
   specialties?: { id: number; name: string }[]; loadFailed: boolean; note: string
   booker?: Booker
   /** Form "đặt cho người khác" của bệnh nhân đã đăng nhập: nhập họ tên + SĐT người khám nhưng gửi bằng tài khoản */
   asPatient?: boolean
+  /** SĐT tài khoản (form `asPatient`): để trống SĐT người khám thì lịch dùng số này */
+  accountPhone?: string | null
   title?: string; formName?: string
   /** Hiện hộp xác nhận thông tin trước khi gửi (người đã đăng nhập), tránh bấm nhầm / gửi lặp */
   confirmFirst?: boolean
+  /** Ngày chọn sẵn (YYYY-MM-DD, vd. từ thông báo nhắc tái khám); chỉ áp dụng khi nằm trong dải ngày chọn được */
+  prefillDate?: string
 }) {
   const { modal, message } = App.useApp()
   // Chuyên khoa không bắt buộc: tải lỗi chỉ khóa ô chuyên khoa
@@ -123,6 +128,13 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
     enabled: !!date && !!shiftId,
   })
   const doctors = doctorsQ.data ?? []
+  // Phụ phí theo khoa của bác sĩ đã chọn (price-list AC-17)
+  const fee = useDesignationFee(doctors.find((d) => d.userId === doctorUserId)?.specialtyId)
+
+  // Ngày chọn sẵn: chỉ đặt khi nằm trong dải 7 ngày của DateStrip, ngoài dải thì để bệnh nhân tự chọn
+  useEffect(() => {
+    if (prefillDate && dateSelectable(prefillDate)) form.setFieldValue('date', prefillDate)
+  }, [prefillDate, form])
 
   // Ca mặc định là ca đầu tiên khi danh sách ca tải xong
   useEffect(() => {
@@ -181,7 +193,8 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
     if (!confirmFirst) return send(v, summary)
 
     const name = booker?.fullName ?? v.fullName
-    const phone = booker ? booker.phone : v.phone
+    // Đặt hộ để trống SĐT: máy chủ dùng SĐT tài khoản, hộp xác nhận hiện đúng số đó
+    const phone = booker ? booker.phone : v.phone?.trim() || accountPhone
     modal.confirm({
       title: 'Xác nhận đặt lịch khám',
       icon: <CalendarOutlined style={{ color: 'var(--ms-primary)' }} />,
@@ -195,6 +208,7 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
           {phone && <Descriptions.Item label="Số điện thoại">{phone}</Descriptions.Item>}
           <Descriptions.Item label="Chuyên khoa">{specialty ?? 'Chưa chọn'}</Descriptions.Item>
           <Descriptions.Item label="Bác sĩ">{doctor ?? 'Phòng khám sắp xếp'}</Descriptions.Item>
+          {doctor && fee > 0 && <Descriptions.Item label="Phụ phí chỉ định">{vnd(fee)}</Descriptions.Item>}
           <Descriptions.Item label="Ngày khám">{day}</Descriptions.Item>
           <Descriptions.Item label="Buổi">
             {shift ? `${shift.name} (${hhmm(shift.startTime)} – ${hhmm(shift.endTime)})` : ''}
@@ -257,6 +271,7 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
               />
             </Form.Item>
           </div>
+          {fee > 0 && <p className="booking-fee" role="status">Phụ phí chỉ định bác sĩ: <b>{vnd(fee)}</b></p>}
 
           <Form.Item name="date" label="Ngày khám" rules={[{ required: true, message: 'Chọn ngày khám' }]}>
             <DateStrip />
@@ -278,9 +293,18 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
             </Form.Item>
             <Form.Item
               name="phone"
-              rules={[{ required: true, message: 'Nhập số điện thoại' }, { pattern: /^0\d{9}$/, message: '10 số, bắt đầu bằng 0' }]}
+              // Đặt hộ: SĐT người khám không bắt buộc — để trống thì lịch chưa có hồ sơ, phòng khám liên lạc qua SĐT tài khoản
+              rules={[{ required: !asPatient, message: 'Nhập số điện thoại' }, { pattern: /^0\d{9}$/, message: '10 số, bắt đầu bằng 0' }]}
             >
-              <Input size="large" prefix={<PhoneOutlined />} placeholder="Số điện thoại" aria-label="Số điện thoại" inputMode="tel" maxLength={10} autoComplete="tel" />
+              <Input
+                size="large"
+                prefix={<PhoneOutlined />}
+                placeholder="Số điện thoại"
+                aria-label="Số điện thoại"
+                inputMode="tel"
+                maxLength={10}
+                autoComplete="tel"
+              />
             </Form.Item>
           </div>}
 
@@ -317,7 +341,7 @@ export default function BookingWidget({ specialties, loadFailed, note, booker, a
       )}
       {booker && (
         <Modal open={forOther} onCancel={() => setForOther(false)} footer={null} width={600} centered destroyOnClose className="booking-modal">
-          <BookingWidget specialties={specialties} loadFailed={loadFailed} note={note} asPatient title="Đặt lịch cho người khác" formName="booking-other" confirmFirst />
+          <BookingWidget specialties={specialties} loadFailed={loadFailed} note={note} asPatient accountPhone={booker.phone} title="Đặt lịch cho người khác" formName="booking-other" confirmFirst />
         </Modal>
       )}
     </div>

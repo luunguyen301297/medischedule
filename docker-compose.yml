@@ -1,4 +1,4 @@
-# Hạ tầng dev: Postgres, Redis, MinIO. Backend và web chạy trực tiếp trên máy (xem README).
+# Hạ tầng dev: Postgres, Redis, MinIO, Ollama (LLM local). Backend và web chạy trực tiếp trên máy (xem README).
 #   docker compose up -d
 # Cổng tránh trùng với Postgres 5432 / Redis 6379 sẵn có trên máy.
 name: medischedule
@@ -67,7 +67,35 @@ services:
       echo 'bucket ready'
       "
 
+  # LLM local cho demo AI. API tương thích OpenAI: http://localhost:${OLLAMA_PORT}/v1
+  # ponytail: chạy CPU; máy có GPU NVIDIA thì thêm deploy.resources.reservations.devices để tăng tốc.
+  ollama:
+    image: ollama/ollama:0.40.19
+    restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: 24h # giữ model trong RAM, tránh nạp lại mỗi lần gọi khi demo
+      OLLAMA_CONTEXT_LENGTH: 8192 # prompt + hướng dẫn xem ảnh + ảnh ~3.700 token, mặc định 4096 dễ tràn khi có lịch sử chat
+    ports:
+      - "${OLLAMA_PORT:-11440}:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      retries: 10
+
+  # Tải model một lần (~6,6 GB lần đầu, có sẵn trong volume thì bỏ qua) rồi thoát
+  ollama-init:
+    image: ollama/ollama:0.40.19
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-gemma4:e4b}"]
+
 volumes:
   pg-data:
   redis-data:
   minio-data:
+  ollama-data:

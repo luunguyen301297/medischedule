@@ -1,0 +1,27 @@
+/* Dải chọn ngày + ô chọn buổi (BookingPickers): form đặt lịch, đặt bác sĩ, hộp đổi lịch của bệnh nhân. Biến --ms-*. */
+.date-chip, .session-tile {
+  font: inherit; cursor: pointer; color: var(--ms-ink);
+  background: var(--ms-surface); border: 1px solid var(--ms-border);
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+.date-chip:hover, .session-tile:hover { border-color: var(--ms-primary); color: var(--ms-primary); }
+
+.date-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.date-chip { border-radius: 12px; padding: 7px 0 6px; display: grid; justify-items: center; line-height: 1.2; }
+.date-dow { font-size: 11.5px; font-weight: 600; color: var(--ms-ink-soft); }
+.date-num { font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.date-mon { font-size: 11px; color: var(--ms-ink-soft); }
+.date-chip.is-active { background: var(--ms-primary); border-color: var(--ms-primary); color: var(--ms-on-primary); }
+.date-chip.is-active .date-dow, .date-chip.is-active .date-mon { color: var(--ms-brand-ink); }
+
+.session-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.session-tile { border-radius: 12px; padding: 8px 12px; display: grid; gap: 1px; text-align: left; }
+.session-tile b { font-size: 15px; }
+.session-tile span { font-size: 12.5px; color: var(--ms-ink-soft); }
+.session-tile.is-active { background: var(--ms-primary-soft); border-color: var(--ms-primary); color: var(--ms-primary); }
+.session-tile.is-active span { color: var(--ms-primary); }
+.session-tile:disabled, .session-tile:disabled:hover { cursor: not-allowed; opacity: 0.45; border-color: var(--ms-border); color: var(--ms-ink); }
+
+/* Ngày của lịch hiện tại (hộp đổi lịch): viền đứt để nhận ra, vẫn chọn được để đổi sang buổi khác cùng ngày */
+.date-chip.is-current:not(.is-active) { border-style: dashed; color: var(--ms-ink-soft); }
+.session-tile .session-note { font-size: 12px; font-weight: 600; }

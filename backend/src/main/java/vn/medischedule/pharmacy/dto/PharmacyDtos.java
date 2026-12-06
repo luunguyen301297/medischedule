@@ -1,16 +1,38 @@
 package vn.medischedule.pharmacy.dto;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.*;
-import vn.medischedule.pharmacy.domain.*;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import vn.medischedule.pharmacy.domain.Drug;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
+/** Response của module pharmacy. */
 public final class PharmacyDtos {
+
     private PharmacyDtos() {}
+
+    /**
+     * Đơn thuốc đã ký / đã phát của một lượt khám (khu bệnh nhân, chỉ đọc). status: SIGNED hoặc DISPENSED; đơn DRAFT
+     * không trả về (coi như chưa kê — AC-33).
+     */
+    public record PrescriptionView(String nationalRxCode, String status, OffsetDateTime signedAt,
+                                   OffsetDateTime dispensedAt, List<PrescriptionLine> items) {}
+
+    /**
+     * Một dòng thuốc. Thuốc thay thế đã được duyệt (APPROVED) thì drug* là thuốc thay thế và substituted = true; đang chờ
+     * hoặc bị từ chối thì là thuốc gốc (AC-32). unit vừa là đơn vị số lượng vừa là dạng bào chế (bảng drug không có cột
+     * dạng bào chế riêng).
+     */
+    public record PrescriptionLine(String drugName, String activeIngredient, String unit, String dosage, short days,
+                                   int quantity, boolean substituted) {}
 
     public record DrugRow(Long id, String name, String activeIngredient, String unit,
                           BigDecimal salePrice, int minStock, boolean active, int availableQuantity, boolean lowStock) {

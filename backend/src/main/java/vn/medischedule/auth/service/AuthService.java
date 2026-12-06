@@ -15,6 +15,8 @@ import vn.medischedule.auth.dto.AuthDtos.RegisterRequest;
 import vn.medischedule.auth.dto.AuthDtos.StaffAccount;
 import vn.medischedule.auth.dto.AuthDtos.TokenResponse;
 import vn.medischedule.auth.dto.AuthDtos.UpdateUserRequest;
+import vn.medischedule.auth.dto.AuthDtos.UserBrief;
+import vn.medischedule.auth.dto.AuthDtos.UserCreatedEvent;
 import vn.medischedule.auth.dto.AuthDtos.UserUpdatedEvent;
 import vn.medischedule.auth.dto.AuthDtos.UserResponse;
 import vn.medischedule.auth.repository.RoleRepository;
@@ -23,7 +25,11 @@ import vn.medischedule.auth.security.JwtService;
 import vn.medischedule.common.exception.ApiException;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.Optional;
 
 @Service
@@ -103,13 +109,26 @@ public class AuthService {
         u.setFullName(fullName.trim());
         u.setPhone(ph);
         u.setRole(role(roleCode));
-        return users.save(u);
+        User saved = users.save(u);
+        events.publishEvent(new UserCreatedEvent(saved.getId(), saved.getFullName(), saved.getPhone(), roleCode));
+        return saved;
     }
 
     /** Tài khoản theo id, cho module khác đọc. */
     @Transactional(readOnly = true)
     public UserResponse get(Long id) {
         return UserResponse.of(find(id));
+    }
+
+    /** Thông tin rút gọn theo id (bỏ qua id không tồn tại), một truy vấn cho cả danh sách. */
+    @Transactional(readOnly = true)
+    public Map<Long, UserBrief> briefs(Collection<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Map.of();
+        }
+        return users.findAllById(ids).stream()
+                .map(u -> new UserBrief(u.getId(), u.getFullName(), u.getPhone(), u.getEmail()))
+                .collect(Collectors.toMap(UserBrief::id, Function.identity()));
     }
 
     /** Admin sửa họ tên, email, tên đăng nhập (chỉ nhân viên), SĐT (bắt buộc với bệnh nhân vì dùng đăng nhập). */
@@ -139,6 +158,22 @@ public class AuthService {
         u.setPhone(ph);
         events.publishEvent(new UserUpdatedEvent(u.getId(), u.getFullName(), ph));
         return u;
+    }
+
+    /**
+     * Đồng bộ họ tên + SĐT đăng nhập của tài khoản bệnh nhân khi bệnh nhân tự sửa hồ sơ. Chạy trong transaction của bên
+     * gọi: SĐT đã thuộc tài khoản khác → 409 PHONE_EXISTS và bên gọi rollback toàn bộ.
+     */
+    @Transactional
+    public void updateContact(Long id, String fullName, String phone) {
+        User u = find(id);
+        String ph = phone.trim();
+        if (!ph.equals(u.getPhone()) && users.existsByPhone(ph)) {
+            throw new ApiException(HttpStatus.CONFLICT, "PHONE_EXISTS", "Số điện thoại đã được tài khoản khác sử dụng");
+        }
+        u.setFullName(fullName.trim());
+        u.setPhone(ph);
+        events.publishEvent(new UserUpdatedEvent(u.getId(), u.getFullName(), ph));
     }
 
     private User find(Long id) {

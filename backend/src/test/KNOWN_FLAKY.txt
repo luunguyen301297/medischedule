@@ -1,0 +1,6 @@
+# Test đỏ có sẵn / chập chờn. Quy tắc dùng: .claude/PROJECT/qa-process.md "Test có vấn đề sẵn".
+# Mỗi dòng: <Lớp>[#method] | ngày phát hiện | lý do
+
+[đỏ sẵn]
+
+[chập chờn]

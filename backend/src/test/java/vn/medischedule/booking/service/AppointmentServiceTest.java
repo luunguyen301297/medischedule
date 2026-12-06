@@ -3,6 +3,7 @@ package vn.medischedule.booking.service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import vn.medischedule.auth.service.AuthService;
+import vn.medischedule.billing.service.PriceListService;
 import vn.medischedule.booking.domain.Appointment;
 import vn.medischedule.auth.dto.AuthDtos.UserResponse;
 import vn.medischedule.booking.dto.AppointmentDtos.BookingFor;
@@ -25,6 +26,7 @@ import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
 import vn.medischedule.schedule.service.WorkScheduleService;
 import vn.medischedule.system.service.SystemSettingService;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -50,7 +52,12 @@ class AppointmentServiceTest {
     PatientService patients = mock(PatientService.class);
     SystemSettingService settings = mock(SystemSettingService.class);
     AuthService auth = mock(AuthService.class);
-    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth);
+    PriceListService prices = mock(PriceListService.class);
+    AppointmentService service = new AppointmentService(appointments, schedule, catalog, patients, settings, auth, prices);
+
+    {
+        when(prices.designationFee(any())).thenReturn(BigDecimal.ZERO);
+    }
 
     static final LocalDate TODAY = LocalDate.of(2026, 11, 28);
     static final String PHONE = "0912000111";
@@ -150,7 +157,7 @@ class AppointmentServiceTest {
 
     @Test
     void tooManyPendingForPhoneIsRejected() {
-        when(appointments.countByBookerPhoneAndStatus(PHONE, Appointment.Status.BOOKED)).thenReturn(2L);
+        when(appointments.countPendingOn(eq(PHONE), any())).thenReturn(2L);
         assertCode(() -> service.createByStaff(5L, request(TODAY.plusDays(1), LocalTime.of(7, 15), 77L, null)),
                 "TOO_MANY_PENDING");
         verify(patients, never()).findOrCreateAtReception(anyString(), anyString(), any(), any());
@@ -167,6 +174,7 @@ class AppointmentServiceTest {
         verify(catalog, never()).bookingDoctor(any());
         verify(appointments).saveAndFlush(argThat(a -> a.getDoctorId() == null && a.getShiftId() == null
                 && a.getStartAt() == null && !a.isDesignated() && a.getSpecialtyId() == 3L
+                && a.getDesignationFee().signum() == 0
                 && a.getVisitDate().equals(TODAY.plusDays(1)) && a.getWorkShiftId() == 1L));
     }
 
@@ -185,8 +193,11 @@ class AppointmentServiceTest {
         assertCode(() -> service.createByStaff(5L, request(TODAY.plusDays(1), null, 77L, null)), "SLOT_REQUIRED");
 
         when(patients.requireActive(77L)).thenReturn(new PatientLite(77L, "BN000077", "Nguyễn A", null, null, PHONE));
+        when(prices.designationFee(3L)).thenReturn(BigDecimal.valueOf(100_000));
         service.createByStaff(5L, request(TODAY.plusDays(1), LocalTime.of(7, 30), 77L, null));
-        verify(appointments).saveAndFlush(argThat(a -> a.isDesignated() && a.getSpecialtyId() == 3L));
+        // Lễ tân đặt hộ theo bác sĩ khách chọn: phí chốt theo khoa bác sĩ (price-list AC-12)
+        verify(appointments).saveAndFlush(argThat(a -> a.isDesignated() && a.getSpecialtyId() == 3L
+                && a.getDesignationFee().compareTo(BigDecimal.valueOf(100_000)) == 0));
     }
 
     @Test
@@ -204,6 +215,7 @@ class AppointmentServiceTest {
 
         assertThat(booked.getStatus()).isEqualTo(Appointment.Status.CANCELLED);
         assertThat(booked.getCancelReason()).isEqualTo("Khách bận");
+        assertThat(booked.getCancelledAt()).isNotNull();
 
         assertCode(() -> service.cancel(1L, new CancelRequest("lần hai")), "NOT_CANCELLABLE");
     }
@@ -235,7 +247,7 @@ class AppointmentServiceTest {
 
         verify(appointments).lockPhone(PHONE);
         verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.GUEST
-                && a.getCreatedByUserId() == null && a.getPatientId() == 77L && a.isDesignated()
+                && a.getCreatedByUserId() == null && a.getBookedByUserId() == null && a.getPatientId() == 77L && a.isDesignated()
                 && a.getDoctorId() == 50L && a.getShiftId() == 900L
                 && a.getStartAt().toLocalTime().equals(LocalTime.of(9, 30)) && "ho, sốt".equals(a.getSymptoms())));
     }
@@ -271,8 +283,28 @@ class AppointmentServiceTest {
     }
 
     @Test
+    void pendingLimitIsPerVisitDateAndTellsSelfBookerWhatToDo() {
+        LocalDate day = TODAY.plusDays(1);
+        when(appointments.countPendingOn(PHONE, day)).thenReturn(2L);
+        assertThatThrownBy(() -> service.createByGuest(guest(day, null, null)))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("2 lịch đang chờ khám ngày 29/11/2026")
+                .hasMessageContaining("có thể gồm lịch phòng khám đặt hộ")
+                .hasMessageContaining("chọn ngày khác");
+        verify(appointments).countPendingOn(PHONE, day);
+    }
+
+    @Test
+    void staffPendingLimitKeepsShortMessage() {
+        when(appointments.countPendingOn(PHONE, TODAY.plusDays(1))).thenReturn(2L);
+        assertThatThrownBy(() -> service.createByStaff(5L, request(TODAY.plusDays(1), LocalTime.of(7, 15), 77L, null)))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Số điện thoại này đã có 2 lịch đang chờ khám ngày 29/11/2026.");
+    }
+
+    @Test
     void guestTooManyPendingCreatesNoProfile() {
-        when(appointments.countByBookerPhoneAndStatus(PHONE, Appointment.Status.BOOKED)).thenReturn(2L);
+        when(appointments.countPendingOn(eq(PHONE), any())).thenReturn(2L);
         assertCode(() -> service.createByGuest(guest(TODAY.plusDays(1), null, null)), "TOO_MANY_PENDING");
         verify(patients, never()).findOrCreateGuest(anyString(), anyString());
     }
@@ -286,7 +318,8 @@ class AppointmentServiceTest {
         service.createByPatient(20L, new PatientBookingRequest(TODAY.plusDays(1), 1L, null, null, null, null));
 
         verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.WEB
-                && a.getPatientId() == 44L && a.getBookerPhone().equals(PHONE) && a.getCreatedByUserId() == null));
+                && a.getPatientId() == 44L && a.getBookerPhone().equals(PHONE) && a.getCreatedByUserId() == null
+                && Long.valueOf(20L).equals(a.getBookedByUserId())));
     }
 
     @Test
@@ -308,9 +341,36 @@ class AppointmentServiceTest {
 
         verify(auth, never()).get(any());
         verify(appointments).lockPhone(other);
-        verify(appointments).countByBookerPhoneAndStatus(other, Appointment.Status.BOOKED);
+        verify(appointments).countPendingOn(eq(other), any());
         verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.WEB
-                && a.getPatientId() == 55L && a.getBookerPhone().equals(other) && "đau đầu".equals(a.getSymptoms())));
+                && a.getPatientId() == 55L && a.getBookerPhone().equals(other) && "đau đầu".equals(a.getSymptoms())
+                && Long.valueOf(20L).equals(a.getBookedByUserId())));
+    }
+
+    @Test
+    void patientForOtherWithoutPhoneBooksWithoutProfileUsingAccountPhone() {
+        // remove-patient-relatives: đặt hộ không SĐT → lịch chưa có hồ sơ, chỉ ghi họ tên, SĐT liên lạc = SĐT tài khoản
+        when(auth.get(20L)).thenReturn(user("Trần B", PHONE));
+
+        for (String blank : new String[]{null, "", "  "}) {
+            service.createByPatient(20L, new PatientBookingRequest(TODAY.plusDays(1), 1L, null, null, null,
+                    new BookingFor("  Bé Na ", blank)));
+        }
+
+        verify(appointments, org.mockito.Mockito.times(3)).saveAndFlush(argThat(a -> a.getPatientId() == null
+                && "Bé Na".equals(a.getPatientName()) && PHONE.equals(a.getBookerPhone())
+                && Long.valueOf(20L).equals(a.getBookedByUserId())));
+        verify(appointments, org.mockito.Mockito.times(3)).lockPhone(PHONE);
+        verify(patients, never()).findOrCreateGuest(anyString(), anyString());
+        verify(patients, never()).findOrCreateSelf(any(), any(), any());
+    }
+
+    @Test
+    void patientForOtherWithoutPhoneRequiresAccountPhone() {
+        when(auth.get(20L)).thenReturn(user("Trần B", null));
+        assertCode(() -> service.createByPatient(20L, new PatientBookingRequest(TODAY.plusDays(1), 1L, null, null, null,
+                new BookingFor("Bé Na", ""))), "PHONE_REQUIRED");
+        verify(appointments, never()).saveAndFlush(any());
     }
 
     private static GuestBookingRequest guest(LocalDate date, Long doctorUserId, String symptoms) {

@@ -27,6 +27,8 @@ export default function CheckInDialog({ appointment, onClose }: Props) {
   const [form] = Form.useForm<FormValues>()
   const open = !!appointment
   const unassigned = !!appointment && !appointment.doctorUserId
+  // Lịch đặt hộ không SĐT: chưa có hồ sơ, lễ tân nhập thông tin để tạo (hoặc dùng lại hồ sơ cùng SĐT + họ tên)
+  const noProfile = !!appointment && appointment.patientId == null
 
   const specialtyId = Form.useWatch('specialtyId', form)
   const doctorUserId = Form.useWatch('doctorUserId', form)
@@ -34,7 +36,7 @@ export default function CheckInDialog({ appointment, onClose }: Props) {
 
   const patientDetail = useQuery({
     queryKey: ['reception', 'patient-detail', appointment?.patientId],
-    queryFn: () => receptionDeskApi.getPatient(appointment!.patientId),
+    queryFn: () => receptionDeskApi.getPatient(appointment!.patientId!),
     enabled: open && !!appointment?.patientId,
   })
 
@@ -65,6 +67,7 @@ export default function CheckInDialog({ appointment, onClose }: Props) {
         specialtyId: appointment.specialtyId ?? undefined,
         doctorUserId: undefined,
         startTime: undefined,
+        ...(appointment.patientId == null ? { fullName: appointment.patientName, phone: appointment.phone } : {}),
       })
     }
   }, [appointment, form])
@@ -80,7 +83,7 @@ export default function CheckInDialog({ appointment, onClose }: Props) {
       receptionDeskApi.checkIn(appointment!.id, {
         doctorUserId: unassigned ? v.doctorUserId : undefined,
         startTime: unassigned && v.startTime ? hm(v.startTime) : undefined,
-        patient: buildPatientRequest(v, patientDetail.data!.phone),
+        patient: buildPatientRequest(v, noProfile ? appointment!.phone : patientDetail.data!.phone),
       }),
     onSuccess: (a) => {
       message.success(
@@ -123,7 +126,7 @@ export default function CheckInDialog({ appointment, onClose }: Props) {
           <Button
             type="primary"
             loading={checkIn.isPending}
-            disabled={patientDetail.isFetching || patientDetail.isError || !patientDetail.data}
+            disabled={!noProfile && (patientDetail.isFetching || patientDetail.isError || !patientDetail.data)}
             onClick={() => form.submit()}
           >
             Xác nhận Check-in & Cấp STT
@@ -225,7 +228,15 @@ export default function CheckInDialog({ appointment, onClose }: Props) {
           )}
 
           <section className="booking-section">
-            <h3>Kiểm tra & bổ sung hồ sơ bệnh nhân</h3>
+            <h3>{noProfile ? 'Tạo hồ sơ bệnh nhân' : 'Kiểm tra & bổ sung hồ sơ bệnh nhân'}</h3>
+            {noProfile && (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 12 }}
+                message="Lịch đặt hộ chưa có hồ sơ. Nhập thông tin người khám; trùng SĐT và họ tên với hồ sơ có sẵn thì dùng lại hồ sơ đó."
+              />
+            )}
             {patientDetail.isFetching ? (
               <div className="booking-loading"><Spin size="small" /></div>
             ) : patientDetail.isError ? (

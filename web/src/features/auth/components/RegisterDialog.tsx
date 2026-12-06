@@ -43,40 +43,36 @@ export default function RegisterDialog({
 
   return (
     <Modal open={open} onCancel={onClose} footer={null} width={560} destroyOnClose title="Tạo tài khoản">
-      <p className="auth-sub">Dành cho bệnh nhân. Chỉ mất chưa tới một phút.</p>
       <Form form={form} layout="vertical" size="large" onFinish={onFinish} requiredMark={false}>
-        <Form.Item name="fullName" label="Họ và tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ và tên' }, { max: 120 }]}>
-          <Input prefix={<UserOutlined />} placeholder="Nguyễn Văn A" autoComplete="name" />
+        <Form.Item name="fullName" rules={[{ required: true, whitespace: true, message: 'Nhập họ và tên' }, { max: 120 }]}>
+          <Input prefix={<UserOutlined />} placeholder="Họ và tên" aria-label="Họ và tên" autoComplete="name" />
         </Form.Item>
 
         <div className="auth-row">
-          <Form.Item name="email" label="Email" rules={[{ required: true, type: 'email', message: 'Nhập email hợp lệ' }]}>
-            <Input prefix={<MailOutlined />} placeholder="ten@email.com" autoComplete="email" />
+          <Form.Item name="email" rules={[{ required: true, type: 'email', message: 'Nhập email hợp lệ' }]}>
+            <Input prefix={<MailOutlined />} placeholder="Email" aria-label="Email" autoComplete="email" />
           </Form.Item>
           <Form.Item
             name="phone"
-            label="Số điện thoại"
             rules={[
               { required: true, message: 'Nhập số điện thoại' },
               { pattern: /^0\d{9}$/, message: 'Số điện thoại gồm 10 số, bắt đầu bằng 0' },
             ]}
           >
-            <Input prefix={<PhoneOutlined />} placeholder="09xx xxx xxx" autoComplete="tel" inputMode="tel" maxLength={10} />
+            <Input prefix={<PhoneOutlined />} placeholder="Số điện thoại" aria-label="Số điện thoại" autoComplete="tel" inputMode="tel" maxLength={10} />
           </Form.Item>
         </div>
 
         <div className="auth-row">
           <Form.Item
             name="password"
-            label="Mật khẩu"
             rules={[{ required: true, message: 'Nhập mật khẩu' }, { min: 8, message: 'Ít nhất 8 ký tự' }, { max: 72 }]}
             hasFeedback
           >
-            <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
+            <Input.Password prefix={<LockOutlined />} placeholder="Mật khẩu" aria-label="Mật khẩu" autoComplete="new-password" />
           </Form.Item>
           <Form.Item
             name="confirm"
-            label="Nhập lại mật khẩu"
             dependencies={['password']}
             hasFeedback
             rules={[
@@ -89,7 +85,7 @@ export default function RegisterDialog({
               }),
             ]}
           >
-            <Input.Password prefix={<LockOutlined />} autoComplete="new-password" />
+            <Input.Password prefix={<LockOutlined />} placeholder="Nhập lại mật khẩu" aria-label="Nhập lại mật khẩu" autoComplete="new-password" />
           </Form.Item>
         </div>
 
