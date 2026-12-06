@@ -122,9 +122,24 @@ export default function AdminLayout() {
           onClick={({ key }) => !key.startsWith('accounts') && !key.startsWith('settings') && navigate(key)}
         />
         <div className="admin-user">
-          <Tooltip title={me.fullName}><b>{me.fullName}</b></Tooltip>
-          <span className="admin-user-sub">{ROLE_LABEL[me.role]}</span>
-          <Button size="small" icon={<LogoutOutlined />} className="admin-logout" onClick={logout}>Đăng xuất</Button>
+          {!collapsed && (
+            <div className="admin-user-info">
+              <b>{me.fullName}</b>
+              <span className="admin-user-sub">{ROLE_LABEL[me.role]}</span>
+            </div>
+          )}
+          <Tooltip title="Đăng xuất" placement="right">
+            <Button
+              size="small"
+              icon={<LogoutOutlined />}
+              className="admin-logout"
+              onClick={logout}
+              aria-label="Đăng xuất"
+              block={!collapsed}
+            >
+              {!collapsed && 'Đăng xuất'}
+            </Button>
+          </Tooltip>
         </div>
       </aside>
       <main className="admin-main"><Outlet /></main>
