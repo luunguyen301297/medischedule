@@ -1814,3 +1814,39 @@ V26 đã bỏ cột patient.relation, mỗi tài khoản tối đa 1 hồ sơ (u
   - QA: `npm --prefix web run typecheck` sạch; 6 lớp JUnit Unit + Integration (`ReceptionDeskServiceTest`, `DoctorRequestServiceTest`, `AppointmentServiceTest`, `ReceptionDeskIntegrationTest`, `AppointmentIntegrationTest`, `DoctorRequestIntegrationTest`) xanh 100% trên `qa_reception_sync_and_fixes` (đã drop DB tạm); chạy thật Backend `:8085` + Frontend `:5175` + kiểm thử API/Chrome đạt.
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Lễ tân đổi lịch hẹn hộ khách (`reception-reschedule`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-06).
+
+Lễ tân đổi lịch hẹn hộ khách: API reschedule + BookingRescheduleDialog ở Lịch hẹn và Tiếp đón
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 0p | 0p | 0p |
+| dev | 7p | 0p | 7p |
+| code-review | 4p | 0p | 4p |
+| qa-run | 33p | 0p | 33p |
+| **Cộng** | 45p | 0p | 45p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/reception-reschedule-ba-spec.md |
+| Tech Design | ⬜ | docs/design/reception-reschedule-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-reception-reschedule.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/reception-reschedule-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/reception-reschedule-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/reception-reschedule-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+- dev+review+qa (Solo, Flow C): spec `docs/tasks/modify-reception-reschedule.md` (TL inline). BE `POST /api/reception/appointments/{id}/reschedule` (`rescheduleByStaff`, không chặn mốc 2h/trần 2 lần, giữ trần 2 cho DB CHECK; `assignSchedule` bỏ qua kiểm ca đầy khi đổi giờ trong chính ca). FE `BookingRescheduleDialog` + nút Đổi lịch ở `/admin/bookings` và Tab Tiếp đón. Review vòng 1: 1 Major (option bác sĩ không trực + nút xác nhận) đã sửa; vòng 2 LGTM. QA: typecheck sạch; 6 lớp Unit + Integration xanh trên `qa_reception_reschedule` (đã drop).
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)

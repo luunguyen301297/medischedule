@@ -30,6 +30,7 @@ import vn.medischedule.booking.dto.AppointmentDtos.ShiftDoctorLoad;
 import vn.medischedule.booking.dto.AppointmentDtos.Slot;
 import vn.medischedule.booking.dto.AppointmentDtos.SlotGrid;
 import vn.medischedule.booking.dto.AppointmentDtos.StaffBookingRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.StaffRescheduleRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.WalkInRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.WebBookingResponse;
 import vn.medischedule.booking.repository.AppointmentRepository;
@@ -277,7 +278,8 @@ public class AppointmentService {
                     c.doctor.roomId(), c.doctor.slotMinutes());
             boolean today = date.equals(LocalDate.now(clock));
             LocalTime now = LocalTime.now(clock);
-            boolean full = appointments.countByShiftIdAndStatusNot(shift.id(), Appointment.Status.CANCELLED)
+            boolean sameShift = shift.id().equals(a.getShiftId());
+            boolean full = !sameShift && appointments.countByShiftIdAndStatusNot(shift.id(), Appointment.Status.CANCELLED)
                     >= shift.maxPatients();
             LocalTime time;
             if (startTime != null) {
@@ -596,6 +598,60 @@ public class AppointmentService {
         a.setCancelledAt(OffsetDateTime.now(clock));
         appointments.flush();
         return row(id);
+    }
+
+    /**
+     * Lễ tân đổi lịch hẹn hộ khách (trạng thái BOOKED): không bị giới hạn mốc 2 giờ và không bị chặn bởi trần 2 lần
+     * đổi của bệnh nhân. Nếu rescheduleCount &lt; 2 thì tăng +1, đạt 2 thì giữ nguyên 2 (khớp DB CHECK 0..2).
+     */
+    public AppointmentRow rescheduleByStaff(Long id, StaffRescheduleRequest req) {
+        Appointment a = appointments.lockById(id)
+                .orElseThrow(() -> ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lịch hẹn không tồn tại"));
+        if (a.getStatus() != Appointment.Status.BOOKED) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_RESCHEDULABLE",
+                    "Chỉ đổi được lịch hẹn đang ở trạng thái Đã đặt");
+        }
+        if (req.doctorUserId() != null && req.startTime() == null) {
+            throw ApiException.badRequest("SLOT_REQUIRED", "Chọn giờ khám với bác sĩ đã chỉ định");
+        }
+        if (sameScheduleForStaff(a, req)) {
+            throw ApiException.badRequest("SAME_SCHEDULE", "Lịch mới trùng lịch hiện tại");
+        }
+
+        assignSchedule(a, req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), req.startTime());
+        try {
+            appointments.lockPhone(a.getBookerPhone());
+            checkPendingLimit(a.getBookerPhone(), req.date(), Appointment.Channel.STAFF, a.getId());
+            if (a.getRescheduleCount() < MAX_RESCHEDULES) {
+                a.setRescheduleCount((short) (a.getRescheduleCount() + 1));
+            }
+            appointments.saveAndFlush(a);
+        } catch (DataIntegrityViolationException e) {
+            throw translateConflict(e);
+        }
+        return row(id);
+    }
+
+    private boolean sameScheduleForStaff(Appointment a, StaffRescheduleRequest req) {
+        if (!req.date().equals(a.getVisitDate()) || !req.workShiftId().equals(a.getWorkShiftId())) {
+            return false;
+        }
+        if (req.doctorUserId() != null) {
+            if (a.getDoctorId() == null || a.getStartAt() == null) {
+                return false;
+            }
+            try {
+                if (!a.getDoctorId().equals(catalog.bookingDoctor(req.doctorUserId()).staffId())) {
+                    return false;
+                }
+            } catch (ApiException e) {
+                return false;
+            }
+            LocalTime currentSlot = a.getStartAt().atZoneSameInstant(CLINIC_ZONE).toLocalTime()
+                    .truncatedTo(ChronoUnit.MINUTES);
+            return currentSlot.equals(req.startTime().truncatedTo(ChronoUnit.MINUTES));
+        }
+        return a.getDoctorId() == null && Objects.equals(a.getSpecialtyId(), req.specialtyId());
     }
 
     // ---------- Khu bệnh nhân: Lịch hẹn của tôi ----------

@@ -88,6 +88,14 @@ export interface StaffBookingRequest {
   symptoms?: string | null
 }
 
+export interface StaffRescheduleRequest {
+  date: string
+  workShiftId: number
+  specialtyId?: number
+  doctorUserId?: number
+  startTime?: string
+}
+
 export interface Slot { /** "HH:mm:ss" */ time: string; available: boolean }
 export interface SlotGrid { doctorName: string; specialtyName: string; roomName: string | null; slotMinutes: number; slots: Slot[] }
 
@@ -117,6 +125,8 @@ export const receptionApi = {
   create: (body: StaffBookingRequest) => http.post<AppointmentRow>('/reception/appointments', body).then((r) => r.data),
   cancel: (id: number, reason: string) =>
     http.post<AppointmentRow>(`/reception/appointments/${id}/cancel`, { reason }).then((r) => r.data),
+  reschedule: (id: number, body: StaffRescheduleRequest) =>
+    http.post<AppointmentRow>(`/reception/appointments/${id}/reschedule`, body).then((r) => r.data),
   slots: (date: string, workShiftId: number, doctorUserId: number, includeCurrent = false) =>
     http.get<SlotGrid>('/reception/slots', { params: { date, workShiftId, doctorUserId, includeCurrent: includeCurrent || undefined } }).then((r) => r.data),
   patients: (phone: string) =>

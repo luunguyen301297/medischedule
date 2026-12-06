@@ -52,3 +52,4 @@
 {"task": "ai-derm-image", "flow": "C", "closed": "2026-12-02T16:42:52+07:00", "phases": {"ba": {"wall": 87, "wait": 0}, "dev": {"wall": 1726, "wait": 0}}}
 {"task": "ai-derm-image-answer", "flow": "C-nho", "closed": "2026-12-02T17:39:51+07:00", "phases": {"dev": {"wall": 3117, "wait": 0}}}
 {"task": "reception-sync-and-fixes", "flow": "C-nho", "closed": "2026-12-06T19:43:58+07:00", "phases": {"dev": {"wall": 358, "wait": 0}, "code-review": {"wall": 706, "wait": 0}, "qa-run": {"wall": 339, "wait": 0}}}
+{"task": "reception-reschedule", "flow": "C", "closed": "2026-12-06T20:43:29+07:00", "phases": {"ba": {"wall": 1, "wait": 0}, "dev": {"wall": 446, "wait": 0}, "code-review": {"wall": 278, "wait": 0}, "qa-run": {"wall": 2031, "wait": 0}}}

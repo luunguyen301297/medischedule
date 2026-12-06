@@ -9,6 +9,7 @@ import vn.medischedule.booking.domain.DoctorRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.CheckInRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.ReassignRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.StaffRescheduleRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.WalkInRequest;
 import vn.medischedule.booking.dto.DoctorRequestDtos.RejectDoctorRequest;
 import vn.medischedule.booking.dto.DoctorRequestDtos.ScheduleDoctorRequest;
@@ -391,6 +392,59 @@ class ReceptionDeskServiceTest {
         verify(appointments).saveAndFlush(argThat(a -> a.getChannel() == Appointment.Channel.WALK_IN
                 && "Sốt cao 39 độ".equals(a.getSymptoms())
                 && a.getQueueNumber() == (short) 3));
+    }
+
+    @Test
+    void staffRescheduleMovesSlotAndAllowsMoreThanTwoReschedules() {
+        Appointment a = new Appointment();
+        a.setId(10L);
+        a.setBookingCode("RCP12345");
+        a.setPatientId(77L);
+        a.setBookerPhone(PHONE);
+        a.setVisitDate(TODAY);
+        a.setWorkShiftId(1L);
+        a.setSpecialtyId(3L);
+        a.setShiftId(900L);
+        a.setDoctorId(50L);
+        a.setStartAt(TODAY.atTime(11, 0).atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime());
+        a.setStatus(Appointment.Status.BOOKED);
+        a.setRescheduleCount((short) 2);
+        when(appointments.lockById(10L)).thenReturn(Optional.of(a));
+        when(schedule.isAssigned(TODAY.plusDays(1), 1L, 101L)).thenReturn(true);
+        when(schedule.lockOrCreateClinicShift(eq(51L), eq(TODAY.plusDays(1)), any(), anyLong(), anyInt())).thenReturn(shiftB);
+        when(prices.designationFee(3L)).thenReturn(new BigDecimal("100000"));
+
+        // Đổi giờ trong chính ca đang đầy (sameShift = true) vẫn phải thành công (11:15 > 11:10 hiện tại)
+        when(appointments.countByShiftIdAndStatusNot(900L, Appointment.Status.CANCELLED)).thenReturn(18L);
+        service.rescheduleByStaff(10L, new StaffRescheduleRequest(TODAY, 1L, null, 100L, LocalTime.of(11, 15)));
+        assertThat(a.getShiftId()).isEqualTo(900L);
+        assertThat(a.getStartAt().atZoneSameInstant(AppointmentService.CLINIC_ZONE).toLocalTime())
+                .isEqualTo(LocalTime.of(11, 15));
+
+        // Đã đổi 2 lần trước đó nhưng Lễ tân vẫn đổi được và giữ nguyên rescheduleCount = 2
+        service.rescheduleByStaff(10L, new StaffRescheduleRequest(TODAY.plusDays(1), 1L, null, 101L, LocalTime.of(8, 30)));
+        assertThat(a.getDoctorId()).isEqualTo(51L);
+        assertThat(a.getShiftId()).isEqualTo(901L);
+        assertThat(a.isDesignated()).isTrue();
+        assertThat(a.getDesignationFee()).isEqualByComparingTo("100000");
+        assertThat(a.getRescheduleCount()).isEqualTo((short) 2);
+
+        // Chuyển về lịch chưa chỉ định bác sĩ → xóa doctor/shift/startAt và phí chỉ định về 0
+        when(catalog.activeSpecialtyOptions())
+                .thenReturn(List.of(new vn.medischedule.clinic.dto.ClinicDtos.SpecialtyOption(3L, "Nội tổng quát")));
+        service.rescheduleByStaff(10L, new StaffRescheduleRequest(TODAY.plusDays(2), 1L, 3L, null, null));
+        assertThat(a.getDoctorId()).isNull();
+        assertThat(a.getShiftId()).isNull();
+        assertThat(a.getStartAt()).isNull();
+        assertThat(a.isDesignated()).isFalse();
+        assertThat(a.getDesignationFee()).isEqualByComparingTo("0");
+
+        // Trùng lịch hiện tại → 400 SAME_SCHEDULE; đổi sang CHECKED_IN → 409 NOT_RESCHEDULABLE
+        assertCode(() -> service.rescheduleByStaff(10L,
+                new StaffRescheduleRequest(TODAY.plusDays(2), 1L, 3L, null, null)), "SAME_SCHEDULE");
+        a.setStatus(Appointment.Status.CHECKED_IN);
+        assertCode(() -> service.rescheduleByStaff(10L,
+                new StaffRescheduleRequest(TODAY.plusDays(3), 1L, 3L, null, null)), "NOT_RESCHEDULABLE");
     }
 
     /** Lịch đặt hộ không SĐT hôm nay, đã xếp bác sĩ A, chưa gắn hồ sơ. */

@@ -5,6 +5,7 @@ import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
+import BookingRescheduleDialog from '../booking/BookingRescheduleDialog'
 import {
   CHANNEL_LABEL,
   receptionApi,
@@ -48,6 +49,7 @@ export default function TodayCheckInTab() {
   const [page, setPage] = useState(0)
 
   const [checkingIn, setCheckingIn] = useState<AppointmentRow | null>(null)
+  const [rescheduling, setRescheduling] = useState<AppointmentRow | null>(null)
   const [walkInOpen, setWalkInOpen] = useState(false)
   const [editingPatientId, setEditingPatientId] = useState<number | null>(null)
   const [cancelling, setCancelling] = useState<AppointmentRow | null>(null)
@@ -171,15 +173,24 @@ export default function TodayCheckInTab() {
       render: (_, a) => (
         <div className="rcp-actions">
           {a.status === 'BOOKED' && (
-            <Button
-              type="primary"
-              size="small"
-              icon={<CheckCircleOutlined />}
-              onClick={() => setCheckingIn(a)}
-              aria-label={`Check-in ${a.bookingCode}`}
-            >
-              Check-in
-            </Button>
+            <>
+              <Button
+                type="primary"
+                size="small"
+                icon={<CheckCircleOutlined />}
+                onClick={() => setCheckingIn(a)}
+                aria-label={`Check-in ${a.bookingCode}`}
+              >
+                Check-in
+              </Button>
+              <Button
+                size="small"
+                onClick={() => setRescheduling(a)}
+                aria-label={`Đổi lịch ${a.bookingCode}`}
+              >
+                Đổi lịch
+              </Button>
+            </>
           )}
           {canMarkNoShow(a) && (
             <Popconfirm
@@ -300,6 +311,7 @@ export default function TodayCheckInTab() {
       />
 
       <CheckInDialog appointment={checkingIn} onClose={() => setCheckingIn(null)} />
+      <BookingRescheduleDialog appointment={rescheduling} onClose={() => setRescheduling(null)} />
       <WalkInDialog open={walkInOpen} onClose={() => setWalkInOpen(false)} />
       <PatientQuickModal patientId={editingPatientId} onClose={() => setEditingPatientId(null)} />
 

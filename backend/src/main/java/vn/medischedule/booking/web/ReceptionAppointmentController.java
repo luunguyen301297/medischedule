@@ -25,6 +25,7 @@ import vn.medischedule.booking.dto.AppointmentDtos.ReassignRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.ShiftDoctorLoad;
 import vn.medischedule.booking.dto.AppointmentDtos.SlotGrid;
 import vn.medischedule.booking.dto.AppointmentDtos.StaffBookingRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.StaffRescheduleRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.WalkInRequest;
 import vn.medischedule.booking.dto.DoctorRequestDtos.RejectDoctorRequest;
 import vn.medischedule.booking.dto.DoctorRequestDtos.ScheduleDoctorRequest;
@@ -89,6 +90,11 @@ public class ReceptionAppointmentController {
     @PostMapping("/appointments/{id}/cancel")
     public AppointmentRow cancel(@PathVariable Long id, @Valid @RequestBody CancelRequest req) {
         return service.cancel(id, req);
+    }
+
+    @PostMapping("/appointments/{id}/reschedule")
+    public AppointmentRow reschedule(@PathVariable Long id, @Valid @RequestBody StaffRescheduleRequest req) {
+        return service.rescheduleByStaff(id, req);
     }
 
     @PostMapping("/appointments/{id}/reassign")

@@ -60,6 +60,17 @@ public final class AppointmentDtos {
     public record CancelRequest(
             @NotBlank(message = "Nhập lý do hủy") @Size(max = 255, message = "Lý do tối đa 255 ký tự") String reason) {}
 
+    /**
+     * Lễ tân đổi lịch hẹn hộ khách (trạng thái BOOKED): đổi ngày, buổi, chuyên khoa, bác sĩ + giờ hẹn cụ thể (hoặc bỏ
+     * bác sĩ về chờ xếp ca).
+     */
+    public record StaffRescheduleRequest(
+            @NotNull(message = "Chọn ngày khám") LocalDate date,
+            @NotNull(message = "Chọn buổi khám") Long workShiftId,
+            Long specialtyId,
+            Long doctorUserId,
+            LocalTime startTime) {}
+
     /** Check-in lịch hẹn hôm nay: lịch chưa chỉ định bắt buộc doctorUserId + startTime; patient (tùy chọn) cập nhật hồ sơ. */
     public record CheckInRequest(
             Long doctorUserId,
