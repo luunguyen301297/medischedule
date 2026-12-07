@@ -24,6 +24,9 @@ import vn.medischedule.booking.repository.DoctorRequestRepository.StaffDoctorReq
 import vn.medischedule.clinic.dto.ClinicDtos.PublicDoctor;
 import vn.medischedule.clinic.service.ClinicCatalogService;
 import vn.medischedule.common.exception.ApiException;
+import vn.medischedule.notification.domain.Notification;
+import vn.medischedule.notification.service.NotificationService;
+import vn.medischedule.patient.service.PatientService;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
 import vn.medischedule.schedule.service.WorkScheduleService;
 
@@ -33,8 +36,13 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Yêu cầu đặt đích danh bác sĩ (ngày + buổi), chờ nhân sự xếp ca. Chống spam theo SĐT:
@@ -49,29 +57,41 @@ public class DoctorRequestService {
     /** Chọn được hôm nay → hôm nay + 6 (giống dải ngày của form đặt lịch). */
     static final int DAYS_AHEAD = 6;
     static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
 
     private final DoctorRequestRepository requests;
     private final ClinicCatalogService catalog;
     private final WorkScheduleService schedule;
     private final AuthService auth;
     private final AppointmentService appointments;
+    private final NotificationService notifications;
+    private final PatientService patients;
 
     /** Đổi được trong test. */
     Clock clock = Clock.system(CLINIC_ZONE);
 
     @Autowired
     public DoctorRequestService(DoctorRequestRepository requests, ClinicCatalogService catalog,
-                                WorkScheduleService schedule, AuthService auth, AppointmentService appointments) {
+                                WorkScheduleService schedule, AuthService auth, AppointmentService appointments,
+                                NotificationService notifications, PatientService patients) {
         this.requests = requests;
         this.catalog = catalog;
         this.schedule = schedule;
         this.auth = auth;
         this.appointments = appointments;
+        this.notifications = notifications;
+        this.patients = patients;
+    }
+
+    DoctorRequestService(DoctorRequestRepository requests, ClinicCatalogService catalog,
+                         WorkScheduleService schedule, AuthService auth, AppointmentService appointments) {
+        this(requests, catalog, schedule, auth, appointments, null, null);
     }
 
     DoctorRequestService(DoctorRequestRepository requests, ClinicCatalogService catalog,
                          WorkScheduleService schedule, AuthService auth) {
-        this(requests, catalog, schedule, auth, null);
+        this(requests, catalog, schedule, auth, null, null, null);
     }
 
     public DoctorRequestResponse createForGuest(GuestDoctorRequest req) {
@@ -183,6 +203,33 @@ public class DoctorRequestService {
         r.setHandledByUserId(staffUserId);
         r.setHandledAt(OffsetDateTime.now(clock));
         requests.flush();
+        if (notifications != null) {
+            Set<Long> userIds = new LinkedHashSet<>();
+            if (r.getBookerUserId() != null) {
+                userIds.add(r.getBookerUserId());
+            }
+            if (patients != null && created.patientId() != null) {
+                patients.ownerUserIdOf(created.patientId()).ifPresent(userIds::add);
+            }
+            if (!userIds.isEmpty()) {
+                String when = created.startAt() != null
+                        ? "%s ngày %s".formatted(created.startAt().format(TIME_FORMAT), created.visitDate().format(DAY_FORMAT))
+                        : created.visitDate().format(DAY_FORMAT);
+                String doctorLabel = created.doctorName() != null ? created.doctorName() : "bác sĩ";
+                String content = "Yêu cầu đặt khám %s đã được xếp lịch mã %s lúc %s."
+                        .formatted(doctorLabel, created.bookingCode(), when);
+                Map<String, Object> payload = new LinkedHashMap<>();
+                payload.put("appointmentId", created.id());
+                if (created.bookingCode() != null) {
+                    payload.put("bookingCode", created.bookingCode());
+                }
+                payload.put("requestId", r.getId());
+                for (Long uid : userIds) {
+                    notifications.sendInApp(uid, Notification.Type.DOCTOR_REQUEST_SCHEDULED, created.id(),
+                            content, payload, staffUserId);
+                }
+            }
+        }
         return staffRow(requestId);
     }
 
@@ -193,11 +240,18 @@ public class DoctorRequestService {
         if (r.getStatus() != DoctorRequest.Status.PENDING) {
             throw new ApiException(HttpStatus.CONFLICT, "REQUEST_ALREADY_HANDLED", "Yêu cầu này đã được xử lý trước đó");
         }
+        String reason = req.reason().trim();
         r.setStatus(DoctorRequest.Status.REJECTED);
-        r.setRejectReason(req.reason().trim());
+        r.setRejectReason(reason);
         r.setHandledByUserId(staffUserId);
         r.setHandledAt(OffsetDateTime.now(clock));
         requests.flush();
+        if (notifications != null && r.getBookerUserId() != null) {
+            String content = "Yêu cầu đặt bác sĩ ngày %s chưa thể xếp lịch. Lý do: %s."
+                    .formatted(r.getRequestedDate().format(DAY_FORMAT), reason);
+            notifications.sendInApp(r.getBookerUserId(), Notification.Type.DOCTOR_REQUEST_REJECTED, r.getId(),
+                    content, Map.of("requestId", r.getId()), staffUserId);
+        }
         return staffRow(requestId);
     }
 

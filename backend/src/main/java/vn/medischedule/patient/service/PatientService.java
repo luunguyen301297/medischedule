@@ -242,6 +242,15 @@ public class PatientService {
         return PatientProfile.of(save(p));
     }
 
+    /** users.id chủ sở hữu của hồ sơ bệnh nhân (rỗng nếu khách chưa gắn tài khoản). */
+    @Transactional(readOnly = true)
+    public Optional<Long> ownerUserIdOf(Long patientId) {
+        if (patientId == null) {
+            return Optional.empty();
+        }
+        return patients.findById(patientId).map(Patient::getOwnerUserId);
+    }
+
     /** Đọc hồ sơ đầy đủ cho hộp thoại tại quầy lễ tân. */
     @Transactional(readOnly = true)
     public PatientLite getForReception(Long id) {

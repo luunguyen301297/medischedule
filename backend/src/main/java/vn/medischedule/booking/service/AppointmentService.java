@@ -1,6 +1,6 @@
 package vn.medischedule.booking.service;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -42,6 +42,8 @@ import vn.medischedule.clinic.dto.ClinicDtos.BookingDoctorInfo;
 import vn.medischedule.clinic.dto.ClinicDtos.DoctorOption;
 import vn.medischedule.clinic.service.ClinicCatalogService;
 import vn.medischedule.common.exception.ApiException;
+import vn.medischedule.notification.domain.Notification;
+import vn.medischedule.notification.service.NotificationService;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.service.PatientService;
 import vn.medischedule.schedule.dto.ScheduleDtos.ClinicShift;
@@ -57,10 +59,12 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -77,7 +81,6 @@ import java.util.stream.Collectors;
  * Ca khám (bảng shift) sinh lười từ phân ca làm việc khi có lịch đầu tiên. Thiết kế: docs/design/admin-booking-tech-design.md
  */
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class AppointmentService {
 
@@ -88,8 +91,8 @@ public class AppointmentService {
     static final int MAX_PAGE_SIZE = 100;
     static final String MAX_PENDING_KEY = "booking.max_pending_per_phone";
     static final int MAX_PENDING_DEFAULT = 2;
-    private static final java.time.format.DateTimeFormatter DAY_FORMAT =
-            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     static final String CANCEL_BEFORE_KEY = "booking.cancel_before_hours";
     static final int CANCEL_BEFORE_DEFAULT = 2;
     /** Tab Đã qua / Đã hủy của "Lịch hẹn của tôi" chỉ lấy lịch trong 24 tháng gần nhất (GĐ-13). */
@@ -113,9 +116,30 @@ public class AppointmentService {
     private final SystemSettingService settings;
     private final AuthService auth;
     private final PriceListService prices;
+    private final NotificationService notifications;
 
     /** Đổi được trong test. */
     Clock clock = Clock.system(CLINIC_ZONE);
+
+    @Autowired
+    public AppointmentService(AppointmentRepository appointments, WorkScheduleService schedule,
+                              ClinicCatalogService catalog, PatientService patients, SystemSettingService settings,
+                              AuthService auth, PriceListService prices, NotificationService notifications) {
+        this.appointments = appointments;
+        this.schedule = schedule;
+        this.catalog = catalog;
+        this.patients = patients;
+        this.settings = settings;
+        this.auth = auth;
+        this.prices = prices;
+        this.notifications = notifications;
+    }
+
+    public AppointmentService(AppointmentRepository appointments, WorkScheduleService schedule,
+                              ClinicCatalogService catalog, PatientService patients, SystemSettingService settings,
+                              AuthService auth, PriceListService prices) {
+        this(appointments, schedule, catalog, patients, settings, auth, prices, null);
+    }
 
     // ---------- Danh sách ----------
 
@@ -587,17 +611,27 @@ public class AppointmentService {
 
     /** Hủy lịch Đã đặt hoặc Đã check-in (khách chờ lâu/bận xin về — AC-15). */
     public AppointmentRow cancel(Long id, CancelRequest req) {
+        return cancel(id, req, null);
+    }
+
+    public AppointmentRow cancel(Long id, CancelRequest req, Long staffUserId) {
         Appointment a = appointments.lockById(id)
                 .orElseThrow(() -> ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lịch hẹn không tồn tại"));
         if (a.getStatus() != Appointment.Status.BOOKED && a.getStatus() != Appointment.Status.CHECKED_IN) {
             throw new ApiException(HttpStatus.CONFLICT, "NOT_CANCELLABLE",
                     "Chỉ hủy được lịch đang ở trạng thái Đã đặt hoặc Đã check-in");
         }
+        String reason = req.reason().trim();
         a.setStatus(Appointment.Status.CANCELLED);
-        a.setCancelReason(req.reason().trim());
+        a.setCancelReason(reason);
         a.setCancelledAt(OffsetDateTime.now(clock));
         appointments.flush();
-        return row(id);
+        AppointmentRow saved = row(id);
+        notifyAppointmentRecipients(a, saved, Notification.Type.APPOINTMENT_CANCELLED,
+                () -> "Lịch hẹn mã %s ngày %s đã được phòng khám hủy. Lý do: %s."
+                        .formatted(saved.bookingCode(), saved.visitDate().format(DAY_FORMAT), reason),
+                staffUserId);
+        return saved;
     }
 
     /**
@@ -605,6 +639,10 @@ public class AppointmentService {
      * đổi của bệnh nhân. Nếu rescheduleCount &lt; 2 thì tăng +1, đạt 2 thì giữ nguyên 2 (khớp DB CHECK 0..2).
      */
     public AppointmentRow rescheduleByStaff(Long id, StaffRescheduleRequest req) {
+        return rescheduleByStaff(id, req, null);
+    }
+
+    public AppointmentRow rescheduleByStaff(Long id, StaffRescheduleRequest req, Long staffUserId) {
         Appointment a = appointments.lockById(id)
                 .orElseThrow(() -> ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lịch hẹn không tồn tại"));
         if (a.getStatus() != Appointment.Status.BOOKED) {
@@ -629,7 +667,16 @@ public class AppointmentService {
         } catch (DataIntegrityViolationException e) {
             throw translateConflict(e);
         }
-        return row(id);
+        AppointmentRow saved = row(id);
+        notifyAppointmentRecipients(a, saved, Notification.Type.APPOINTMENT_RESCHEDULED, () -> {
+            String when = saved.startAt() != null
+                    ? "%s ngày %s".formatted(saved.startAt().format(TIME_FORMAT), saved.visitDate().format(DAY_FORMAT))
+                    : "%s ngày %s".formatted(saved.workShiftName() != null ? saved.workShiftName() : "Buổi khám",
+                            saved.visitDate().format(DAY_FORMAT));
+            String doctorNote = saved.doctorName() != null ? " với " + saved.doctorName() : " (chờ xếp bác sĩ)";
+            return "Lịch hẹn mã %s đã được phòng khám đổi sang %s%s.".formatted(saved.bookingCode(), when, doctorNote);
+        }, staffUserId);
+        return saved;
     }
 
     private boolean sameScheduleForStaff(Appointment a, StaffRescheduleRequest req) {
@@ -857,6 +904,10 @@ public class AppointmentService {
 
     /** Đổi bác sĩ cùng buổi hôm nay cho bệnh nhân đang CHECKED_IN; cấp STT mới ở cuối hàng đợi bác sĩ đích (AC-19, AC-20). */
     public AppointmentRow reassignDoctor(Long id, ReassignRequest req) {
+        return reassignDoctor(id, req, null);
+    }
+
+    public AppointmentRow reassignDoctor(Long id, ReassignRequest req, Long staffUserId) {
         Appointment a = appointments.lockById(id)
                 .orElseThrow(() -> ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lượt khám không tồn tại"));
         LocalDate today = LocalDate.now(clock);
@@ -899,7 +950,37 @@ public class AppointmentService {
         // Phòng khám đổi bác sĩ thì không thu phụ phí chỉ định (price-list AC-13)
         a.setDesignationFee(BigDecimal.ZERO);
         saveFlushCatchingSlotTaken(a);
-        return row(id);
+        AppointmentRow saved = row(id);
+        notifyAppointmentRecipients(a, saved, Notification.Type.APPOINTMENT_REASSIGNED, () -> {
+            String roomPart = saved.roomName() != null ? " (Phòng %s)".formatted(saved.roomName()) : "";
+            return "Lượt khám mã %s đã được chuyển sang %s%s · STT #%s."
+                    .formatted(saved.bookingCode(), saved.doctorName(), roomPart, nextQueue);
+        }, staffUserId);
+        return saved;
+    }
+
+    private void notifyAppointmentRecipients(Appointment a, AppointmentRow saved, Notification.Type type,
+                                             Supplier<String> contentSupplier, Long staffUserId) {
+        if (notifications == null) {
+            return;
+        }
+        Set<Long> userIds = new LinkedHashSet<>();
+        patients.ownerUserIdOf(a.getPatientId()).ifPresent(userIds::add);
+        if (a.getBookedByUserId() != null) {
+            userIds.add(a.getBookedByUserId());
+        }
+        if (userIds.isEmpty()) {
+            return;
+        }
+        String content = contentSupplier.get();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("appointmentId", saved.id());
+        if (saved.bookingCode() != null) {
+            payload.put("bookingCode", saved.bookingCode());
+        }
+        for (Long uid : userIds) {
+            notifications.sendInApp(uid, type, a.getId(), content, payload, staffUserId);
+        }
     }
 
     /** Bác sĩ đang trực trong buổi kèm số lượng chờ, sức chứa và cờ cảnh báo quá tải / sắp hết ca (AC-09, O(1) SQL). */

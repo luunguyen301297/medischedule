@@ -26,7 +26,14 @@ public class Notification {
 
     public enum Channel { PUSH, ZALO, SMS, IN_APP }
 
-    public enum Type { FOLLOW_UP }
+    public enum Type {
+        FOLLOW_UP,
+        APPOINTMENT_RESCHEDULED,
+        APPOINTMENT_REASSIGNED,
+        APPOINTMENT_CANCELLED,
+        DOCTOR_REQUEST_SCHEDULED,
+        DOCTOR_REQUEST_REJECTED
+    }
 
     public enum Status { QUEUED, SENT, FAILED }
 

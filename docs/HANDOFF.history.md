@@ -1850,3 +1850,39 @@ Lễ tân đổi lịch hẹn hộ khách: API reschedule + BookingRescheduleDia
 - dev+review+qa (Solo, Flow C): spec `docs/tasks/modify-reception-reschedule.md` (TL inline). BE `POST /api/reception/appointments/{id}/reschedule` (`rescheduleByStaff`, không chặn mốc 2h/trần 2 lần, giữ trần 2 cho DB CHECK; `assignSchedule` bỏ qua kiểm ca đầy khi đổi giờ trong chính ca). FE `BookingRescheduleDialog` + nút Đổi lịch ở `/admin/bookings` và Tab Tiếp đón. Review vòng 1: 1 Major (option bác sĩ không trực + nút xác nhận) đã sửa; vòng 2 LGTM. QA: typecheck sạch; 6 lớp Unit + Integration xanh trên `qa_reception_reschedule` (đã drop).
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Thông báo in-app cho bệnh nhân khi Lễ tân xử lý lịch hẹn và yêu cầu bác sĩ (`reception-notifications`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-07).
+
+Thông báo In-App cho bệnh nhân khi Lễ tân xử lý lịch hẹn và yêu cầu bác sĩ (V40 + 5 loại Notification + NotificationBell)
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 0p | 0p | 0p |
+| dev | 8p | 0p | 8p |
+| code-review | 6p | 0p | 6p |
+| qa-run | 1p | 0p | 1p |
+| **Cộng** | 16p | 0p | 16p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/reception-notifications-ba-spec.md |
+| Tech Design | ⬜ | docs/design/reception-notifications-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-reception-notifications.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/reception-notifications-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/reception-notifications-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/reception-notifications-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+- dev+review+qa (Solo, Flow C): spec `docs/tasks/modify-reception-notifications.md` (TL inline). Migration `V40__notification_reception_types.sql` nới cột `notification.type` (`VARCHAR(30)`) và `ck_notification_type` thêm 5 loại thông báo Lễ tân. BE `PatientService.ownerUserIdOf`, `AppointmentService` (`cancel`, `rescheduleByStaff`, `reassignDoctor`) và `DoctorRequestService` (`scheduleByStaff`, `rejectByStaff`) gửi `IN_APP` cho chủ hồ sơ & người đặt (khử trùng bằng `LinkedHashSet`). FE `NotificationBell.tsx` thêm nút `Xem lịch hẹn` / `Đặt lịch mới`. Review vòng 1: 2 Major trong test mới + 3 Nit đã sửa; vòng 2 LGTM. QA: `npm --prefix web run typecheck` sạch; 7 lớp Unit + Integration (`ReceptionDeskServiceTest`, `DoctorRequestServiceTest`, `NotificationServiceTest`, `AppointmentServiceTest`, `ReceptionDeskIntegrationTest`, `AppointmentIntegrationTest`, `FollowUpReminderIntegrationTest`) xanh 100% trên `qa_reception_notifications` (đã drop).
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)

@@ -88,18 +88,21 @@ public class ReceptionAppointmentController {
     }
 
     @PostMapping("/appointments/{id}/cancel")
-    public AppointmentRow cancel(@PathVariable Long id, @Valid @RequestBody CancelRequest req) {
-        return service.cancel(id, req);
+    public AppointmentRow cancel(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                 @Valid @RequestBody CancelRequest req) {
+        return service.cancel(id, req, me.id());
     }
 
     @PostMapping("/appointments/{id}/reschedule")
-    public AppointmentRow reschedule(@PathVariable Long id, @Valid @RequestBody StaffRescheduleRequest req) {
-        return service.rescheduleByStaff(id, req);
+    public AppointmentRow reschedule(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                     @Valid @RequestBody StaffRescheduleRequest req) {
+        return service.rescheduleByStaff(id, req, me.id());
     }
 
     @PostMapping("/appointments/{id}/reassign")
-    public AppointmentRow reassign(@PathVariable Long id, @Valid @RequestBody ReassignRequest req) {
-        return service.reassignDoctor(id, req);
+    public AppointmentRow reassign(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                   @Valid @RequestBody ReassignRequest req) {
+        return service.reassignDoctor(id, req, me.id());
     }
 
     @GetMapping("/slots")

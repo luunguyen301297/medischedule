@@ -22,6 +22,8 @@ import vn.medischedule.clinic.dto.ClinicDtos.BookingDoctorInfo;
 import vn.medischedule.clinic.dto.ClinicDtos.DoctorOption;
 import vn.medischedule.clinic.service.ClinicCatalogService;
 import vn.medischedule.common.exception.ApiException;
+import vn.medischedule.notification.domain.Notification;
+import vn.medischedule.notification.service.NotificationService;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
 import vn.medischedule.patient.service.PatientService;
@@ -49,6 +51,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -445,6 +448,112 @@ class ReceptionDeskServiceTest {
         a.setStatus(Appointment.Status.CHECKED_IN);
         assertCode(() -> service.rescheduleByStaff(10L,
                 new StaffRescheduleRequest(TODAY.plusDays(3), 1L, 3L, null, null)), "NOT_RESCHEDULABLE");
+    }
+
+    @Test
+    void receptionActionsSendInAppNotificationsAndDeduplicateSameRecipient() {
+        NotificationService notif = mock(NotificationService.class);
+        AppointmentService apptWithNotif = new AppointmentService(appointments, schedule, catalog, patients,
+                settings, auth, prices, notif);
+        apptWithNotif.clock = service.clock;
+        DoctorRequestService reqWithNotif = new DoctorRequestService(doctorRequests, catalog, schedule, auth,
+                apptWithNotif, notif, patients);
+        reqWithNotif.clock = requestService.clock;
+
+        // 1. ownerUserId == bookedByUserId (cùng user 88L) → chỉ gửi 1 lần khi reschedule/reassign/cancel
+        Appointment a = new Appointment();
+        a.setId(10L);
+        a.setBookingCode("NTF12345");
+        a.setPatientId(77L);
+        a.setBookedByUserId(88L);
+        a.setBookerPhone(PHONE);
+        a.setVisitDate(TODAY);
+        a.setWorkShiftId(1L);
+        a.setShiftId(900L);
+        a.setDoctorId(50L);
+        a.setStartAt(TODAY.atTime(11, 0).atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime());
+        a.setStatus(Appointment.Status.BOOKED);
+        when(appointments.lockById(10L)).thenReturn(Optional.of(a));
+        when(patients.ownerUserIdOf(77L)).thenReturn(Optional.of(88L));
+        when(schedule.isAssigned(TODAY.plusDays(1), 1L, 101L)).thenReturn(true);
+        when(schedule.lockOrCreateClinicShift(eq(51L), eq(TODAY.plusDays(1)), any(), anyLong(), anyInt())).thenReturn(shiftB);
+
+        AppointmentRowView view = mock(AppointmentRowView.class);
+        when(view.getId()).thenReturn(10L);
+        when(view.getBookingCode()).thenReturn("NTF12345");
+        when(view.getVisitDate()).thenReturn(TODAY.plusDays(1).toString());
+        when(view.getDoctorName()).thenReturn("BS B");
+        when(view.getRoomName()).thenReturn("P102");
+        when(appointments.findRow(10L)).thenReturn(Optional.of(view));
+
+        apptWithNotif.rescheduleByStaff(10L,
+                new StaffRescheduleRequest(TODAY.plusDays(1), 1L, null, 101L, LocalTime.of(8, 0)), 9L);
+        verify(notif, times(1)).sendInApp(eq(88L), eq(Notification.Type.APPOINTMENT_RESCHEDULED), eq(10L),
+                any(), any(), eq(9L));
+
+        a.setStatus(Appointment.Status.CHECKED_IN);
+        a.setVisitDate(TODAY);
+        a.setDoctorId(50L);
+        apptWithNotif.reassignDoctor(10L, new ReassignRequest(101L, LocalTime.of(11, 15)), 9L);
+        verify(notif, times(1)).sendInApp(eq(88L), eq(Notification.Type.APPOINTMENT_REASSIGNED), eq(10L),
+                any(), any(), eq(9L));
+
+        apptWithNotif.cancel(10L, new CancelRequest("Khách bận"), 9L);
+        verify(notif, times(1)).sendInApp(eq(88L), eq(Notification.Type.APPOINTMENT_CANCELLED), eq(10L),
+                any(), any(), eq(9L));
+
+        // 1b. ownerUserId != bookedByUserId (đặt hộ người thân có tài khoản riêng) → gửi đủ cả 2 tài khoản
+        a.setStatus(Appointment.Status.BOOKED);
+        when(patients.ownerUserIdOf(77L)).thenReturn(Optional.of(99L));
+        apptWithNotif.cancel(10L, new CancelRequest("Phòng khám điều chỉnh"), 9L);
+        verify(notif, times(1)).sendInApp(eq(99L), eq(Notification.Type.APPOINTMENT_CANCELLED), eq(10L),
+                any(), any(), eq(9L));
+        verify(notif, times(2)).sendInApp(eq(88L), eq(Notification.Type.APPOINTMENT_CANCELLED), eq(10L),
+                any(), any(), eq(9L));
+
+        // 2. Khách vãng lai không có tài khoản → không gửi thêm thông báo (tổng APPOINTMENT_CANCELLED vẫn là 3), không lỗi
+        a.setPatientId(78L);
+        a.setBookedByUserId(null);
+        a.setStatus(Appointment.Status.BOOKED);
+        when(patients.ownerUserIdOf(78L)).thenReturn(Optional.empty());
+        apptWithNotif.cancel(10L, new CancelRequest("Khách hủy"), 9L);
+        verify(notif, times(3)).sendInApp(anyLong(), eq(Notification.Type.APPOINTMENT_CANCELLED), anyLong(),
+                any(), any(), anyLong());
+
+        // 3. Yêu cầu bác sĩ của tài khoản 88L → gửi SCHEDULED & REJECTED
+        DoctorRequest req1 = new DoctorRequest();
+        req1.setId(5L);
+        req1.setDoctorUserId(100L);
+        req1.setRequestedDate(TODAY.plusDays(1));
+        req1.setWorkShiftId(1L);
+        req1.setPhone(PHONE);
+        req1.setFullName("Trần B");
+        req1.setBookerUserId(88L);
+        req1.setStatus(DoctorRequest.Status.PENDING);
+        when(doctorRequests.lockById(5L)).thenReturn(Optional.of(req1));
+        when(patients.requireActive(77L)).thenReturn(new PatientLite(77L, "BN000077", "Trần B", null, null, PHONE));
+        StaffDoctorRequestView sView = mock(StaffDoctorRequestView.class);
+        when(sView.getId()).thenReturn(5L);
+        when(sView.getRequestedDate()).thenReturn(TODAY.plusDays(1).toString());
+        when(sView.getStatus()).thenReturn("SCHEDULED");
+        when(doctorRequests.findStaffRow(5L)).thenReturn(Optional.of(sView));
+
+        reqWithNotif.scheduleByStaff(9L, 5L,
+                new ScheduleDoctorRequest(TODAY.plusDays(1), 1L, 101L, LocalTime.of(8, 0), PHONE, 77L, null));
+        verify(notif, times(1)).sendInApp(eq(88L), eq(Notification.Type.DOCTOR_REQUEST_SCHEDULED), eq(10L),
+                any(), any(), eq(9L));
+
+        DoctorRequest req2 = new DoctorRequest();
+        req2.setId(6L);
+        req2.setRequestedDate(TODAY.plusDays(1));
+        req2.setBookerUserId(88L);
+        req2.setStatus(DoctorRequest.Status.PENDING);
+        when(doctorRequests.lockById(6L)).thenReturn(Optional.of(req2));
+        when(doctorRequests.findStaffRow(6L)).thenReturn(Optional.of(sView));
+
+        reqWithNotif.rejectByStaff(9L, 6L, new RejectDoctorRequest("Bác sĩ đi công tác"));
+        verify(notif, times(1)).sendInApp(eq(88L), eq(Notification.Type.DOCTOR_REQUEST_REJECTED), eq(6L),
+                any(), any(), eq(9L));
     }
 
     /** Lịch đặt hộ không SĐT hôm nay, đã xếp bác sĩ A, chưa gắn hồ sơ. */

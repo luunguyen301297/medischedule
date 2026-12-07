@@ -105,6 +105,11 @@ class ReceptionDeskIntegrationTest extends QaIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("""
+                DELETE FROM notification
+                WHERE type IN ('APPOINTMENT_RESCHEDULED', 'APPOINTMENT_REASSIGNED', 'APPOINTMENT_CANCELLED',
+                               'DOCTOR_REQUEST_SCHEDULED', 'DOCTOR_REQUEST_REJECTED')
+                """);
         jdbc.update("DELETE FROM doctor_request WHERE phone IN (?, ?)", PHONE_1, PHONE_2);
         jdbc.update("DELETE FROM appointment WHERE booker_phone IN (?, ?) OR work_shift_id = ?", PHONE_1, PHONE_2, allDayShiftId);
         jdbc.update("DELETE FROM patient WHERE phone IN (?, ?)", PHONE_1, PHONE_2);
@@ -428,6 +433,90 @@ class ReceptionDeskIntegrationTest extends QaIntegrationTest {
                 Map.of("reason", "Không liên lạc được với khách sau 3 cuộc gọi"));
         assertThat(rejRes.getStatus()).isEqualTo(200);
         assertThat(json.readTree(body(rejRes)).get("status").asText()).isEqualTo("REJECTED");
+    }
+
+    @Test
+    void receptionActionsDeliverInAppNotificationsToPatientBell() throws Exception {
+        String letan = bearer("letan");
+        String benhnhan = bearer("benhnhan");
+        Long bnUserId = jdbc.queryForObject("SELECT id FROM users WHERE username = 'benhnhan'", Long.class);
+        String oldPhone = jdbc.queryForObject("SELECT phone FROM users WHERE id = ?", String.class, bnUserId);
+        String bnPhone = "0978999111";
+        jdbc.update("UPDATE users SET phone = ? WHERE id = ?", bnPhone, bnUserId);
+        jdbc.update("DELETE FROM doctor_request WHERE booker_user_id = ?", bnUserId);
+        jdbc.update("DELETE FROM appointment WHERE booked_by_user_id = ? OR booker_phone = ?", bnUserId, bnPhone);
+
+        try {
+            // 1. Bệnh nhân gửi 2 yêu cầu bác sĩ qua đúng endpoint /api/doctor-requests
+            var req1Res = send(post("/api/doctor-requests"), benhnhan, Map.of(
+                    "doctorUserId", doctorBUserId, "date", tomorrow.toString(), "workShiftId", allDayShiftId));
+            assertThat(req1Res.getStatus()).as(body(req1Res)).isEqualTo(201);
+            long r1 = json.readTree(body(req1Res)).get("id").asLong();
+
+            var req2Res = send(post("/api/doctor-requests"), benhnhan, Map.of(
+                    "doctorUserId", doctorAUserId, "date", today.toString(), "workShiftId", allDayShiftId));
+            assertThat(req2Res.getStatus()).as(body(req2Res)).isEqualTo(201);
+            long r2 = json.readTree(body(req2Res)).get("id").asLong();
+
+            // 2. Lấy slot của bác sĩ B ngày mai
+            var slotsTom = json.readTree(body(send(get("/api/reception/slots").param("date", tomorrow.toString())
+                    .param("workShiftId", String.valueOf(allDayShiftId)).param("doctorUserId", String.valueOf(doctorBUserId)), letan, null)))
+                    .get("slots");
+            String slotT1 = slotsTom.get(0).get("time").asText().substring(0, 5);
+            String slotT2 = slotsTom.get(1).get("time").asText().substring(0, 5);
+
+            var sched = send(post("/api/reception/doctor-requests/" + r1 + "/schedule"), letan, Map.of(
+                    "date", tomorrow.toString(), "workShiftId", allDayShiftId, "doctorUserId", doctorBUserId,
+                    "startTime", slotT1, "phone", bnPhone,
+                    "newPatient", Map.of("fullName", "Bệnh nhân Demo", "gender", "Nam")));
+            assertThat(sched.getStatus()).as(body(sched)).isEqualTo(201);
+            long appt1 = json.readTree(body(sched)).get("appointmentId").asLong();
+
+            assertThat(send(post("/api/reception/doctor-requests/" + r2 + "/reject"), letan,
+                    Map.of("reason", "Bác sĩ nghỉ đột xuất")).getStatus()).isEqualTo(200);
+
+            // 3. Lễ tân đổi lịch appt1 → slotT2, rồi hủy appt1
+            assertThat(send(post("/api/reception/appointments/" + appt1 + "/reschedule"), letan, Map.of(
+                    "date", tomorrow.toString(), "workShiftId", allDayShiftId, "doctorUserId", doctorBUserId,
+                    "startTime", slotT2)).getStatus()).isEqualTo(200);
+            assertThat(send(post("/api/reception/appointments/" + appt1 + "/cancel"), letan,
+                    Map.of("reason", "Phòng khám bảo trì")).getStatus()).isEqualTo(200);
+
+            // 4. Bệnh nhân đặt lịch hôm nay qua /api/bookings (với bác sĩ A), check-in rồi đổi sang bác sĩ B
+            var webBookRes = send(post("/api/bookings"), benhnhan, Map.of(
+                    "date", today.toString(), "workShiftId", allDayShiftId, "doctorUserId", doctorAUserId));
+            assertThat(webBookRes.getStatus()).as(body(webBookRes)).isEqualTo(201);
+            String code2 = json.readTree(body(webBookRes)).get("bookingCode").asText();
+            long appt2 = jdbc.queryForObject("SELECT id FROM appointment WHERE booking_code = ?", Long.class, code2);
+
+            var slotsNowB = json.readTree(body(send(get("/api/reception/slots").param("date", today.toString())
+                    .param("workShiftId", String.valueOf(allDayShiftId)).param("doctorUserId", String.valueOf(doctorBUserId))
+                    .param("includeCurrent", "true"), letan, null))).get("slots");
+            String slotB = slotsNowB.get(slotsNowB.size() - 1).get("time").asText().substring(0, 5);
+
+            assertThat(send(post("/api/reception/appointments/" + appt2 + "/check-in"), letan, Map.of()).getStatus()).isEqualTo(200);
+            assertThat(send(post("/api/reception/appointments/" + appt2 + "/reassign"), letan, Map.of(
+                    "doctorUserId", doctorBUserId, "startTime", slotB)).getStatus()).isEqualTo(200);
+
+            // 5. Hộp thư bệnh nhân nhận đủ cả 5 loại thông báo từ V40
+            var inbox = json.readTree(body(send(get("/api/patient/notifications").param("size", "20"), benhnhan, null)));
+            var types = new java.util.HashSet<String>();
+            for (JsonNode item : inbox.get("content")) {
+                types.add(item.get("type").asText());
+            }
+            assertThat(types).contains(
+                    "DOCTOR_REQUEST_SCHEDULED",
+                    "DOCTOR_REQUEST_REJECTED",
+                    "APPOINTMENT_RESCHEDULED",
+                    "APPOINTMENT_CANCELLED",
+                    "APPOINTMENT_REASSIGNED"
+            );
+        } finally {
+            jdbc.update("DELETE FROM doctor_request WHERE booker_user_id = ?", bnUserId);
+            jdbc.update("DELETE FROM appointment WHERE booked_by_user_id = ? OR booker_phone = ?", bnUserId, bnPhone);
+            jdbc.update("DELETE FROM patient WHERE phone = ?", bnPhone);
+            jdbc.update("UPDATE users SET phone = ? WHERE id = ?", oldPhone, bnUserId);
+        }
     }
 
     private MockHttpServletResponse send(MockHttpServletRequestBuilder req, String auth, Map<String, Object> body) throws Exception {
