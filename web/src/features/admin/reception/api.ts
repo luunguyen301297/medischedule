@@ -151,6 +151,20 @@ export const receptionDeskApi = {
     }).then((r) => r.data),
   pendingDoctorRequestsCount: () =>
     http.get<{ count: number }>('/reception/doctor-requests/pending-count').then((r) => r.data.count),
+  patientsSearch: (q: string, page = 0, size = 20) =>
+    http
+      .get<Page<PatientLite>>('/reception/patients/search', {
+        params: { q: q || undefined, page, size },
+      })
+      .then((r) => r.data),
+  createPatient: (body: ReceptionPatientRequest) =>
+    http.post<PatientLite>('/reception/patients', body).then((r) => r.data),
+  patientAppointments: (id: number, page = 0, size = 10) =>
+    http
+      .get<Page<AppointmentRow>>(`/reception/patients/${id}/appointments`, {
+        params: { page, size },
+      })
+      .then((r) => r.data),
   scheduleDoctorRequest: (id: number, body: ScheduleDoctorRequestBody) =>
     http.post<StaffDoctorRequestRow>(`/reception/doctor-requests/${id}/schedule`, body).then((r) => r.data),
   rejectDoctorRequest: (id: number, reason: string) =>

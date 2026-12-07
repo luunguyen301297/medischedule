@@ -54,3 +54,4 @@
 {"task": "reception-sync-and-fixes", "flow": "C-nho", "closed": "2026-12-06T19:43:58+07:00", "phases": {"dev": {"wall": 358, "wait": 0}, "code-review": {"wall": 706, "wait": 0}, "qa-run": {"wall": 339, "wait": 0}}}
 {"task": "reception-reschedule", "flow": "C", "closed": "2026-12-06T20:43:29+07:00", "phases": {"ba": {"wall": 1, "wait": 0}, "dev": {"wall": 446, "wait": 0}, "code-review": {"wall": 278, "wait": 0}, "qa-run": {"wall": 2031, "wait": 0}}}
 {"task": "reception-notifications", "flow": "C", "closed": "2026-12-07T16:00:07+07:00", "phases": {"ba": {"wall": 1, "wait": 0}, "dev": {"wall": 497, "wait": 0}, "code-review": {"wall": 374, "wait": 0}, "qa-run": {"wall": 108, "wait": 0}}}
+{"task": "reception-patient-lookup-and-print", "flow": "C", "closed": "2026-12-07T16:18:08+07:00", "phases": {"ba": {"wall": 1, "wait": 0}, "dev": {"wall": 290, "wait": 0}, "code-review": {"wall": 464, "wait": 0}, "qa-run": {"wall": 135, "wait": 0}}}

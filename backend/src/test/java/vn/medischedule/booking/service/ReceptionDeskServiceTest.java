@@ -2,10 +2,12 @@ package vn.medischedule.booking.service;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Page;
 import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.billing.service.PriceListService;
 import vn.medischedule.booking.domain.Appointment;
 import vn.medischedule.booking.domain.DoctorRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.AppointmentRow;
 import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.CheckInRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.ReassignRequest;
@@ -554,6 +556,34 @@ class ReceptionDeskServiceTest {
         reqWithNotif.rejectByStaff(9L, 6L, new RejectDoctorRequest("Bác sĩ đi công tác"));
         verify(notif, times(1)).sendInApp(eq(88L), eq(Notification.Type.DOCTOR_REQUEST_REJECTED), eq(6L),
                 any(), any(), eq(9L));
+    }
+
+    @Test
+    void listByPatientValidatesActivePatientAndReturnsPagedHistory() {
+        when(patients.requireActive(77L)).thenReturn(new PatientLite(77L, "BN000077", "Trần B", null, null, PHONE));
+        AppointmentRowView view = mock(AppointmentRowView.class);
+        when(view.getId()).thenReturn(100L);
+        when(view.getBookingCode()).thenReturn("MS9001");
+        when(view.getVisitDate()).thenReturn(TODAY.toString());
+        when(view.getStatus()).thenReturn("DONE");
+        when(appointments.searchRowsByPatient(77L, 10, 0L)).thenReturn(List.of(view));
+        when(appointments.countRowsByPatient(77L)).thenReturn(1L);
+
+        Page<AppointmentRow> res = service.listByPatient(77L, 0, 10);
+
+        assertThat(res.getTotalElements()).isEqualTo(1);
+        assertThat(res.getContent()).singleElement().satisfies(r -> {
+            assertThat(r.bookingCode()).isEqualTo("MS9001");
+            assertThat(r.status()).isEqualTo("DONE");
+        });
+    }
+
+    @Test
+    void listByPatientRejectsMissingPatientWithoutQueryingAppointments() {
+        when(patients.requireActive(999L)).thenThrow(ApiException.notFound("PATIENT_NOT_FOUND", "Không tồn tại"));
+
+        assertCode(() -> service.listByPatient(999L, 0, 10), "PATIENT_NOT_FOUND");
+        verify(appointments, never()).searchRowsByPatient(anyLong(), anyInt(), anyLong());
     }
 
     /** Lịch đặt hộ không SĐT hôm nay, đã xếp bác sĩ A, chưa gắn hồ sơ. */

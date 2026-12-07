@@ -1,4 +1,4 @@
-import { ReloadOutlined, SwapOutlined } from '@ant-design/icons'
+import { PrinterOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Empty, Form, Input, Modal, Select, Spin, Tag } from 'antd'
 import dayjs from 'dayjs'
@@ -7,6 +7,7 @@ import { errorMessage } from '@/shared/api/http'
 import { CHANNEL_LABEL, receptionApi, STATUS_LABEL, type AppointmentStatus } from '../booking/api'
 import { receptionDeskApi, type DoctorQueueCard, type QueueItem } from './api'
 import PatientQuickModal from './PatientQuickModal'
+import QueueTicketModal, { ticketFromQueueItem, type QueueTicketData } from './QueueTicketModal'
 import ReassignDoctorDialog from './ReassignDoctorDialog'
 
 const STATUS_TAG: Record<AppointmentStatus, string> = {
@@ -30,6 +31,7 @@ export default function ClinicQueueTab() {
   const [reassignTarget, setReassignTarget] = useState<{ card: DoctorQueueCard; item: QueueItem } | null>(null)
   const [editingPatientId, setEditingPatientId] = useState<number | null>(null)
   const [leaving, setLeaving] = useState<QueueItem | null>(null)
+  const [ticket, setTicket] = useState<QueueTicketData | null>(null)
   const [leaveForm] = Form.useForm<{ reason: string }>()
 
   const shifts = useQuery({ queryKey: ['reception', 'shifts'], queryFn: receptionApi.shifts, staleTime: 60_000 })
@@ -37,7 +39,8 @@ export default function ClinicQueueTab() {
   const queue = useQuery({
     queryKey: ['reception', 'queue', workShiftId, specialtyId],
     queryFn: () => receptionDeskApi.queue(workShiftId, specialtyId),
-    refetchInterval: 20_000,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
   })
 
   const cancelMut = useMutation({
@@ -142,6 +145,16 @@ export default function ClinicQueueTab() {
 
                       <div className="rcp-queue-right">
                         <Tag color={STATUS_TAG[item.status]}>{STATUS_LABEL[item.status]}</Tag>
+                        {item.queueNumber != null && (
+                          <Button
+                            size="small"
+                            icon={<PrinterOutlined />}
+                            onClick={() => setTicket(ticketFromQueueItem(card, item))}
+                            aria-label={`In STT cho ${item.patientName}`}
+                          >
+                            In STT
+                          </Button>
+                        )}
                         {item.status === 'CHECKED_IN' && (
                           <>
                             <Button
@@ -185,6 +198,7 @@ export default function ClinicQueueTab() {
 
       <ReassignDoctorDialog target={reassignTarget} onClose={() => setReassignTarget(null)} />
       <PatientQuickModal patientId={editingPatientId} onClose={() => setEditingPatientId(null)} />
+      <QueueTicketModal ticket={ticket} onClose={() => setTicket(null)} />
 
       <Modal
         title={leaving ? `Hủy lượt khám · ${leaving.patientName} (STT #${leaving.queueNumber ?? '—'})` : ''}

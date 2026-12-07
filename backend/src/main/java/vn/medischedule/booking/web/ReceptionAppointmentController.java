@@ -132,6 +132,19 @@ public class ReceptionAppointmentController {
         return patients.findByPhone(phone);
     }
 
+    @GetMapping("/patients/search")
+    public Page<PatientLite> searchPatients(@RequestParam(required = false) String q,
+                                            @RequestParam(defaultValue = "0") int page,
+                                            @RequestParam(defaultValue = "20") int size) {
+        return patients.searchForReception(q, page, size);
+    }
+
+    @PostMapping("/patients")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PatientLite createPatient(@Valid @RequestBody ReceptionPatientRequest req) {
+        return patients.createAtReceptionFull(req);
+    }
+
     @GetMapping("/patients/{id}")
     public PatientLite getPatient(@PathVariable Long id) {
         return patients.getForReception(id);
@@ -140,6 +153,13 @@ public class ReceptionAppointmentController {
     @PutMapping("/patients/{id}")
     public PatientLite updatePatient(@PathVariable Long id, @Valid @RequestBody ReceptionPatientRequest req) {
         return patients.updateAtReception(id, req);
+    }
+
+    @GetMapping("/patients/{id}/appointments")
+    public Page<AppointmentRow> patientAppointments(@PathVariable Long id,
+                                                    @RequestParam(defaultValue = "0") int page,
+                                                    @RequestParam(defaultValue = "10") int size) {
+        return service.listByPatient(id, page, size);
     }
 
     @GetMapping("/doctor-requests")

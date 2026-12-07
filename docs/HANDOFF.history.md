@@ -1886,3 +1886,37 @@ Thông báo In-App cho bệnh nhân khi Lễ tân xử lý lịch hẹn và yêu
 - dev+review+qa (Solo, Flow C): spec `docs/tasks/modify-reception-notifications.md` (TL inline). Migration `V40__notification_reception_types.sql` nới cột `notification.type` (`VARCHAR(30)`) và `ck_notification_type` thêm 5 loại thông báo Lễ tân. BE `PatientService.ownerUserIdOf`, `AppointmentService` (`cancel`, `rescheduleByStaff`, `reassignDoctor`) và `DoctorRequestService` (`scheduleByStaff`, `rejectByStaff`) gửi `IN_APP` cho chủ hồ sơ & người đặt (khử trùng bằng `LinkedHashSet`). FE `NotificationBell.tsx` thêm nút `Xem lịch hẹn` / `Đặt lịch mới`. Review vòng 1: 2 Major trong test mới + 3 Nit đã sửa; vòng 2 LGTM. QA: `npm --prefix web run typecheck` sạch; 7 lớp Unit + Integration (`ReceptionDeskServiceTest`, `DoctorRequestServiceTest`, `NotificationServiceTest`, `AppointmentServiceTest`, `ReceptionDeskIntegrationTest`, `AppointmentIntegrationTest`, `FollowUpReminderIntegrationTest`) xanh 100% trên `qa_reception_notifications` (đã drop).
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Menu Ho so benh nhan cho Le tan, In phieu STT tiep don va tu lam moi hang doi (`reception-patient-lookup-and-print`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-07).
+
+Hoan thanh menu Ho so benh nhan (/admin/reception-patients), API tim kiem/tao/lich su benh nhan, in phieu STT tiep don va tu dong lam moi hang doi 15s.
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 0p | 0p | 0p |
+| dev | 4p | 0p | 4p |
+| code-review | 7p | 0p | 7p |
+| qa-run | 2p | 0p | 2p |
+| **Cộng** | 14p | 0p | 14p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/reception-patient-lookup-and-print-ba-spec.md |
+| Tech Design | ⬜ | docs/design/reception-patient-lookup-and-print-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-reception-patient-lookup-and-print.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/reception-patient-lookup-and-print-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/reception-patient-lookup-and-print-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/reception-patient-lookup-and-print-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)

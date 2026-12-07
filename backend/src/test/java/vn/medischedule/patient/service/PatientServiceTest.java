@@ -5,7 +5,9 @@ import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.patient.domain.Patient;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
+import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.dto.PatientDtos.PatientProfile;
 import vn.medischedule.patient.dto.PatientDtos.PatientRequest;
 import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
@@ -270,6 +272,30 @@ class PatientServiceTest {
 
         assertThatThrownBy(() -> service.updateMine(99L, self(PHONE, null, null)))
                 .isInstanceOf(ApiException.class).extracting("code").isEqualTo("PATIENT_NOT_FOUND");
+    }
+
+    @Test
+    void searchForReceptionTrimsAndEscapesWildcardsAndClampsPaging() {
+        Patient p = patient(7L, "Nguyễn Văn A");
+        when(repo.searchForReception("nguyễn_100%\\x", "%nguyễn\\_100\\%\\\\x%", 100, 0L))
+                .thenReturn(List.of(p));
+        when(repo.countForReception("nguyễn_100%\\x", "%nguyễn\\_100\\%\\\\x%")).thenReturn(1L);
+
+        Page<PatientLite> res = service.searchForReception("  nguyễn_100%\\x ", -2, 500);
+
+        assertThat(res.getTotalElements()).isEqualTo(1);
+        assertThat(res.getContent()).extracting(PatientLite::id).containsExactly(7L);
+    }
+
+    @Test
+    void searchForReceptionHandlesNullQuery() {
+        when(repo.searchForReception("", "%%", 1, 1L)).thenReturn(List.of());
+        when(repo.countForReception("", "%%")).thenReturn(0L);
+
+        Page<PatientLite> res = service.searchForReception(null, 1, 0);
+
+        assertThat(res.getTotalElements()).isZero();
+        verify(repo).searchForReception("", "%%", 1, 1L);
     }
 
     private static Patient patient(Long id, String name) {

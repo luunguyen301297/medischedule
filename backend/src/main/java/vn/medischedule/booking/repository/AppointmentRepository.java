@@ -149,6 +149,18 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query(value = ROW_SELECT + ROW_FROM + " WHERE a.id = :id", nativeQuery = true)
     Optional<AppointmentRowView> findRow(@Param("id") Long id);
 
+    @Query(value = ROW_SELECT + ROW_FROM + """
+             WHERE a.patient_id = :patientId
+             ORDER BY a.visit_date DESC, a.id DESC
+             LIMIT :limit OFFSET :offset
+            """, nativeQuery = true)
+    List<AppointmentRowView> searchRowsByPatient(@Param("patientId") Long patientId,
+                                                 @Param("limit") int limit,
+                                                 @Param("offset") long offset);
+
+    @Query(value = "SELECT count(*) " + ROW_FROM + " WHERE a.patient_id = :patientId", nativeQuery = true)
+    long countRowsByPatient(@Param("patientId") Long patientId);
+
     @Query(value = """
             SELECT a.id AS "appointmentId", a.booking_code AS "bookingCode", a.queue_number AS "queueNumber",
                    p.id AS "patientId", p.patient_code AS "patientCode", p.full_name AS "patientName",

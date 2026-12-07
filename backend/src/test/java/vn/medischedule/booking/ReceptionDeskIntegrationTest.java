@@ -519,6 +519,103 @@ class ReceptionDeskIntegrationTest extends QaIntegrationTest {
         }
     }
 
+    @Test
+    void receptionPatientsSearchCreateAndAppointmentHistory() throws Exception {
+        String letan = bearer("letan");
+        String bacsi = bearer("bacsi");
+        String benhnhan = bearer("benhnhan");
+        String uniquePhone = "0978666777";
+        String uniqueCccd = "079299887766";
+
+        assertThat(send(get("/api/reception/patients/search").param("q", "An"), null, null).getStatus()).isEqualTo(401);
+        assertThat(send(post("/api/reception/patients"), null,
+                Map.of("fullName", "X", "phone", uniquePhone)).getStatus()).isEqualTo(401);
+        assertThat(send(get("/api/reception/patients/1/appointments"), null, null).getStatus()).isEqualTo(401);
+        assertThat(send(get("/api/reception/patients/search"), bacsi, null).getStatus()).isEqualTo(403);
+        assertThat(send(post("/api/reception/patients"), benhnhan,
+                Map.of("fullName", "X", "phone", uniquePhone)).getStatus()).isEqualTo(403);
+        assertThat(send(get("/api/reception/patients/1/appointments"), bacsi, null).getStatus()).isEqualTo(403);
+        assertThat(send(get("/api/reception/patients/1/appointments"), benhnhan, null).getStatus()).isEqualTo(403);
+
+        Long createdId = null;
+        Long mergedId = null;
+        try {
+            var createRes = send(post("/api/reception/patients"), letan, Map.of(
+                    "fullName", "Trần Minh Tâm",
+                    "phone", uniquePhone,
+                    "nationalId", uniqueCccd,
+                    "gender", "Nam",
+                    "allergyNote", "Aspirin"
+            ));
+            assertThat(createRes.getStatus()).as(body(createRes)).isEqualTo(201);
+            JsonNode created = json.readTree(body(createRes));
+            createdId = created.get("id").asLong();
+            String patientCode = created.get("patientCode").asText();
+            assertThat(patientCode).startsWith("BN");
+
+            // Trùng CCCD khi tạo hồ sơ mới bị từ chối 409 NATIONAL_ID_EXISTS
+            var dupRes = send(post("/api/reception/patients"), letan, Map.of(
+                    "fullName", "Người Trùng CCCD",
+                    "phone", "0978666778",
+                    "nationalId", uniqueCccd
+            ));
+            assertThat(dupRes.getStatus()).isEqualTo(409);
+            assertThat(body(dupRes)).contains("NATIONAL_ID_EXISTS");
+
+            // Hồ sơ đã gộp (merged_into_id IS NOT NULL) bị loại khỏi tìm kiếm
+            mergedId = jdbc.queryForObject("""
+                    INSERT INTO patient (patient_code, full_name, phone, source, merged_into_id)
+                    VALUES ('TMP-QA-MERGED', 'Trần Minh Tâm Đã Gộp', ?, 'RECEPTION', ?) RETURNING id""",
+                    Long.class, uniquePhone, createdId);
+
+            var byName = json.readTree(body(send(get("/api/reception/patients/search").param("q", "Minh Tâm"), letan, null)));
+            assertThat(byName.get("page").get("totalElements").asLong()).isEqualTo(1);
+            assertThat(byName.get("content").get(0).get("id").asLong()).isEqualTo(createdId);
+
+            var byPhone = json.readTree(body(send(get("/api/reception/patients/search").param("q", uniquePhone), letan, null)));
+            assertThat(byPhone.get("page").get("totalElements").asLong()).isEqualTo(1);
+
+            var byCode = json.readTree(body(send(get("/api/reception/patients/search").param("q", patientCode), letan, null)));
+            assertThat(byCode.get("page").get("totalElements").asLong()).isEqualTo(1);
+
+            var byCccd = json.readTree(body(send(get("/api/reception/patients/search").param("q", uniqueCccd), letan, null)));
+            assertThat(byCccd.get("page").get("totalElements").asLong()).isEqualTo(1);
+
+            var walkIn = send(post("/api/reception/walk-in"), letan, Map.of(
+                    "workShiftId", allDayShiftId,
+                    "doctorUserId", doctorAUserId,
+                    "phone", uniquePhone,
+                    "patientId", createdId,
+                    "symptoms", "Ho khan"
+            ));
+            assertThat(walkIn.getStatus()).as(body(walkIn)).isEqualTo(201);
+            String bookingCode = json.readTree(body(walkIn)).get("bookingCode").asText();
+
+            var histRes = send(get("/api/reception/patients/" + createdId + "/appointments")
+                    .param("page", "0").param("size", "10"), letan, null);
+            assertThat(histRes.getStatus()).as(body(histRes)).isEqualTo(200);
+            JsonNode hist = json.readTree(body(histRes));
+            assertThat(hist.get("page").get("totalElements").asLong()).isEqualTo(1);
+            assertThat(hist.get("content").get(0).get("bookingCode").asText()).isEqualTo(bookingCode);
+            assertThat(hist.get("content").get(0).get("symptoms").asText()).isEqualTo("Ho khan");
+
+            var missing = send(get("/api/reception/patients/999999999/appointments"), letan, null);
+            assertThat(missing.getStatus()).isEqualTo(404);
+            assertThat(body(missing)).contains("PATIENT_NOT_FOUND");
+        } finally {
+            if (createdId != null) {
+                jdbc.update("DELETE FROM appointment WHERE patient_id = ?", createdId);
+            }
+            if (mergedId != null) {
+                jdbc.update("DELETE FROM patient WHERE id = ?", mergedId);
+            }
+            if (createdId != null) {
+                jdbc.update("DELETE FROM patient WHERE id = ?", createdId);
+            }
+            jdbc.update("DELETE FROM patient WHERE phone = ?", uniquePhone);
+        }
+    }
+
     private MockHttpServletResponse send(MockHttpServletRequestBuilder req, String auth, Map<String, Object> body) throws Exception {
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         if (auth != null) req.header("Authorization", auth);

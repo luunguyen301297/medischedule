@@ -3,7 +3,7 @@ import { Alert, App, Button, Form, Input, Modal, Radio, Select, Spin } from 'ant
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
-import { receptionApi } from '../booking/api'
+import { receptionApi, type AppointmentRow } from '../booking/api'
 import { receptionDeskApi } from './api'
 import PatientFormFields, { buildPatientRequest, toPatientFields, type PatientFieldsModel } from './PatientFormFields'
 
@@ -21,13 +21,14 @@ interface FormValues extends PatientFieldsModel {
 interface Props {
   open: boolean
   onClose: () => void
+  onCreated?: (appointment: AppointmentRow) => void
 }
 
 /**
  * Tiếp nhận khách vãng lai (Walk-in): chọn buổi chưa kết thúc → chọn bác sĩ (hiện tải ca + cảnh báo quá tải/cuối ca) →
  * tìm SĐT liệt kê hồ sơ để chọn đúng người hoặc chọn "Người khác — tạo hồ sơ mới" (không tự ghi đè hồ sơ cũ — AC-09..12).
  */
-export default function WalkInDialog({ open, onClose }: Props) {
+export default function WalkInDialog({ open, onClose, onCreated }: Props) {
   const { message } = App.useApp()
   const qc = useQueryClient()
   const [form] = Form.useForm<FormValues>()
@@ -114,6 +115,7 @@ export default function WalkInDialog({ open, onClose }: Props) {
       )
       qc.invalidateQueries({ queryKey: ['reception'] })
       handleClose()
+      onCreated?.(a)
     },
     onError: (e) => message.error(errorMessage(e)),
   })

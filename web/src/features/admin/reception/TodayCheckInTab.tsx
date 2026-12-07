@@ -1,4 +1,4 @@
-import { CheckCircleOutlined, ReloadOutlined, UserAddOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, PrinterOutlined, ReloadOutlined, UserAddOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Empty, Form, Input, Modal, Popconfirm, Select, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -16,6 +16,7 @@ import {
 import { receptionDeskApi } from './api'
 import CheckInDialog from './CheckInDialog'
 import PatientQuickModal from './PatientQuickModal'
+import QueueTicketModal, { ticketFromAppointment, type QueueTicketData } from './QueueTicketModal'
 import WalkInDialog from './WalkInDialog'
 
 const STATUS_TAG: Record<AppointmentStatus, string> = {
@@ -53,6 +54,7 @@ export default function TodayCheckInTab() {
   const [walkInOpen, setWalkInOpen] = useState(false)
   const [editingPatientId, setEditingPatientId] = useState<number | null>(null)
   const [cancelling, setCancelling] = useState<AppointmentRow | null>(null)
+  const [ticket, setTicket] = useState<QueueTicketData | null>(null)
   const [cancelForm] = Form.useForm<{ reason: string }>()
 
   const shifts = useQuery({ queryKey: ['reception', 'shifts'], queryFn: receptionApi.shifts, staleTime: 60_000 })
@@ -63,6 +65,8 @@ export default function TodayCheckInTab() {
     queryKey: ['reception', 'today-appointments', filter],
     queryFn: () => receptionApi.list(filter),
     placeholderData: keepPreviousData,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
   })
 
   const noShowMut = useMutation({
@@ -169,7 +173,7 @@ export default function TodayCheckInTab() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 280,
+      width: 310,
       render: (_, a) => (
         <div className="rcp-actions">
           {a.status === 'BOOKED' && (
@@ -191,6 +195,16 @@ export default function TodayCheckInTab() {
                 Đổi lịch
               </Button>
             </>
+          )}
+          {a.queueNumber != null && (a.status === 'CHECKED_IN' || a.status === 'IN_PROGRESS' || a.status === 'DONE') && (
+            <Button
+              size="small"
+              icon={<PrinterOutlined />}
+              onClick={() => setTicket(ticketFromAppointment(a))}
+              aria-label={`In STT ${a.bookingCode}`}
+            >
+              In STT
+            </Button>
           )}
           {canMarkNoShow(a) && (
             <Popconfirm
@@ -310,10 +324,19 @@ export default function TodayCheckInTab() {
         }}
       />
 
-      <CheckInDialog appointment={checkingIn} onClose={() => setCheckingIn(null)} />
+      <CheckInDialog
+        appointment={checkingIn}
+        onClose={() => setCheckingIn(null)}
+        onCheckedIn={(a) => setTicket(ticketFromAppointment(a))}
+      />
       <BookingRescheduleDialog appointment={rescheduling} onClose={() => setRescheduling(null)} />
-      <WalkInDialog open={walkInOpen} onClose={() => setWalkInOpen(false)} />
+      <WalkInDialog
+        open={walkInOpen}
+        onClose={() => setWalkInOpen(false)}
+        onCreated={(a) => setTicket(ticketFromAppointment(a))}
+      />
       <PatientQuickModal patientId={editingPatientId} onClose={() => setEditingPatientId(null)} />
+      <QueueTicketModal ticket={ticket} onClose={() => setTicket(null)} />
 
       <Modal
         title={

@@ -1,4 +1,4 @@
-import { ApartmentOutlined, BellOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, MessageOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, BellOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, IdcardOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, MessageOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Badge, Button, Menu, Spin, Tooltip } from 'antd'
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
@@ -13,17 +13,21 @@ type MenuItem = { key: string; icon: JSX.Element; label: ReactNode; children?: M
 
 const BOOKINGS = '/admin/bookings'
 const RECEPTION = '/admin/reception'
+const RECEPTION_PATIENTS = '/admin/reception-patients'
 const PHARMACY = '/admin/pharmacy'
 const FOLLOW_UPS = '/admin/follow-ups'
 const SUPPORT = '/admin/support'
 /** Trang lễ tân được vào; trang dược sĩ, support và các trang khác của khu quản trị chỉ ADMIN vai trò tương ứng. */
-const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION, FOLLOW_UPS]
+const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION, RECEPTION_PATIENTS, FOLLOW_UPS]
 const PHARMACIST_PAGES = [PHARMACY]
 const CHAT_ROLES = ['ADMIN', 'SUPPORT']
+
+const pathMatches = (pathname: string, key: string) => pathname === key || pathname.startsWith(`${key}/`)
 
 const MENU: MenuItem[] = [
   { key: BOOKINGS, icon: <ScheduleOutlined />, label: 'Lịch hẹn' },
   { key: RECEPTION, icon: <SolutionOutlined />, label: 'Lễ tân' },
+  { key: RECEPTION_PATIENTS, icon: <IdcardOutlined />, label: 'Hồ sơ bệnh nhân' },
   { key: '/admin/doctor', icon: <MedicineBoxOutlined />, label: 'Bác sĩ' },
   { key: PHARMACY, icon: <ExperimentOutlined />, label: 'Dược sĩ' },
   { key: '/admin/work-schedule', icon: <CalendarOutlined />, label: 'Lịch làm việc' },
@@ -55,7 +59,7 @@ function menuFor(role: string, unread: number): MenuItem[] {
       ? MENU.filter((m) => m.key === SUPPORT)
       : role === 'PHARMACIST'
         ? MENU.filter((m) => PHARMACIST_PAGES.includes(m.key))
-        : MENU
+        : MENU.filter((m) => m.key !== RECEPTION_PATIENTS)
 
   return items.map((m) => (m.key === SUPPORT && unread > 0
     ? { ...m, label: <span className="admin-menu-badge">{m.label}<Badge count={unread} size="small" /></span> }
@@ -65,10 +69,10 @@ function menuFor(role: string, unread: number): MenuItem[] {
 function findActive(pathname: string) {
   for (const m of MENU) {
     if (!m.children) {
-      if (pathname.startsWith(m.key)) return { key: m.key, parent: undefined }
+      if (pathMatches(pathname, m.key)) return { key: m.key, parent: undefined }
       continue
     }
-    const child = m.children.find((c) => pathname.startsWith(c.key))
+    const child = m.children.find((c) => pathMatches(pathname, c.key))
     if (child) return { key: child.key, parent: m.key }
   }
   return { key: '', parent: undefined }
@@ -93,13 +97,13 @@ export default function AdminLayout() {
   if (me.role !== 'ADMIN' && me.role !== 'RECEPTIONIST' && me.role !== 'PHARMACIST' && me.role !== 'SUPPORT') {
     return <Navigate to="/" replace />
   }
-  if (me.role === 'RECEPTIONIST' && !RECEPTIONIST_PAGES.some((p) => pathname.startsWith(p))) {
+  if (me.role === 'RECEPTIONIST' && !RECEPTIONIST_PAGES.some((p) => pathMatches(pathname, p))) {
     return <Navigate to={BOOKINGS} replace />
   }
-  if (me.role === 'PHARMACIST' && !PHARMACIST_PAGES.some((p) => pathname.startsWith(p))) {
+  if (me.role === 'PHARMACIST' && !PHARMACIST_PAGES.some((p) => pathMatches(pathname, p))) {
     return <Navigate to={PHARMACY} replace />
   }
-  if (me.role === 'SUPPORT' && !pathname.startsWith(SUPPORT)) {
+  if (me.role === 'SUPPORT' && !pathMatches(pathname, SUPPORT)) {
     return <Navigate to={SUPPORT} replace />
   }
 

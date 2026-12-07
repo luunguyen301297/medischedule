@@ -187,6 +187,19 @@ public class AppointmentService {
         return new PageImpl<>(rows, PageRequest.of(pageNo, pageSize), total);
     }
 
+    /** Lịch sử các lượt khám của một hồ sơ bệnh nhân tại quầy lễ tân (mới nhất trước). */
+    @Transactional(readOnly = true)
+    public Page<AppointmentRow> listByPatient(Long patientId, int page, int size) {
+        patients.requireActive(patientId);
+        int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        int pageNo = Math.max(page, 0);
+        long offset = (long) pageNo * pageSize;
+        List<AppointmentRow> rows = appointments.searchRowsByPatient(patientId, pageSize, offset)
+                .stream().map(AppointmentService::toRow).toList();
+        long total = appointments.countRowsByPatient(patientId);
+        return new PageImpl<>(rows, PageRequest.of(pageNo, pageSize), total);
+    }
+
     // ---------- Lưới giờ ----------
 
     @Transactional(readOnly = true)

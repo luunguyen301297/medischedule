@@ -34,3 +34,124 @@
 @media (max-width: 720px) {
   .rcp-form-grid-3, .rcp-form-grid-2, .rcp-queue-grid { grid-template-columns: 1fr; }
 }
+
+
+/* === Phiếu STT tiếp đón & In phiếu (Task 4) === */
+.ms-ticket-paper {
+  border: 1px dashed var(--ms-border);
+  border-radius: 8px;
+  padding: 16px;
+  background: var(--ms-surface);
+  color: var(--ms-ink);
+}
+
+.ms-ticket-clinic {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ms-ink-soft);
+}
+
+.ms-ticket-heading {
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  margin-top: 4px;
+  color: var(--ms-primary);
+}
+
+.ms-ticket-stt-box {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ms-primary-soft);
+  border: 1px solid var(--ms-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.ms-ticket-stt-label {
+  font-size: 12px;
+  color: var(--ms-ink-soft);
+  text-transform: uppercase;
+}
+
+.ms-ticket-stt-value {
+  font-size: 32px;
+  line-height: 1.1;
+  color: var(--ms-primary);
+}
+
+.ms-ticket-rows {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.ms-ticket-rows > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px dotted var(--ms-border);
+  padding-bottom: 4px;
+}
+
+.ms-ticket-rows dt {
+  margin: 0;
+  color: var(--ms-ink-soft);
+  flex-shrink: 0;
+}
+
+.ms-ticket-rows dd {
+  margin: 0;
+  text-align: right;
+  word-break: break-word;
+}
+
+.ms-ticket-note {
+  margin: 12px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--ms-ink-soft);
+}
+
+@media print {
+  #root,
+  body > *:not(.ms-ticket-modal):not(:has(.ms-ticket-modal)),
+  .ant-modal-root:not(.ms-ticket-modal),
+  .ms-ticket-modal .ant-modal-mask,
+  .ms-ticket-modal .ant-modal-close,
+  .ms-ticket-modal .ant-modal-header,
+  .ms-ticket-modal .ant-modal-footer {
+    display: none !important;
+  }
+
+  .ms-ticket-modal .ant-modal-wrap {
+    position: static !important;
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  .ms-ticket-modal .ant-modal {
+    width: 80mm !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    top: 0 !important;
+  }
+
+  .ms-ticket-modal .ant-modal-content,
+  .ms-ticket-modal .ant-modal-body {
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .ms-ticket-paper {
+    border: 1px dashed var(--ms-border);
+  }
+}
