@@ -11,6 +11,8 @@ import vn.medischedule.clinic.dto.ClinicDtos.SpecialtyOption;
 import vn.medischedule.common.exception.ApiException;
 
 import java.math.BigDecimal;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -18,6 +20,12 @@ import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -184,5 +192,34 @@ class AiChatServiceTest {
     void formatClinicInfo_skipsMissingHomepageFields() {
         String info = AiChatService.formatClinicInfo(new ObjectMapper().createObjectNode(), List.of(), List.of(), List.of());
         assertThat(info).doesNotContain("Địa chỉ").doesNotContain("Ca khám").startsWith("Đặt lịch:");
+    }
+
+    @Test
+    void unavailable_mapsOllamaFailureToCause() {
+        assertThat(cause(new ResourceAccessException("I/O error", new ConnectException("Connection refused"))))
+                .isEqualTo(AiChatService.Cause.NOT_RUNNING);
+        assertThat(cause(new ResourceAccessException("I/O error", new SocketTimeoutException("Connect timed out"))))
+                .isEqualTo(AiChatService.Cause.NOT_RUNNING);
+        assertThat(cause(new ResourceAccessException("I/O error", new SocketTimeoutException("Read timed out"))))
+                .isEqualTo(AiChatService.Cause.TIMEOUT);
+        assertThat(cause(HttpClientErrorException.create(HttpStatus.NOT_FOUND, "Not Found", null,
+                "{\"error\":{\"message\":\"model \\\"gemma4:e4b\\\" not found, try pulling it first\"}}".getBytes(StandardCharsets.UTF_8),
+                StandardCharsets.UTF_8))).isEqualTo(AiChatService.Cause.MODEL_MISSING);
+        // stream(): lỗi HTTP được gói thành RestClientException kèm body
+        assertThat(cause(new RestClientException(
+                "Ollama 500 INTERNAL_SERVER_ERROR {\"error\":\"model requires more system memory (7.1 GiB) than is available\"}")))
+                .isEqualTo(AiChatService.Cause.OUT_OF_MEMORY);
+        assertThat(cause(HttpServerErrorException.create(HttpStatus.BAD_GATEWAY, "Bad Gateway", null, new byte[0], null)))
+                .isEqualTo(AiChatService.Cause.OTHER);
+        assertThat(AiChatService.unavailable(new RestClientException("x")).getMessage())
+                .isEqualTo("Trợ lý AI đang bận, vui lòng thử lại sau ít phút");
+    }
+
+    private static AiChatService.Cause cause(RuntimeException e) {
+        ApiException api = AiChatService.unavailable(e);
+        AiChatService.Cause c = java.util.Arrays.stream(AiChatService.Cause.values())
+                .filter(x -> x.message.equals(api.getMessage())).findFirst().orElseThrow();
+        assertThat(api.getCode()).isEqualTo("AI_UNAVAILABLE");
+        return c;
     }
 }

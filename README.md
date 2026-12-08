@@ -89,7 +89,8 @@ không gửi dữ liệu ra ngoài, không lưu hội thoại.
   được lưu (không DB, không MinIO). AI chỉ mô tả và gợi ý khoa, không chẩn đoán. Có ảnh thì câu trả lời chậm thêm ~10 giây.
 - Cách huấn luyện thêm cho AI (sửa hướng dẫn, RAG, fine-tune): [`docs/ai-training.md`](docs/ai-training.md).
 - Không bật Ollama (ví dụ `docker compose up -d postgres redis minio`) thì app vẫn chạy bình thường, chỉ khung chat AI
-  báo "Trợ lý AI đang bận".
+  báo lỗi. Câu báo cho biết nguyên nhân: "chưa được bật" (Ollama không chạy), "đang được cài đặt" (model chưa tải xong),
+  "không đủ bộ nhớ" (Docker thiếu RAM), "phản hồi quá lâu" (timeout). Log backend dòng `AI chat lỗi (...)` ghi cách sửa.
 - Sửa cách AI chọn khoa: `backend/src/main/resources/ai/symptom-guide.md` (Markdown thường) rồi khởi động lại backend.
   Đo lại chất lượng: `python scripts/ai_eval.py` (24 câu triệu chứng, ~6 phút).
 - Đổi model: đặt `OLLAMA_MODEL` trong `.env` (dùng chung cho Docker và backend).

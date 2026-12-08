@@ -1920,3 +1920,32 @@ Hoan thanh menu Ho so benh nhan (/admin/reception-patients), API tim kiem/tao/li
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C-nho — Trợ lý AI: thông báo lỗi theo nguyên nhân, base-url theo OLLAMA_PORT (`ai-chat-errors`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-08).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 4p | 0p | 4p |
+| **Cộng** | 4p | 0p | 4p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/ai-chat-errors-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-chat-errors-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ai-chat-errors.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-chat-errors-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-chat-errors-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-chat-errors-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)

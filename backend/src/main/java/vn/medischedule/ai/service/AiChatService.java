@@ -13,6 +13,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import vn.medischedule.ai.dto.AiChatDtos.ChatMessage;
 import vn.medischedule.ai.dto.AiChatDtos.ChatReply;
 import vn.medischedule.billing.dto.BillingDtos.SpecialtyFeeRow;
@@ -29,6 +30,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 
@@ -239,7 +242,11 @@ public class AiChatService {
             String full = http.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
                     .body(request(turn, true))
                     .exchange((req, res) -> {
-                        if (res.getStatusCode().isError()) throw new RestClientException("Ollama " + res.getStatusCode());
+                        if (res.getStatusCode().isError()) {
+                            // Giữ body lỗi của Ollama ("model ... not found", "requires more system memory") để báo đúng nguyên nhân
+                            throw new RestClientException("Ollama " + res.getStatusCode() + " "
+                                    + new String(res.getBody().readAllBytes(), StandardCharsets.UTF_8));
+                        }
                         StringBuilder sb = new StringBuilder();
                         int sent = 0;
                         try (BufferedReader in = new BufferedReader(
@@ -282,10 +289,48 @@ public class AiChatService {
         return new ChatReply(parsed.reply(), parsed.specialty(), emergency);
     }
 
-    private static ApiException unavailable(RuntimeException e) {
-        log.warn("AI chat lỗi: {}", e.getMessage());
-        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE",
-                "Trợ lý AI đang bận, vui lòng thử lại sau ít phút");
+    static ApiException unavailable(RuntimeException e) {
+        String detail = e instanceof RestClientResponseException r
+                ? r.getStatusCode() + " " + r.getResponseBodyAsString() : String.valueOf(e.getMessage());
+        Cause cause = cause(e, detail);
+        log.warn("AI chat lỗi ({}): {} — {}", cause, detail, cause.fix);
+        return new ApiException(HttpStatus.SERVICE_UNAVAILABLE, "AI_UNAVAILABLE", cause.message);
+    }
+
+    /** Nguyên nhân lỗi gọi Ollama: câu cho khách + cách sửa ghi vào log cho người chạy máy chủ. */
+    enum Cause {
+        NOT_RUNNING("Trợ lý AI chưa được bật, vui lòng thử lại sau",
+                "Ollama không chạy: docker compose up -d ollama (kiểm AI_BASE_URL / OLLAMA_PORT)"),
+        MODEL_MISSING("Trợ lý AI đang được cài đặt, vui lòng thử lại sau ít phút",
+                "Chưa có model: xem docker compose logs -f ollama-init, chờ dòng success"),
+        OUT_OF_MEMORY("Máy chủ không đủ bộ nhớ để chạy trợ lý AI",
+                "Thiếu RAM cho model: tăng RAM cấp cho Docker Desktop (WSL2 mặc định ~50% RAM máy), cần ~8 GB trống"),
+        TIMEOUT("Trợ lý AI phản hồi quá lâu, vui lòng thử lại",
+                "Quá read timeout: CPU chậm hoặc đang nạp model, thử lại sau khi log có dòng 'Đã làm nóng trợ lý AI'"),
+        OTHER("Trợ lý AI đang bận, vui lòng thử lại sau ít phút", "xem chi tiết lỗi ở trên và docker compose logs ollama");
+
+        final String message;
+        final String fix;
+
+        Cause(String message, String fix) {
+            this.message = message;
+            this.fix = fix;
+        }
+    }
+
+    // ponytail: khớp chữ trong thông báo lỗi của Ollama; Ollama đổi câu chữ thì rơi về OTHER (vẫn có log chi tiết)
+    static Cause cause(Throwable e, String detail) {
+        String d = detail.toLowerCase(Locale.ROOT);
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof ConnectException) return Cause.NOT_RUNNING;
+            if (t instanceof SocketTimeoutException) {
+                String m = String.valueOf(t.getMessage()).toLowerCase(Locale.ROOT);
+                return m.contains("connect") ? Cause.NOT_RUNNING : Cause.TIMEOUT;
+            }
+        }
+        if (d.contains("model") && d.contains("not found")) return Cause.MODEL_MISSING;
+        if (d.contains("memory") || d.contains("runner process has terminated")) return Cause.OUT_OF_MEMORY;
+        return Cause.OTHER;
     }
 
     /** Phần chữ được gửi cho khách: cắt từ thẻ {@code [[} trở đi; dấu {@code [} cuối có thể là nửa đầu thẻ nên giữ lại. */
