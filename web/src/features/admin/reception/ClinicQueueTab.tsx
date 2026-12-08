@@ -145,46 +145,49 @@ export default function ClinicQueueTab() {
 
                       <div className="rcp-queue-right">
                         <Tag color={STATUS_TAG[item.status]}>{STATUS_LABEL[item.status]}</Tag>
-                        {item.queueNumber != null && (
-                          <Button
-                            size="small"
-                            icon={<PrinterOutlined />}
-                            onClick={() => setTicket(ticketFromQueueItem(card, item))}
-                            aria-label={`In STT cho ${item.patientName}`}
-                          >
-                            In STT
-                          </Button>
-                        )}
-                        {item.status === 'CHECKED_IN' && (
-                          <>
-                            <Button
-                              size="small"
-                              icon={<SwapOutlined />}
-                              onClick={() => setReassignTarget({ card, item })}
-                              aria-label={`Đổi bác sĩ cho ${item.patientName}`}
-                            >
-                              Đổi BS
-                            </Button>
-                            <Button
-                              size="small"
-                              onClick={() => setEditingPatientId(item.patientId)}
-                              aria-label={`Hồ sơ ${item.patientName}`}
-                            >
-                              Hồ sơ
-                            </Button>
-                            <Button
-                              size="small"
-                              danger
-                              type="text"
-                              onClick={() => {
-                                leaveForm.resetFields()
-                                setLeaving(item)
-                              }}
-                              aria-label={`Hủy khám ${item.patientName}`}
-                            >
-                              Hủy khám
-                            </Button>
-                          </>
+                        {(item.queueNumber != null || item.status === 'CHECKED_IN') && (
+                          <div className="rcp-queue-actions">
+                            {item.queueNumber != null && (
+                              <Button
+                                size="small"
+                                icon={<PrinterOutlined />}
+                                onClick={() => setTicket(ticketFromQueueItem(card, item))}
+                                aria-label={`In STT cho ${item.patientName}`}
+                              >
+                                In STT
+                              </Button>
+                            )}
+                            {item.status === 'CHECKED_IN' && (
+                              <>
+                                <Button
+                                  size="small"
+                                  icon={<SwapOutlined />}
+                                  onClick={() => setReassignTarget({ card, item })}
+                                  aria-label={`Đổi bác sĩ cho ${item.patientName}`}
+                                >
+                                  Đổi BS
+                                </Button>
+                                <Button
+                                  size="small"
+                                  onClick={() => setEditingPatientId(item.patientId)}
+                                  aria-label={`Hồ sơ ${item.patientName}`}
+                                >
+                                  Hồ sơ
+                                </Button>
+                                <Button
+                                  size="small"
+                                  danger
+                                  onClick={() => {
+                                    leaveForm.resetFields()
+                                    setLeaving(item)
+                                  }}
+                                  aria-label={`Hủy khám ${item.patientName}`}
+                                >
+                                  Hủy khám
+                                </Button>
+                              </>
+                            )}
+                          </div>
                         )}
                       </div>
                     </li>

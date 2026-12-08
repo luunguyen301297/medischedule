@@ -163,7 +163,7 @@ export default function BookingPage() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 145,
+      width: 210,
       align: 'center',
       render: (_, a) => (
         <div className="booking-actions">
@@ -180,7 +180,6 @@ export default function BookingPage() {
             <Button
               size="small"
               danger
-              type="text"
               onClick={() => {
                 cancelForm.resetFields()
                 setCancelling(a)

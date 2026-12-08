@@ -130,9 +130,9 @@ export default function ReceptionPatientsPage() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 200,
+      width: 260,
       render: (_, p) => (
-        <div className="rcp-actions">
+        <div className="rcp-actions rcp-actions-wide">
           <Button
             size="small"
             onClick={() => setEditingPatientId(p.id)}

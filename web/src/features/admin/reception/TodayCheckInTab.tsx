@@ -173,7 +173,7 @@ export default function TodayCheckInTab() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 310,
+      width: 228,
       render: (_, a) => (
         <div className="rcp-actions">
           {a.status === 'BOOKED' && (
@@ -228,7 +228,6 @@ export default function TodayCheckInTab() {
             <Button
               size="small"
               danger
-              type="text"
               onClick={() => {
                 cancelForm.resetFields()
                 setCancelling(a)

@@ -6,7 +6,25 @@
 .rcp-stt { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 26px; padding: 0 8px; border-radius: 6px; background: var(--ms-primary-tint); border: 1px solid var(--ms-primary); color: var(--ms-primary); font-weight: 700; font-size: 13px; }
 .rcp-patient-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rcp-allergy-tag { margin-inline-end: 0; font-weight: 600; }
-.rcp-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.rcp-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(100px, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+.rcp-actions.rcp-actions-wide {
+  grid-template-columns: repeat(2, minmax(116px, 1fr));
+}
+.rcp-actions .ant-btn,
+.rcp-queue-actions .ant-btn {
+  width: 100%;
+  height: 28px;
+  padding-inline: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
 
 .rcp-form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; }
 .rcp-form-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
@@ -26,7 +44,10 @@
 .rcp-queue-left { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1; }
 .rcp-queue-info { min-width: 0; display: grid; gap: 2px; }
 .rcp-queue-sub { font-size: 12.5px; color: var(--ms-ink-soft); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.rcp-queue-right { display: flex; align-items: center; gap: 6px; flex: none; }
+.rcp-queue-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; }
+.rcp-queue-right > .ant-tag { margin-inline-end: 0; }
+.rcp-queue-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; max-width: 190px; }
+.rcp-queue-actions .ant-btn { width: 92px; padding-inline: 6px; }
 .rcp-queue-empty { padding: 20px 16px; text-align: center; color: var(--ms-ink-soft); font-size: 13.5px; }
 
 .rcp-symptoms { color: var(--ms-ink); font-size: 13.5px; max-width: 320px; white-space: pre-wrap; word-break: break-word; }
