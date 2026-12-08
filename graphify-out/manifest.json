@@ -1,0 +1,3944 @@
+{
+  ".claude/launch.json": {
+    "mtime": 1796725947.6341205,
+    "seen": 1796756681.6495316,
+    "ast_hash": "9a2ebfaa9c87b318b8f61e30887f62a1",
+    "semantic_hash": ""
+  },
+  ".claude/scripts/check-docs-drift.sh": {
+    "mtime": 1796725947.6341205,
+    "seen": 1796756681.6495316,
+    "ast_hash": "1a159f656903d7f38a68e1626cc128a1",
+    "semantic_hash": ""
+  },
+  ".claude/scripts/context_guard.py": {
+    "mtime": 1796725947.6356845,
+    "seen": 1796756681.6495316,
+    "ast_hash": "37d838bb0bf062e76fd9c9f1006b4fea",
+    "semantic_hash": ""
+  },
+  ".claude/scripts/edit_hooks.py": {
+    "mtime": 1796725947.6356845,
+    "seen": 1796756681.6495316,
+    "ast_hash": "a0de4bfb4e51adee044ddb668abe09c4",
+    "semantic_hash": ""
+  },
+  ".claude/scripts/handoff-context.sh": {
+    "mtime": 1796725947.6356845,
+    "seen": 1796756681.6495316,
+    "ast_hash": "6650f985e0ed8342856da65e559fde1b",
+    "semantic_hash": ""
+  },
+  ".claude/scripts/handoff.py": {
+    "mtime": 1796725947.6356845,
+    "seen": 1796756681.6495316,
+    "ast_hash": "2c4b7c474692486863a454c4ba57214c",
+    "semantic_hash": ""
+  },
+  ".claude/scripts/hook_cases.example.json": {
+    "mtime": 1796725947.636968,
+    "seen": 1796756681.6495316,
+    "ast_hash": "b76cf620b2adc99af2b9379d6c0f482f",
+    "semantic_hash": ""
+  },
+  ".claude/scripts/hook_cases.json": {
+    "mtime": 1796725947.636968,
+    "seen": 1796756681.6495316,
+    "ast_hash": "4ecf7604ea81f844be30ffe5ccce219c",
+    "semantic_hash": ""
+  },
+  ".claude/scripts/qa_db.py": {
+    "mtime": 1796725947.636968,
+    "seen": 1796756681.6495316,
+    "ast_hash": "b2d92e4b26db9602425753ed6e311353",
+    "semantic_hash": ""
+  },
+  ".claude/scripts/test_hooks.py": {
+    "mtime": 1796725947.6379035,
+    "seen": 1796756681.6495316,
+    "ast_hash": "7aa1e832d9e830ace7741ac6e078af25",
+    "semantic_hash": ""
+  },
+  ".claude/settings.json": {
+    "mtime": 1796725947.6379035,
+    "seen": 1796756681.6495316,
+    "ast_hash": "a72415e3d5a42171fa1808205882ca25",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/data/catalog-summary.json": {
+    "mtime": 1796725947.6698937,
+    "seen": 1796756681.6495316,
+    "ast_hash": "6185a0fc8447d487988074b7f4eb4219",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/data/data-provenance.json": {
+    "mtime": 1796725947.6698937,
+    "seen": 1796756681.6495316,
+    "ast_hash": "4f0fbe5f16c919f87170d6f493fad5e3",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/data/google-font-licenses.json": {
+    "mtime": 1796725947.6709516,
+    "seen": 1796756681.6495316,
+    "ast_hash": "c6f70c775c4b6ac26441cf1b0022ad71",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/data/phosphor-icons-upstream.json": {
+    "mtime": 1796725947.674959,
+    "seen": 1796756681.6495316,
+    "ast_hash": "933217ce321daf2458d12c41e5f19cb1",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/scripts/core.py": {
+    "mtime": 1796725947.6856523,
+    "seen": 1796756681.6495316,
+    "ast_hash": "e6ca88523a7e0da644f3be0ca250b2be",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/scripts/design_system.py": {
+    "mtime": 1796725947.6856523,
+    "seen": 1796756681.6495316,
+    "ast_hash": "a93a39562922b44b2dc8963daa606678",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/scripts/reasoning_contract.py": {
+    "mtime": 1796725947.6869798,
+    "seen": 1796756681.6495316,
+    "ast_hash": "e03944fe11a921f4c13687774c97b09a",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/scripts/search.py": {
+    "mtime": 1796725947.6869798,
+    "seen": 1796756681.6495316,
+    "ast_hash": "c2ffc3e122e88c4855b857c118fe362d",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/scripts/validate_data.py": {
+    "mtime": 1796725947.687546,
+    "seen": 1796756681.6495316,
+    "ast_hash": "0c5a3a29c6dc39190be1a0f2baca2a1c",
+    "semantic_hash": ""
+  },
+  ".github/workflows/ci.yml": {
+    "mtime": 1796725947.6910436,
+    "seen": 1796756681.6495316,
+    "ast_hash": "4aa700af8027fa44831203c489e4a387",
+    "semantic_hash": ""
+  },
+  ".vscode/extensions.json": {
+    "mtime": 1796725947.6910436,
+    "seen": 1796756681.6495316,
+    "ast_hash": "f0eda1077065d506ff6b31a177dffb6b",
+    "semantic_hash": ""
+  },
+  ".vscode/launch.json": {
+    "mtime": 1796725947.6910436,
+    "seen": 1796756681.6495316,
+    "ast_hash": "e944d49647603a64de8dd58b7f79d9ab",
+    "semantic_hash": ""
+  },
+  ".vscode/tasks.json": {
+    "mtime": 1796725947.6920478,
+    "seen": 1796756681.6495316,
+    "ast_hash": "a881f913335a726b2ed20d1deb2fdd80",
+    "semantic_hash": ""
+  },
+  "backend/mvnw": {
+    "mtime": 1796725947.6930478,
+    "seen": 1796756681.6495316,
+    "ast_hash": "2fe09837c0b4dfabab4c4b206bcd0850",
+    "semantic_hash": ""
+  },
+  "backend/pom.xml": {
+    "mtime": 1796725947.6940472,
+    "seen": 1796756681.6495316,
+    "ast_hash": "a692050ce3fb2432d5aeb05a5bd6e2b5",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/MediScheduleApplication.java": {
+    "mtime": 1796725947.6952221,
+    "seen": 1796756681.6495316,
+    "ast_hash": "56be3537de57a800cfba4a07340cae8b",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/domain/CarePlan.java": {
+    "mtime": 1796725947.6958845,
+    "seen": 1796756681.6495316,
+    "ast_hash": "42e83fbe9818b648192dda0794e03a7e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/domain/Feedback.java": {
+    "mtime": 1796725947.6958845,
+    "seen": 1796756681.6495316,
+    "ast_hash": "16e2d10d60c8025b20477986cef12172",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/domain/HealthMeasurement.java": {
+    "mtime": 1796725947.6966164,
+    "seen": 1796756681.6495316,
+    "ast_hash": "cec092012679ec7503b25b8ede303c14",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/dto/CarePlanDtos.java": {
+    "mtime": 1796730340.480635,
+    "seen": 1796756681.6495316,
+    "ast_hash": "e36b850b675ec695ca1256d74282a735",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/dto/VisitReviewDtos.java": {
+    "mtime": 1796725947.6966164,
+    "seen": 1796756681.6495316,
+    "ast_hash": "17fa3b9409d80689ef7de70115d43da0",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/package-info.java": {
+    "mtime": 1796725947.6966164,
+    "seen": 1796756681.6495316,
+    "ast_hash": "dbf6cc52f1e1f903deb74536588ef46d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/repository/CarePlanRepository.java": {
+    "mtime": 1796730340.469119,
+    "seen": 1796756681.6495316,
+    "ast_hash": "4dd7c9a58d019499192186d121ed2128",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/repository/FeedbackRepository.java": {
+    "mtime": 1796725947.6975796,
+    "seen": 1796756681.6495316,
+    "ast_hash": "e6d6e66eb95623fa0245c40087a7796a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/service/CarePlanService.java": {
+    "mtime": 1796730340.490149,
+    "seen": 1796756681.6495316,
+    "ast_hash": "f84bfc0b694a6017f0ede0638ebad877",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/service/VisitReviewService.java": {
+    "mtime": 1796725947.6975796,
+    "seen": 1796756681.6495316,
+    "ast_hash": "6e1ad2bb9960dc1744fa703f1191b5b5",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/aftercare/web/VisitReviewController.java": {
+    "mtime": 1796725947.6983652,
+    "seen": 1796756681.6495316,
+    "ast_hash": "97e1876124374dc611d3f2af5ca5332d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/ai/domain/AiAnalysis.java": {
+    "mtime": 1796725947.6983652,
+    "seen": 1796756681.6495316,
+    "ast_hash": "0344ca809b2e3e45af6274071f04f5ee",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/ai/dto/AiChatDtos.java": {
+    "mtime": 1796725947.6995697,
+    "seen": 1796756681.6495316,
+    "ast_hash": "ba91c90cdba38ebc874fff3ec44c7bb8",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/ai/package-info.java": {
+    "mtime": 1796725947.6995697,
+    "seen": 1796756681.6495316,
+    "ast_hash": "16551ef5011029d8546abd812fe2ba4a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/ai/service/AiChatService.java": {
+    "mtime": 1796725947.7014754,
+    "seen": 1796756681.6495316,
+    "ast_hash": "878af8225d1ee3f02e7bbd4b73a003d9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/ai/web/AiChatController.java": {
+    "mtime": 1796725947.7014754,
+    "seen": 1796756681.6495316,
+    "ast_hash": "12ebef91a6d8be38dc8e58be2a7c7b0c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/domain/Role.java": {
+    "mtime": 1796725947.7026205,
+    "seen": 1796756681.6495316,
+    "ast_hash": "976c2c91e09874a79a7fe84d293d1388",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/domain/RoleCode.java": {
+    "mtime": 1796725947.7026205,
+    "seen": 1796756681.6495316,
+    "ast_hash": "5d800ee3fd399c411c775bb050c6746f",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/domain/User.java": {
+    "mtime": 1796725947.7034762,
+    "seen": 1796756681.6495316,
+    "ast_hash": "0c9015c182f9fd065fd5a5ac5a89e35d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/dto/AuthDtos.java": {
+    "mtime": 1796725947.7034762,
+    "seen": 1796756681.6495316,
+    "ast_hash": "2713df35fe4fb247ccea59a369bc5d9f",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/repository/RoleRepository.java": {
+    "mtime": 1796725947.7034762,
+    "seen": 1796756681.6495316,
+    "ast_hash": "83a5278248aeee874e4952ddba2dc01f",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/repository/UserRepository.java": {
+    "mtime": 1796725947.7043686,
+    "seen": 1796756681.6495316,
+    "ast_hash": "a9b90e9ad152597cfbf14bc17993def3",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/security/AuthUser.java": {
+    "mtime": 1796725947.7046335,
+    "seen": 1796756681.6495316,
+    "ast_hash": "e59ff3d407fae5958aab4c043d65d4d5",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/security/JwtAuthFilter.java": {
+    "mtime": 1796725947.7046335,
+    "seen": 1796756681.6495316,
+    "ast_hash": "4edba8072407129b566618dd253c54d8",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/security/JwtService.java": {
+    "mtime": 1796725947.7051609,
+    "seen": 1796756681.6495316,
+    "ast_hash": "aee42a005fa604b848d2094e29827304",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/security/SecurityConfig.java": {
+    "mtime": 1796725947.7055054,
+    "seen": 1796756681.650056,
+    "ast_hash": "9ec28750fcd736aab337a549a26d6b89",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/service/AdminInitializer.java": {
+    "mtime": 1796725947.7055054,
+    "seen": 1796756681.650056,
+    "ast_hash": "1152ec48b185dca28ccffeb1b8ff06a2",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/service/AuthService.java": {
+    "mtime": 1796725947.706031,
+    "seen": 1796756681.650056,
+    "ast_hash": "e164febdaa886a58a939031aaaf682e9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/web/AdminUserController.java": {
+    "mtime": 1796725947.707371,
+    "seen": 1796756681.650056,
+    "ast_hash": "c5544b5fd40c20295bf62175bbccb478",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/auth/web/AuthController.java": {
+    "mtime": 1796725947.707371,
+    "seen": 1796756681.650056,
+    "ast_hash": "e317d6c1f962bcfd2c8e2045dd74fa38",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/domain/Invoice.java": {
+    "mtime": 1796725947.7081394,
+    "seen": 1796756681.650056,
+    "ast_hash": "cd63573aa422b16c56d3abaaccafca03",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/domain/InvoiceItem.java": {
+    "mtime": 1796725947.7086692,
+    "seen": 1796756681.650056,
+    "ast_hash": "773533104c1f0500ffa17371a5914564",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/domain/MedicalService.java": {
+    "mtime": 1796725947.709061,
+    "seen": 1796756681.650056,
+    "ast_hash": "1f92bf11008616890428e481e4856b15",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/dto/BillingDtos.java": {
+    "mtime": 1796725947.709674,
+    "seen": 1796756681.650056,
+    "ast_hash": "da0e7ead078e973ae76cfe713e1617c1",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/package-info.java": {
+    "mtime": 1796725947.709674,
+    "seen": 1796756681.650056,
+    "ast_hash": "0fc3d1851bc56c5f59b06153b778edbc",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/repository/InvoiceItemRepository.java": {
+    "mtime": 1796725947.709674,
+    "seen": 1796756681.650056,
+    "ast_hash": "a1528ab37d0ee349be6ec1ad82d044e1",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/repository/InvoiceRepository.java": {
+    "mtime": 1796725947.7110715,
+    "seen": 1796756681.650056,
+    "ast_hash": "295dd57fc069b2f803cbb6b00e97af3b",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/repository/MedicalServiceRepository.java": {
+    "mtime": 1796725947.7110715,
+    "seen": 1796756681.650056,
+    "ast_hash": "6d61fe4c25562bab2eec355f7ceee975",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/service/BillingPharmacyService.java": {
+    "mtime": 1796725947.712096,
+    "seen": 1796756681.650056,
+    "ast_hash": "366d198072b71f7d53438ee1d542e02e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/service/PriceListService.java": {
+    "mtime": 1796730531.1046698,
+    "seen": 1796756681.650056,
+    "ast_hash": "41763a9f96a40b8a856db6b4c7a539e6",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/web/AdminPriceListController.java": {
+    "mtime": 1796725947.712096,
+    "seen": 1796756681.650056,
+    "ast_hash": "aa2550f3102ab243a74715e95a9b6208",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/billing/web/PublicPriceController.java": {
+    "mtime": 1796725947.7133572,
+    "seen": 1796756681.650056,
+    "ast_hash": "d31971e85b6e3263a9d1c9668da54ec8",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/domain/Appointment.java": {
+    "mtime": 1796730326.2660222,
+    "seen": 1796756681.650056,
+    "ast_hash": "989ae963a789553ccbcba2c685f797f3",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/domain/DoctorRequest.java": {
+    "mtime": 1796725947.714384,
+    "seen": 1796756681.650056,
+    "ast_hash": "022d7caabb53e912cb4cd48d385548c9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/domain/Voucher.java": {
+    "mtime": 1796725947.714384,
+    "seen": 1796756681.650056,
+    "ast_hash": "202517d12d4ce9d5faa4783bb2555419",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/dto/AppointmentDtos.java": {
+    "mtime": 1796725947.7155144,
+    "seen": 1796756681.650056,
+    "ast_hash": "f6d677b40c2fcf94be3d1f9dd1c9fc59",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/dto/DoctorQueueDtos.java": {
+    "mtime": 1796733755.5854876,
+    "seen": 1796756681.650056,
+    "ast_hash": "65dc242ca6ad4f4df22314b9a1796038",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/dto/DoctorRequestDtos.java": {
+    "mtime": 1796725947.7155144,
+    "seen": 1796756681.650056,
+    "ast_hash": "73852d4ac047a04df60749b2ce87bfab",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/package-info.java": {
+    "mtime": 1796725947.7161112,
+    "seen": 1796756681.650056,
+    "ast_hash": "583f2f61920be1ae279db1f8e8f01ed1",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/repository/AppointmentRepository.java": {
+    "mtime": 1796752888.1380303,
+    "seen": 1796756681.650056,
+    "ast_hash": "d470ad4cc30fd4275ae130e69cc96f8c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/repository/DoctorRequestRepository.java": {
+    "mtime": 1796725947.7161112,
+    "seen": 1796756681.650056,
+    "ast_hash": "e3c67e8a75c9115433a69daa9ec5e2f9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/service/AppointmentService.java": {
+    "mtime": 1796725947.7174213,
+    "seen": 1796756681.650056,
+    "ast_hash": "636fa2e66e94c37251553f3a4c9a2c20",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/service/BookingRateLimiter.java": {
+    "mtime": 1796725947.7174213,
+    "seen": 1796756681.650056,
+    "ast_hash": "1a2ad439132d180acca6788bf3d49591",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/service/DoctorQueueService.java": {
+    "mtime": 1796733826.8544734,
+    "seen": 1796756681.650056,
+    "ast_hash": "c4ec34ba023eb6dc754b8b1e3a2126d1",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/service/DoctorRequestService.java": {
+    "mtime": 1796725947.718668,
+    "seen": 1796756681.650056,
+    "ast_hash": "4e4bb124290dfba502d525880593cb55",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/service/QueueDisplayService.java": {
+    "mtime": 1796733826.8154492,
+    "seen": 1796756681.650056,
+    "ast_hash": "c1e6f0cdb68698a6e2c1938de874db39",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/service/QueueEventHub.java": {
+    "mtime": 1796752691.9051883,
+    "seen": 1796756681.650056,
+    "ast_hash": "8224e29e7ea450e630177d32972b79d4",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/web/DoctorQueueController.java": {
+    "mtime": 1796730428.646234,
+    "seen": 1796756681.650056,
+    "ast_hash": "a0777f30680273fb8b8aa0e8b5867387",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/web/DoctorRequestController.java": {
+    "mtime": 1796725947.718668,
+    "seen": 1796756681.650056,
+    "ast_hash": "dd114837f61e4e13b52f76befbf92e48",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/web/PatientAppointmentController.java": {
+    "mtime": 1796725947.718668,
+    "seen": 1796756681.650056,
+    "ast_hash": "3d49c46faa624f021ab8b8e107bfc146",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/web/PublicQueueDisplayController.java": {
+    "mtime": 1796733826.8353393,
+    "seen": 1796756681.650056,
+    "ast_hash": "0055a35edaaa46b9d7f0f7bb0a8b2a9d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/web/ReceptionAppointmentController.java": {
+    "mtime": 1796725947.7198703,
+    "seen": 1796756681.650056,
+    "ast_hash": "6a79d6e493696f2d6e445edd37a8fb71",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/booking/web/WebBookingController.java": {
+    "mtime": 1796725947.7198703,
+    "seen": 1796756681.650056,
+    "ast_hash": "6373b5806c119a9f6d24942a143469fc",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/domain/Room.java": {
+    "mtime": 1796725947.7198703,
+    "seen": 1796756681.650056,
+    "ast_hash": "b8f34b5ce08440fdd9f26dd600975aa2",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/domain/Specialty.java": {
+    "mtime": 1796725947.7208838,
+    "seen": 1796756681.650056,
+    "ast_hash": "5a01649466d7b1148c3959e03e52e5ce",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/domain/Staff.java": {
+    "mtime": 1796725947.7208838,
+    "seen": 1796756681.650056,
+    "ast_hash": "4d732cf32662d0acb5028a496ee09168",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/domain/StaffDocument.java": {
+    "mtime": 1796725947.7208838,
+    "seen": 1796756681.650056,
+    "ast_hash": "967b520c144ca1388d93990ac7d6b5f9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/domain/StaffDocumentType.java": {
+    "mtime": 1796725947.7208838,
+    "seen": 1796756681.650056,
+    "ast_hash": "c8aa8efb7daf163e1ee1427180d93243",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/dto/ClinicDtos.java": {
+    "mtime": 1796730360.793932,
+    "seen": 1796756681.650056,
+    "ast_hash": "cdc4598cf933475eb5c0d6ad9f3581d9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/package-info.java": {
+    "mtime": 1796725947.7219405,
+    "seen": 1796756681.650056,
+    "ast_hash": "5939a162f1cce44af91162afad5b1aec",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/repository/RoomRepository.java": {
+    "mtime": 1796725947.7228074,
+    "seen": 1796756681.650056,
+    "ast_hash": "69af831e6ce1e1b14c272ea864c91b5f",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/repository/SpecialtyRepository.java": {
+    "mtime": 1796725947.7228074,
+    "seen": 1796756681.650056,
+    "ast_hash": "02cf23a2c5f7a237ada8b59a3516e674",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/repository/StaffDocumentRepository.java": {
+    "mtime": 1796725947.7228074,
+    "seen": 1796756681.650056,
+    "ast_hash": "ddb975495a4d8978891dabef9dd8e28d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/repository/StaffRepository.java": {
+    "mtime": 1796725947.7239316,
+    "seen": 1796756681.650056,
+    "ast_hash": "5166833a45bddef8660a0e64a6092695",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/service/ClinicCatalogService.java": {
+    "mtime": 1796730608.3489373,
+    "seen": 1796756681.650056,
+    "ast_hash": "c68a1b72bf4f4b3823faeab2924b71f1",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/service/StaffDocumentService.java": {
+    "mtime": 1796725947.7247827,
+    "seen": 1796756681.650056,
+    "ast_hash": "464b3b90e6f783592a691b2d507ac5f6",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/web/AdminSpecialtyController.java": {
+    "mtime": 1796725947.7247827,
+    "seen": 1796756681.650056,
+    "ast_hash": "e06d79cde6d44c0bf73bf1fb1fc0a95b",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/web/AdminStaffDocumentController.java": {
+    "mtime": 1796725947.7247827,
+    "seen": 1796756681.650056,
+    "ast_hash": "e69f7a62727d212e9ec3e6d73b0f0d32",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/web/PublicDoctorController.java": {
+    "mtime": 1796725947.7247827,
+    "seen": 1796756681.650056,
+    "ast_hash": "599caef0ed4f0335cd5c3956730d449d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/clinic/web/PublicSpecialtyController.java": {
+    "mtime": 1796725947.7263937,
+    "seen": 1796756681.650056,
+    "ast_hash": "65efafde70cce3c3881a37cc2b4e21ca",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/cms/domain/SiteContent.java": {
+    "mtime": 1796725947.7263937,
+    "seen": 1796756681.650056,
+    "ast_hash": "9b5e1d7226c34b41d0e6c27e4723f8c1",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/cms/package-info.java": {
+    "mtime": 1796725947.7263937,
+    "seen": 1796756681.650056,
+    "ast_hash": "8d9d95029dc96c78096c62a96daa741a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/cms/repository/SiteContentRepository.java": {
+    "mtime": 1796725947.7275927,
+    "seen": 1796756681.650056,
+    "ast_hash": "c259f8dbff8bcb69292b50e481b7b98a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/cms/service/SiteContentService.java": {
+    "mtime": 1796725947.7275927,
+    "seen": 1796756681.650056,
+    "ast_hash": "c02ead089e37a7c64a3e9c748437b524",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/cms/web/SiteContentController.java": {
+    "mtime": 1796725947.7275927,
+    "seen": 1796756681.650056,
+    "ast_hash": "5d014086f57901aee2f88dbda6a6577e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/commission/domain/CommissionPolicy.java": {
+    "mtime": 1796725947.7289748,
+    "seen": 1796756681.650056,
+    "ast_hash": "7ae2bb0c213ae6b42aef34e90240f6c0",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/commission/domain/DoctorCommission.java": {
+    "mtime": 1796725947.7289748,
+    "seen": 1796756681.650056,
+    "ast_hash": "715d30a65dcf2ff5a48ff3229b5d51ea",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/commission/package-info.java": {
+    "mtime": 1796725947.7303038,
+    "seen": 1796756681.650056,
+    "ast_hash": "bc031d3edc9f5082e86e6a611de32970",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/common/config/AppProperties.java": {
+    "mtime": 1796725947.7314625,
+    "seen": 1796756681.650056,
+    "ast_hash": "5e142e3830f82681db97c739203ef38a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/common/config/MinioConfig.java": {
+    "mtime": 1796725947.7314625,
+    "seen": 1796756681.650056,
+    "ast_hash": "f2cfbdce0d6346b4d1f049cef632cb51",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/common/config/OpenApiConfig.java": {
+    "mtime": 1796725947.732443,
+    "seen": 1796756681.650056,
+    "ast_hash": "a5db91757e42824f2c3568ce045c8bdf",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/common/exception/ApiException.java": {
+    "mtime": 1796733755.526833,
+    "seen": 1796756681.650056,
+    "ast_hash": "23be7eb2c7e2f8deabb7ee71b0701c52",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/common/exception/GlobalExceptionHandler.java": {
+    "mtime": 1796733755.547859,
+    "seen": 1796756681.650056,
+    "ast_hash": "de6821a638278e0c8e2b189cb4287d32",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/domain/LabOrder.java": {
+    "mtime": 1796725947.7334483,
+    "seen": 1796756681.650056,
+    "ast_hash": "70896809ed576143bb92b782287a74d4",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/domain/MedicalRecord.java": {
+    "mtime": 1796730326.276209,
+    "seen": 1796756681.650056,
+    "ast_hash": "38f407096d9a06686fb8918fa798a1e7",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/dto/DoctorEmrDtos.java": {
+    "mtime": 1796730531.1295085,
+    "seen": 1796756681.650056,
+    "ast_hash": "a780c5e68e0f71968d0d70d32be65c67",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/dto/EmrDtos.java": {
+    "mtime": 1796725947.7344477,
+    "seen": 1796756681.650056,
+    "ast_hash": "9b78208341668ee287e63a87b46bceeb",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/dto/FollowUpDtos.java": {
+    "mtime": 1796725947.7344477,
+    "seen": 1796756681.650056,
+    "ast_hash": "91155fe86cb9515f19041d634a994d52",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/package-info.java": {
+    "mtime": 1796725947.7344477,
+    "seen": 1796756681.650056,
+    "ast_hash": "09ff2b576171fc32eedaa1b5cdbce072",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/repository/FollowUpQueryRepository.java": {
+    "mtime": 1796725947.7354474,
+    "seen": 1796756681.650056,
+    "ast_hash": "92ae6a93d05f28afdb878c8694c00dbd",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/repository/LabOrderRepository.java": {
+    "mtime": 1796725947.7354474,
+    "seen": 1796756681.650056,
+    "ast_hash": "0b34946341cbc28c035559909d8b17b2",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/repository/MedicalRecordRepository.java": {
+    "mtime": 1796725947.7354474,
+    "seen": 1796756681.650056,
+    "ast_hash": "7bca1ea5be6a8c35574496650055f078",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/service/DoctorEmrService.java": {
+    "mtime": 1796752551.1403186,
+    "seen": 1796756681.650056,
+    "ast_hash": "8986898380923f8236b82b3f978cee2a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/service/EmrService.java": {
+    "mtime": 1796725947.7364476,
+    "seen": 1796756681.650056,
+    "ast_hash": "07f3ba74f15fb35aec6873f8cc7efeed",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/service/FollowUpReminderService.java": {
+    "mtime": 1796725947.7364476,
+    "seen": 1796756681.650056,
+    "ast_hash": "fea0ebf7a2062090352f0ba95c0e03b8",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/web/DoctorEmrController.java": {
+    "mtime": 1796733969.5955334,
+    "seen": 1796756681.650056,
+    "ast_hash": "5b7514c115cf2d60ad2bf46c87b8dd7e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/web/PatientRecordController.java": {
+    "mtime": 1796725947.7376595,
+    "seen": 1796756681.650056,
+    "ast_hash": "c04394a86de5cf3d34fbf709d88b8921",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/emr/web/ReceptionFollowUpController.java": {
+    "mtime": 1796725947.7381237,
+    "seen": 1796756681.650056,
+    "ast_hash": "0980054e3c03e1f2986965a13df35829",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/notification/domain/Notification.java": {
+    "mtime": 1796725947.7386038,
+    "seen": 1796756681.650056,
+    "ast_hash": "78d08cfff78cd378ca1197bd9c1b30b0",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/notification/dto/NotificationDtos.java": {
+    "mtime": 1796725947.7394829,
+    "seen": 1796756681.650056,
+    "ast_hash": "c9a8d9287d88269b6ee236ecd5646c34",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/notification/package-info.java": {
+    "mtime": 1796725947.7394829,
+    "seen": 1796756681.650056,
+    "ast_hash": "f050e7468b9bcc094bfb7ca1a75e2398",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/notification/repository/NotificationRepository.java": {
+    "mtime": 1796725947.7411976,
+    "seen": 1796756681.650056,
+    "ast_hash": "1b54cdac2edebfe98d34d2f773f8ba45",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/notification/service/NotificationService.java": {
+    "mtime": 1796725947.7411976,
+    "seen": 1796756681.650056,
+    "ast_hash": "db43101cc728e94b5bc9215c96292982",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/notification/web/PatientNotificationController.java": {
+    "mtime": 1796725947.742329,
+    "seen": 1796756681.650056,
+    "ast_hash": "4383fbea8bdc26b8659fa35b32fca4d1",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/patient/domain/Patient.java": {
+    "mtime": 1796725947.742329,
+    "seen": 1796756681.650056,
+    "ast_hash": "1af3041827f8aec06113205517e7f7df",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/patient/dto/PatientDtos.java": {
+    "mtime": 1796725947.7432072,
+    "seen": 1796756681.650056,
+    "ast_hash": "62e0febd02ccf7b102ca580e48ab50ef",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/patient/package-info.java": {
+    "mtime": 1796725947.743941,
+    "seen": 1796756681.650056,
+    "ast_hash": "46ff7ff295e62c622a6f85b6c1c769c6",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/patient/repository/PatientRepository.java": {
+    "mtime": 1796730360.825495,
+    "seen": 1796756681.650056,
+    "ast_hash": "dda47fd2a21c462ffa02731cdaf69421",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/patient/service/PatientService.java": {
+    "mtime": 1796730360.8366282,
+    "seen": 1796756681.650056,
+    "ast_hash": "824b013ab48ad5eb243594d0aa3c2a4e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/patient/web/AdminPatientController.java": {
+    "mtime": 1796725947.7460392,
+    "seen": 1796756681.650056,
+    "ast_hash": "18a406be62d8bfdb569dc75367ecc91d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/patient/web/PatientSelfController.java": {
+    "mtime": 1796725947.7460392,
+    "seen": 1796756681.650056,
+    "ast_hash": "9d1eb3389cd807c697c20371c88397b8",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/domain/Drug.java": {
+    "mtime": 1796725947.746849,
+    "seen": 1796756681.650056,
+    "ast_hash": "8f1c673eb0dc19e960d143fe7a349ecb",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/domain/DrugBatch.java": {
+    "mtime": 1796725947.746849,
+    "seen": 1796756681.650056,
+    "ast_hash": "faa2f3f86b896c7757c8da8247394076",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/domain/DrugStockAdjustment.java": {
+    "mtime": 1796725947.746849,
+    "seen": 1796756681.650056,
+    "ast_hash": "3d5d706f141bef5307d35d7fd947b860",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/domain/Prescription.java": {
+    "mtime": 1796730326.2857502,
+    "seen": 1796756681.650056,
+    "ast_hash": "006dc2d4929917d9186f0218c38c94ef",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/domain/PrescriptionItem.java": {
+    "mtime": 1796730581.212965,
+    "seen": 1796756681.650056,
+    "ast_hash": "53cef543bfff493bd1fd20bf42d6b175",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/domain/PurchaseRequest.java": {
+    "mtime": 1796725947.7480257,
+    "seen": 1796756681.650056,
+    "ast_hash": "1c8d39c886d8223169c427b6fb5b153f",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/dto/DoctorPrescriptionDtos.java": {
+    "mtime": 1796733969.495564,
+    "seen": 1796756681.650056,
+    "ast_hash": "bc512d61fbbfb4285621bbbfe8672270",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/dto/PharmacyDtos.java": {
+    "mtime": 1796725947.7491572,
+    "seen": 1796756681.650056,
+    "ast_hash": "f37fc8f927f8c6b855c04d5db471d3f0",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/package-info.java": {
+    "mtime": 1796725947.7491572,
+    "seen": 1796756681.650056,
+    "ast_hash": "9d8edbc604408e49e3cfab4963ed157c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/repository/DrugBatchRepository.java": {
+    "mtime": 1796725947.7491572,
+    "seen": 1796756681.650056,
+    "ast_hash": "c46279f31d7b65c15fcd5c8aef26438e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/repository/DrugRepository.java": {
+    "mtime": 1796725947.7501705,
+    "seen": 1796756681.650056,
+    "ast_hash": "8d1c52bdb0e75e94fdb37aae18e111b2",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/repository/DrugStockAdjustmentRepository.java": {
+    "mtime": 1796725947.7501705,
+    "seen": 1796756681.650056,
+    "ast_hash": "2ad3dac5b845cc3bf5dd0cdd7407153d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/repository/PrescriptionItemRepository.java": {
+    "mtime": 1796730469.5023565,
+    "seen": 1796756681.650056,
+    "ast_hash": "f106b0b0765d31f3687fd746d4a8d0cd",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/repository/PrescriptionRepository.java": {
+    "mtime": 1796730469.4909053,
+    "seen": 1796756681.650056,
+    "ast_hash": "2b231e23fe4bc4b7d1d4463053755ce4",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/repository/PurchaseRequestRepository.java": {
+    "mtime": 1796725947.7501705,
+    "seen": 1796756681.650056,
+    "ast_hash": "6de1ac8c97e9f0391258ef19ed1fc59a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/service/DoctorPrescriptionService.java": {
+    "mtime": 1796733969.5203362,
+    "seen": 1796756681.650056,
+    "ast_hash": "72b4a557bd0bac9058f475371b217ce0",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/service/PharmacyService.java": {
+    "mtime": 1796725947.7511902,
+    "seen": 1796756681.650056,
+    "ast_hash": "f3f1f54e241db8dee710ac25112af251",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/service/PrescriptionService.java": {
+    "mtime": 1796725947.7511902,
+    "seen": 1796756681.650056,
+    "ast_hash": "5e6effc7cf20615aa7bc5b8f057c981e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/web/DoctorPrescriptionController.java": {
+    "mtime": 1796733969.5473914,
+    "seen": 1796756681.650056,
+    "ast_hash": "c4d9282ee437a0b818341e2dbbfe7305",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/pharmacy/web/PharmacyController.java": {
+    "mtime": 1796725947.7536023,
+    "seen": 1796756681.650056,
+    "ast_hash": "d0ca7dee4ae5d323643782228a49ae75",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/domain/Shift.java": {
+    "mtime": 1796725947.7536023,
+    "seen": 1796756681.650056,
+    "ast_hash": "5e77ac6d8f6a32eba463ee5ca51e2187",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/domain/ShiftRequest.java": {
+    "mtime": 1796725947.7546017,
+    "seen": 1796756681.650056,
+    "ast_hash": "10e520e388d37c12ad0e1eeac2f746b0",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/domain/WorkAssignment.java": {
+    "mtime": 1796725947.7546017,
+    "seen": 1796756681.650056,
+    "ast_hash": "d339d97204e589bfc894de795d408e30",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/domain/WorkShift.java": {
+    "mtime": 1796725947.7546017,
+    "seen": 1796756681.650056,
+    "ast_hash": "40b81c5f81cbe560279ffb2f49329d8a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/dto/ScheduleDtos.java": {
+    "mtime": 1796725947.7559202,
+    "seen": 1796756681.650056,
+    "ast_hash": "c71a48fbd435f186394daa95e23880cb",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/package-info.java": {
+    "mtime": 1796725947.7564673,
+    "seen": 1796756681.650056,
+    "ast_hash": "7cbb73f61a724ba39dc4128976d4febe",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/repository/ShiftRepository.java": {
+    "mtime": 1796725947.7569938,
+    "seen": 1796756681.650056,
+    "ast_hash": "c0af9f0f73b3121bb97de0bc1cee9197",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/repository/WorkAssignmentRepository.java": {
+    "mtime": 1796725947.7572613,
+    "seen": 1796756681.650056,
+    "ast_hash": "4eec9573e956707f87f5cc033e0e10fe",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/repository/WorkShiftRepository.java": {
+    "mtime": 1796725947.7572613,
+    "seen": 1796756681.650056,
+    "ast_hash": "5b92bafa150581b76e7e5eccd83227e3",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/service/WorkScheduleService.java": {
+    "mtime": 1796725947.7583401,
+    "seen": 1796756681.650056,
+    "ast_hash": "504cb23a978fb5a54e5a04d6a2a8bc18",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/web/AdminWorkScheduleController.java": {
+    "mtime": 1796725947.7583401,
+    "seen": 1796756681.650056,
+    "ast_hash": "0f3d109439208ef1abc2b5b4abf21bd5",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/schedule/web/PublicBookingController.java": {
+    "mtime": 1796725947.7583401,
+    "seen": 1796756681.650056,
+    "ast_hash": "8cfc1dab1304d251bdf36fcc6828ff63",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/storage/package-info.java": {
+    "mtime": 1796725947.7595334,
+    "seen": 1796756681.650056,
+    "ast_hash": "2dea57d2ff6e7b9353ebf4d2f4b4f1fe",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/storage/service/StorageService.java": {
+    "mtime": 1796725947.7606983,
+    "seen": 1796756681.650056,
+    "ast_hash": "40058558af343454fe9bbd9970048880",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/storage/web/FileController.java": {
+    "mtime": 1796725947.76121,
+    "seen": 1796756681.650056,
+    "ast_hash": "427ec800c87aa8bfe795b57919f20bd5",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/domain/ConversationStatus.java": {
+    "mtime": 1796725947.76121,
+    "seen": 1796756681.650056,
+    "ast_hash": "2ca69e24ad508f9fcdac886702177642",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/domain/SenderType.java": {
+    "mtime": 1796725947.762321,
+    "seen": 1796756681.650056,
+    "ast_hash": "9ca948ceba83831f2c0f8d0bfec3ae76",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/domain/SupportConversation.java": {
+    "mtime": 1796725947.762321,
+    "seen": 1796756681.650056,
+    "ast_hash": "28a445b94e38e6883d57ea03343fdcc8",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/domain/SupportMessage.java": {
+    "mtime": 1796725947.7631502,
+    "seen": 1796756681.650056,
+    "ast_hash": "b3877e6b118ea8ab2fc0c69fadc4396d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/dto/SupportDtos.java": {
+    "mtime": 1796725947.7631502,
+    "seen": 1796756681.650056,
+    "ast_hash": "a610aada79fc933f8b9aa84d97cd712d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/package-info.java": {
+    "mtime": 1796725947.7631502,
+    "seen": 1796756681.650056,
+    "ast_hash": "07b54305a23f14c6c254b7b7e4210259",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/repository/SupportConversationRepository.java": {
+    "mtime": 1796725947.7631502,
+    "seen": 1796756681.650056,
+    "ast_hash": "01d7c0f8a7cfae1d4d7ab968c30b6952",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/repository/SupportMessageRepository.java": {
+    "mtime": 1796725947.7642393,
+    "seen": 1796756681.650056,
+    "ast_hash": "b50514a1df9bddf1113845470987514e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/service/CustomerIdentity.java": {
+    "mtime": 1796725947.7647464,
+    "seen": 1796756681.650056,
+    "ast_hash": "a9a731409481e0d61f54abbebf02d15d",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/service/SupportChatService.java": {
+    "mtime": 1796725947.7647464,
+    "seen": 1796756681.650056,
+    "ast_hash": "7ee64b1be3e1b57a2c5639365e54017f",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/service/SupportConfig.java": {
+    "mtime": 1796725947.7647464,
+    "seen": 1796756681.650056,
+    "ast_hash": "bbcc7348cc742ef78329712513d50562",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/service/SupportEventHub.java": {
+    "mtime": 1796725947.7647464,
+    "seen": 1796756681.650056,
+    "ast_hash": "ca070a2a582e1c4e83a443242d81f550",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/service/SupportEventPublisher.java": {
+    "mtime": 1796725947.7647464,
+    "seen": 1796756681.650056,
+    "ast_hash": "4c478c017205c9be196d5a9f51c01a22",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/service/SupportEventRelay.java": {
+    "mtime": 1796725947.7659717,
+    "seen": 1796756681.650056,
+    "ast_hash": "b05c294c4eae089be63319a25ee4958c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/service/SupportEvents.java": {
+    "mtime": 1796725947.7659717,
+    "seen": 1796756681.650056,
+    "ast_hash": "84e422509c18d50dbcfa34bcaee74379",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/service/VisitorRateLimiter.java": {
+    "mtime": 1796725947.7673392,
+    "seen": 1796756681.650056,
+    "ast_hash": "d9989c122876f847afa6c84d1b6da9cd",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/web/SseHeaders.java": {
+    "mtime": 1796725947.7673392,
+    "seen": 1796756681.650056,
+    "ast_hash": "56459078b56e0d7a90977dac3c811118",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/web/SupportCustomerController.java": {
+    "mtime": 1796725947.7673392,
+    "seen": 1796756681.650056,
+    "ast_hash": "27d8a912890bbd4a3adce465659698c6",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/support/web/SupportStaffController.java": {
+    "mtime": 1796725947.7684472,
+    "seen": 1796756681.650056,
+    "ast_hash": "0d9676b53fef3bc740679a373dad1784",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/system/domain/AuditLog.java": {
+    "mtime": 1796725947.7684472,
+    "seen": 1796756681.650056,
+    "ast_hash": "3dd828dac671614b87e9d7c1eb7b16ff",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/system/domain/SystemSetting.java": {
+    "mtime": 1796725947.7684472,
+    "seen": 1796756681.650056,
+    "ast_hash": "0b4d578fc1480dae2431171a5804a2b2",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/system/package-info.java": {
+    "mtime": 1796725947.7684472,
+    "seen": 1796756681.650056,
+    "ast_hash": "7c0a2c73e654996b3ddc42c3d69b5814",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/system/repository/AuditLogRepository.java": {
+    "mtime": 1796730340.4430177,
+    "seen": 1796756681.650056,
+    "ast_hash": "129d39def4f3f49d340fa358311aac1c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/system/repository/SystemSettingRepository.java": {
+    "mtime": 1796725947.76966,
+    "seen": 1796756681.650056,
+    "ast_hash": "02030cb62d63c2803fd6d5670e3f1871",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/system/service/AuditLogService.java": {
+    "mtime": 1796730340.4595928,
+    "seen": 1796756681.650056,
+    "ast_hash": "2eea005e6521c3f3c40615cfc5bfded2",
+    "semantic_hash": ""
+  },
+  "backend/src/main/java/vn/medischedule/system/service/SystemSettingService.java": {
+    "mtime": 1796725947.76966,
+    "seen": 1796756681.650056,
+    "ast_hash": "b389d6ce23a60b3b124ef25dde2cd5c9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/application.yml": {
+    "mtime": 1796725947.7710335,
+    "seen": 1796756681.650056,
+    "ast_hash": "5891d719f71ceb383d67ed77522ad0f7",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V10__work_shift_and_assignment.sql": {
+    "mtime": 1796725947.7710335,
+    "seen": 1796756681.650056,
+    "ast_hash": "5c52f918375ebdb18e4599098c984526",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V11__work_shift_seed_colors.sql": {
+    "mtime": 1796725947.7710335,
+    "seen": 1796756681.650056,
+    "ast_hash": "fc4c8b2515b2fcf9a5d344232d6c0a7c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V12__doctor_avatar_and_homepage_top_doctors.sql": {
+    "mtime": 1796725947.7724516,
+    "seen": 1796756681.650056,
+    "ast_hash": "8ecd18f0e998808764d281efb312e66c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V13__homepage_highlights_simple_booking.sql": {
+    "mtime": 1796725947.7724516,
+    "seen": 1796756681.650056,
+    "ast_hash": "9fcd09ea39341431c08aadddb23e95e2",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V14__homepage_booking_badge_from_note.sql": {
+    "mtime": 1796725947.7724516,
+    "seen": 1796756681.650056,
+    "ast_hash": "6b713e7ccb5402736979346b0de2f8a9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V15__patient_avatar.sql": {
+    "mtime": 1796725947.7724516,
+    "seen": 1796756681.650056,
+    "ast_hash": "045eb7e781782e668ccb4b2a71507e73",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V16__doctor_request.sql": {
+    "mtime": 1796725947.7724516,
+    "seen": 1796756681.650056,
+    "ast_hash": "eb403122faeec83162d2880d344cc542",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V17__doctor_request_symptoms.sql": {
+    "mtime": 1796725947.7734606,
+    "seen": 1796756681.650056,
+    "ast_hash": "328349175cffb130f7a89ba9918975ce",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V18__homepage_intro_headline_from_subheadline.sql": {
+    "mtime": 1796725947.7734606,
+    "seen": 1796756681.650056,
+    "ast_hash": "7466cf78c23bcbb3a2475fbf1229c3fe",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V19__appointment_staff_booking.sql": {
+    "mtime": 1796725947.7734606,
+    "seen": 1796756681.650056,
+    "ast_hash": "195103f7f85d5d0edb37fa3d236e9037",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V1__auth_roles_users.sql": {
+    "mtime": 1796725947.7741816,
+    "seen": 1796756681.650056,
+    "ast_hash": "a485ffaf8c02c5b8c1550266106b0ccc",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V20__appointment_unassigned.sql": {
+    "mtime": 1796725947.7741816,
+    "seen": 1796756681.650056,
+    "ast_hash": "800437e6b5539528573ca727413fbf7c",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V21__appointment_web_channel_symptoms.sql": {
+    "mtime": 1796725947.7741816,
+    "seen": 1796756681.650056,
+    "ast_hash": "a953ce766076f9b4f9cab8d7f57640e6",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V22__reception_desk.sql": {
+    "mtime": 1796725947.774707,
+    "seen": 1796756681.650056,
+    "ast_hash": "53a1b1c74382497e12c1bc5e3b5dd1c7",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V23__appointment_booked_by_and_cancelled_at.sql": {
+    "mtime": 1796725947.7751648,
+    "seen": 1796756681.650056,
+    "ast_hash": "736830ec9c7a29af2cec607edeb4e1fe",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V24__patient_history_mock.sql": {
+    "mtime": 1796725947.7754498,
+    "seen": 1796756681.650056,
+    "ast_hash": "ff291f04687341356dbdbe3b0394ab06",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V25__booking_pending_limit_per_day.sql": {
+    "mtime": 1796725947.7754498,
+    "seen": 1796756681.650056,
+    "ast_hash": "1207eee6e66f477d50dcf9cbf184ba4e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V26__remove_patient_relation.sql": {
+    "mtime": 1796725947.775926,
+    "seen": 1796756681.650056,
+    "ast_hash": "18737e836417365519a0ac0214a90dd6",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V27__staff_document.sql": {
+    "mtime": 1796725947.775926,
+    "seen": 1796756681.650056,
+    "ast_hash": "321d9de0cb7a069b5fb2df403b193480",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V28__service_price_list.sql": {
+    "mtime": 1796725947.775926,
+    "seen": 1796756681.650056,
+    "ast_hash": "2c914a2c1b31fa5d92904ded3781a217",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V29__patient_profile_for_existing_accounts.sql": {
+    "mtime": 1796725947.7765658,
+    "seen": 1796756681.650056,
+    "ast_hash": "f246af97d463ea567bba82aedd90a180",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V2__username_and_site_content.sql": {
+    "mtime": 1796725947.7765658,
+    "seen": 1796756681.650056,
+    "ast_hash": "9638b703bfb192dea49c9d51c2fb3293",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V30__service_consult_one_per_specialty.sql": {
+    "mtime": 1796725947.7770867,
+    "seen": 1796756681.650056,
+    "ast_hash": "702f5f4ecd31d12f1f49909920020075",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V31__feedback_visit_review.sql": {
+    "mtime": 1796725947.7770867,
+    "seen": 1796756681.650056,
+    "ast_hash": "ccb3d840f58e0fa3afa7065cbfb24e50",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V32__patient_medical_profile_mock.sql": {
+    "mtime": 1796725947.7776897,
+    "seen": 1796756681.650056,
+    "ast_hash": "c8ebdf2e1a5f4d88bb0b3ef5ffd5e6a9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V35__patient_test_appointments_mock.sql": {
+    "mtime": 1796725947.7776897,
+    "seen": 1796756681.650056,
+    "ast_hash": "810bbe011bfbc04f4e1ebcd94409c27e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V36__notification_in_app.sql": {
+    "mtime": 1796725947.7776897,
+    "seen": 1796756681.650056,
+    "ast_hash": "0a93432725bf398c13aa2e14b464c4d6",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V37__follow_up_reminder_mock.sql": {
+    "mtime": 1796725947.7776897,
+    "seen": 1796756681.650056,
+    "ast_hash": "129747101e7dc37f264bbd0ad846cdbf",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V38__support_chat.sql": {
+    "mtime": 1796725947.7786963,
+    "seen": 1796756681.650056,
+    "ast_hash": "2ced9b9c7da9b4ff5ae0cbe4cb91fd8f",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V39__pharmacy_ops.sql": {
+    "mtime": 1796725947.7786963,
+    "seen": 1796756681.650056,
+    "ast_hash": "e5e76229f9f1b4fef3316dd0a775db05",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V3__homepage_intro_and_image_sections.sql": {
+    "mtime": 1796725947.7786963,
+    "seen": 1796756681.650056,
+    "ast_hash": "f28ff1d6bafef6ad0c5895e70f89b6a9",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V4__homepage_booking_and_module_sections.sql": {
+    "mtime": 1796725947.7796967,
+    "seen": 1796756681.650056,
+    "ast_hash": "2a8a7860a98f3ab41a7df46944f77f9a",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V5__users_google_login_and_reset.sql": {
+    "mtime": 1796725947.7796967,
+    "seen": 1796756681.650056,
+    "ast_hash": "dd64f558c884b430379779b93fc8d31e",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V6__clinic_core_schema.sql": {
+    "mtime": 1796725947.7796967,
+    "seen": 1796756681.650056,
+    "ast_hash": "374d13c44d0a23ab4d0267c495f378b6",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V7__users_phone_unique.sql": {
+    "mtime": 1796725947.7796967,
+    "seen": 1796756681.650056,
+    "ast_hash": "7bc46e44c9cbe0b3b9be19070e3a31ab",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V8__specialty_room_ci_unique_and_seed.sql": {
+    "mtime": 1796725947.7796967,
+    "seen": 1796756681.650056,
+    "ast_hash": "2f13f509d3be399c19f503f2845a53cd",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/db/migration/V9__assign_and_mock_specialty_doctors.sql": {
+    "mtime": 1796725947.780696,
+    "seen": 1796756681.650056,
+    "ast_hash": "5dcfef010a311b0a286278f57cb5cde6",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/QaIntegrationTest.java": {
+    "mtime": 1796725947.781704,
+    "seen": 1796756681.650056,
+    "ast_hash": "3171b40e25ebc889f7007b70917d84e3",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/aftercare/VisitReviewIntegrationTest.java": {
+    "mtime": 1796725947.7825496,
+    "seen": 1796756681.650056,
+    "ast_hash": "9fa7062f4949348ab2931c10d0447ea4",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/aftercare/service/VisitReviewServiceTest.java": {
+    "mtime": 1796725947.7825496,
+    "seen": 1796756681.650056,
+    "ast_hash": "077073afba8369b8b37d6b22607eb9cd",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/ai/service/AiChatServiceTest.java": {
+    "mtime": 1796725947.7838142,
+    "seen": 1796756681.650056,
+    "ast_hash": "853002f6ee541fe94dab47bdb3cacb53",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/auth/service/AuthServiceTest.java": {
+    "mtime": 1796725947.7838142,
+    "seen": 1796756681.650056,
+    "ast_hash": "2c8c9b36b1fbe5b14fc1fd72daca65d6",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/billing/service/PriceListServiceTest.java": {
+    "mtime": 1796725947.7851417,
+    "seen": 1796756681.650056,
+    "ast_hash": "e153cb9bc82fbd35d984c2b1d3830960",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/AppointmentIntegrationTest.java": {
+    "mtime": 1796725947.7851417,
+    "seen": 1796756681.650056,
+    "ast_hash": "f93dba338677b3a722b46a44a86932ca",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/DoctorRequestIntegrationTest.java": {
+    "mtime": 1796725947.7859027,
+    "seen": 1796756681.650056,
+    "ast_hash": "44bad538bb2dc74ae2e1f07611e985ae",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/PatientRescheduleIntegrationTest.java": {
+    "mtime": 1796725947.7859027,
+    "seen": 1796756681.650056,
+    "ast_hash": "9f465f3a524eee6331b748e5b9e22fa7",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/ReceptionDeskIntegrationTest.java": {
+    "mtime": 1796725947.7869654,
+    "seen": 1796756681.650056,
+    "ast_hash": "df54ccf6fd10eca47474e171aaee650b",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/WebBookingIntegrationTest.java": {
+    "mtime": 1796725947.7877674,
+    "seen": 1796756681.650056,
+    "ast_hash": "46e94b74554abf02c7c9a4a6ad62a54c",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/service/AppointmentServiceTest.java": {
+    "mtime": 1796725947.7877674,
+    "seen": 1796756681.650056,
+    "ast_hash": "6a835bc95d45fcbd145a04fe6c091dff",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/service/BookingRateLimiterTest.java": {
+    "mtime": 1796725947.788776,
+    "seen": 1796756681.650056,
+    "ast_hash": "63ccac2960b6181181fe1ceadf719fa1",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/service/DoctorQueueServiceTest.java": {
+    "mtime": 1796734315.375903,
+    "seen": 1796756681.650056,
+    "ast_hash": "aba122a4da05722071c6720859537808",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/service/DoctorRequestServiceTest.java": {
+    "mtime": 1796725947.788776,
+    "seen": 1796756681.650056,
+    "ast_hash": "6b80c242ab62284bf2c83a85e09182fc",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/service/PatientAppointmentServiceTest.java": {
+    "mtime": 1796725947.7900832,
+    "seen": 1796756681.650056,
+    "ast_hash": "aa431eca5266f2db2a92d549d3ef0df3",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/service/PatientRescheduleServiceTest.java": {
+    "mtime": 1796725947.7900832,
+    "seen": 1796756681.650056,
+    "ast_hash": "7ccd1ef4b8f96bc2b7baf95a8c38dd0a",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/service/QueueEventHubTest.java": {
+    "mtime": 1796752579.5878248,
+    "seen": 1796756681.650056,
+    "ast_hash": "bed842f92963a9710567da0a8a5fb5c1",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/booking/service/ReceptionDeskServiceTest.java": {
+    "mtime": 1796725947.7900832,
+    "seen": 1796756681.650056,
+    "ast_hash": "60884d1eac8170926eb7fb9fb9ff29e3",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/clinic/ClinicCatalogIntegrationTest.java": {
+    "mtime": 1796725947.791091,
+    "seen": 1796756681.650056,
+    "ast_hash": "2ea496861c9150f2aa3e9806f6e1db06",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/clinic/StaffDocumentIntegrationTest.java": {
+    "mtime": 1796725947.791091,
+    "seen": 1796756681.650056,
+    "ast_hash": "c6bca3ba0a82658785b9f09432657796",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/clinic/dto/AvatarUrlValidationTest.java": {
+    "mtime": 1796725947.7920904,
+    "seen": 1796756681.650056,
+    "ast_hash": "c18e9d16cc7c396aecf1c5a5c344cdad",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/clinic/service/ClinicCatalogServiceTest.java": {
+    "mtime": 1796725947.7920904,
+    "seen": 1796756681.650056,
+    "ast_hash": "0fd0ced2da2f167c8aaff14e4d175ace",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/clinic/service/StaffDocumentServiceTest.java": {
+    "mtime": 1796725947.7920904,
+    "seen": 1796756681.650056,
+    "ast_hash": "71d250496627566e53b9471ea5a3792b",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/emr/DoctorCoreIntegrationTest.java": {
+    "mtime": 1796753833.2967727,
+    "seen": 1796756681.650056,
+    "ast_hash": "c31c4f509bcd6fc1dddee743cddc0a1d",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/emr/FollowUpReminderIntegrationTest.java": {
+    "mtime": 1796725947.7933035,
+    "seen": 1796756681.650056,
+    "ast_hash": "84db96c594c2c93c64207e7c6a2526b6",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/emr/service/DoctorEmrServiceTest.java": {
+    "mtime": 1796734315.4243968,
+    "seen": 1796756681.650056,
+    "ast_hash": "bb18d498777b831085170afc66b03d8a",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/emr/service/EmrServiceTest.java": {
+    "mtime": 1796725947.7933035,
+    "seen": 1796756681.650056,
+    "ast_hash": "a51d75f0b858438f71a52677ff6496b7",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/emr/service/FollowUpReminderServiceTest.java": {
+    "mtime": 1796725947.7933035,
+    "seen": 1796756681.650056,
+    "ast_hash": "1af0f17e10a10b4acc4080da70fbdebc",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/notification/service/NotificationServiceTest.java": {
+    "mtime": 1796725947.7946582,
+    "seen": 1796756681.650056,
+    "ast_hash": "b64ebb33981174ae47f55761a9d567a4",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/patient/PatientAreaIntegrationTest.java": {
+    "mtime": 1796725947.7946582,
+    "seen": 1796756681.650056,
+    "ast_hash": "749061ece8e2fd04d6cd90a6e5256385",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/patient/service/PatientServiceTest.java": {
+    "mtime": 1796725947.7955709,
+    "seen": 1796756681.650056,
+    "ast_hash": "6303898449c537f455f57be7a5eb96ed",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/pharmacy/service/DoctorPrescriptionServiceTest.java": {
+    "mtime": 1796734315.4028256,
+    "seen": 1796756681.650056,
+    "ast_hash": "7274df204c0bd8166ca967732f6e3803",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/pharmacy/service/PharmacyServiceTest.java": {
+    "mtime": 1796725947.7955709,
+    "seen": 1796756681.650056,
+    "ast_hash": "3badc168de6ece1296944bfb7e3c20e4",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/pharmacy/service/PrescriptionServiceTest.java": {
+    "mtime": 1796725947.7964504,
+    "seen": 1796756681.650056,
+    "ast_hash": "096b0a9d7ad036d030b3425578c8acc4",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/schedule/service/WorkScheduleServiceTest.java": {
+    "mtime": 1796725947.7969763,
+    "seen": 1796756681.650056,
+    "ast_hash": "d652ecc3b57f63bf06212ae511e8bfef",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/storage/service/StorageServiceTest.java": {
+    "mtime": 1796725947.7971778,
+    "seen": 1796756681.650056,
+    "ast_hash": "e5be517c8f5e1e255bc13d1c5b4fb1a5",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/storage/web/FileControllerTest.java": {
+    "mtime": 1796725947.7977016,
+    "seen": 1796756681.650056,
+    "ast_hash": "2fa566edd6b4d94593cf044ed18590d3",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/support/SupportChatIntegrationTest.java": {
+    "mtime": 1796725947.7987027,
+    "seen": 1796756681.650056,
+    "ast_hash": "437772db3f2182e9193b3391bc11ca34",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/support/SupportChatStreamIntegrationTest.java": {
+    "mtime": 1796725947.7987027,
+    "seen": 1796756681.650056,
+    "ast_hash": "bf974f61923ae1613dee1b042bff9947",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/support/service/SupportChatServiceTest.java": {
+    "mtime": 1796725947.7987027,
+    "seen": 1796756681.650056,
+    "ast_hash": "c9855781e947d5f4e4c805b1817437df",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/support/service/SupportEventHubTest.java": {
+    "mtime": 1796725947.7987027,
+    "seen": 1796756681.650056,
+    "ast_hash": "6f061e4982b5c790646341d6b26467eb",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/support/service/VisitorRateLimiterTest.java": {
+    "mtime": 1796725947.7997165,
+    "seen": 1796756681.650056,
+    "ast_hash": "7e041436a3f655110e05b73a219a7417",
+    "semantic_hash": ""
+  },
+  "backend/src/test/java/vn/medischedule/support/web/SupportCustomerIdentityTest.java": {
+    "mtime": 1796725947.7997165,
+    "seen": 1796756681.650056,
+    "ast_hash": "a4e3dacc2289f79fd176692fe25bdb6e",
+    "semantic_hash": ""
+  },
+  "docker-compose.yml": {
+    "mtime": 1796725947.7997165,
+    "seen": 1796756681.650056,
+    "ast_hash": "ec4fddeb6bdaaa97d9494d236590d910",
+    "semantic_hash": ""
+  },
+  "infra/postgres/init.sql": {
+    "mtime": 1796725947.8262398,
+    "seen": 1796756681.650056,
+    "ast_hash": "b4e05924b02143c5e570bd2560ab73ae",
+    "semantic_hash": ""
+  },
+  "scripts/ai_eval.py": {
+    "mtime": 1796725947.8262398,
+    "seen": 1796756681.650056,
+    "ast_hash": "e2915aa575a4a8d9c77096fc79b24aaa",
+    "semantic_hash": ""
+  },
+  "scripts/check-changes.sh": {
+    "mtime": 1796725947.8262398,
+    "seen": 1796756681.650056,
+    "ast_hash": "c5f1a903ead6f5012d4766d66ddee1e2",
+    "semantic_hash": ""
+  },
+  "scripts/export_seed.py": {
+    "mtime": 1796754395.1209643,
+    "seen": 1796756681.650056,
+    "ast_hash": "bf2dc4b36c441bd0522232911b4e5bb1",
+    "semantic_hash": ""
+  },
+  "scripts/git-hooks/pre-commit": {
+    "mtime": 1796725947.8275638,
+    "seen": 1796756681.650056,
+    "ast_hash": "d41b65034a1f549a4b9e8fcf557c862a",
+    "semantic_hash": ""
+  },
+  "scripts/run-backend.ps1": {
+    "mtime": 1796725947.828683,
+    "seen": 1796756681.650056,
+    "ast_hash": "f4ae4459d413fdd2e4f7458cd1a0e778",
+    "semantic_hash": ""
+  },
+  "web/package.json": {
+    "mtime": 1796725947.8296897,
+    "seen": 1796756681.650056,
+    "ast_hash": "335eb5d3d8195b3a98f3fc42f6b380e1",
+    "semantic_hash": ""
+  },
+  "web/src/app/guards.tsx": {
+    "mtime": 1796725947.8307593,
+    "seen": 1796756681.650056,
+    "ast_hash": "70f38000d1d0285a9885edd89c169978",
+    "semantic_hash": ""
+  },
+  "web/src/app/main.tsx": {
+    "mtime": 1796725947.8307593,
+    "seen": 1796756681.650056,
+    "ast_hash": "069da30b67e047187d1509b6b2c06b79",
+    "semantic_hash": ""
+  },
+  "web/src/app/providers.tsx": {
+    "mtime": 1796725947.8307593,
+    "seen": 1796756681.650056,
+    "ast_hash": "5529c845225c6fc0c7c7719b19f787c5",
+    "semantic_hash": ""
+  },
+  "web/src/app/router.tsx": {
+    "mtime": 1796732164.293373,
+    "seen": 1796756681.650056,
+    "ast_hash": "457136d2006603148cfe11f0b015c5db",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/AdminRoutes.tsx": {
+    "mtime": 1796732164.3277264,
+    "seen": 1796756681.650056,
+    "ast_hash": "ac8c424c086a193e25a7d04574592161",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/admin.css": {
+    "mtime": 1796725947.831763,
+    "seen": 1796756681.650056,
+    "ast_hash": "3aee69429ce61f15ad76a462c59476f2",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/booking/BookingCreateDialog.tsx": {
+    "mtime": 1796725947.8325403,
+    "seen": 1796756681.650056,
+    "ast_hash": "c2b6b2316c30130994c3084777e29abc",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/booking/BookingPage.tsx": {
+    "mtime": 1796725947.832916,
+    "seen": 1796756681.650056,
+    "ast_hash": "3c29d300d399c9e6343b2e97f1d5170e",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/booking/api.ts": {
+    "mtime": 1796725947.832916,
+    "seen": 1796756681.650056,
+    "ast_hash": "5c70d1442199c498c05fd85c47284302",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/followup/FollowUpPage.tsx": {
+    "mtime": 1796725947.8334422,
+    "seen": 1796756681.650056,
+    "ast_hash": "511eb490990bf1928b255c14efe82d70",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/followup/api.ts": {
+    "mtime": 1796725947.8338034,
+    "seen": 1796756681.650056,
+    "ast_hash": "9439c41cfbb432a43352ffb24513032f",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/followup/followup.css": {
+    "mtime": 1796725947.8338034,
+    "seen": 1796756681.650056,
+    "ast_hash": "034c14ca06bb56e112930d106ae7c71a",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/homepage/HomepageSettingsPage.tsx": {
+    "mtime": 1796725947.8343298,
+    "seen": 1796756681.650056,
+    "ast_hash": "0734ffe844170ece2e502620b86d09d1",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/index.ts": {
+    "mtime": 1796725947.8347113,
+    "seen": 1796756681.650056,
+    "ast_hash": "be223fb6cab2c6595bf795ee9833ca84",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/layout/AdminLayout.tsx": {
+    "mtime": 1796725947.8347113,
+    "seen": 1796756681.650056,
+    "ast_hash": "0e1bdd0cc4051ddae7a840f90bf25c52",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/pharmacy/PharmacyPage.tsx": {
+    "mtime": 1796725947.8347113,
+    "seen": 1796756681.650056,
+    "ast_hash": "f7e322770d4250d359a15314c5c1cf50",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/pharmacy/api.ts": {
+    "mtime": 1796725947.8358905,
+    "seen": 1796756681.650056,
+    "ast_hash": "bacb08d712a4bf17e08e6b76b7748e15",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/pharmacy/pharmacy.css": {
+    "mtime": 1796725947.8358905,
+    "seen": 1796756681.650056,
+    "ast_hash": "c78fe5438cd1dc52510d5571fa62250e",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/placeholder/ComingSoonPage.tsx": {
+    "mtime": 1796725947.8358905,
+    "seen": 1796756681.650056,
+    "ast_hash": "c7389b0b2b908edbd02f46c74f8aff49",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/pricing/PriceListPage.tsx": {
+    "mtime": 1796725947.8358905,
+    "seen": 1796756681.650056,
+    "ast_hash": "8e74c5337797ef9710f910678a961ae2",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/pricing/SpecialtyFeeTab.tsx": {
+    "mtime": 1796725947.837008,
+    "seen": 1796756681.650056,
+    "ast_hash": "8d1c93dade50a143097c716cc28edcf7",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/pricing/api.ts": {
+    "mtime": 1796725947.837008,
+    "seen": 1796756681.650056,
+    "ast_hash": "e0df6b114ccb1b792b151418edc858ff",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/CheckInDialog.tsx": {
+    "mtime": 1796725947.837008,
+    "seen": 1796756681.650056,
+    "ast_hash": "5e87d360b32d866fe7c35ef7f6a93983",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/ClinicQueueTab.tsx": {
+    "mtime": 1796725947.837008,
+    "seen": 1796756681.650056,
+    "ast_hash": "788d00d50754dc1af907f99ab88a7d64",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/DoctorRequestsTab.tsx": {
+    "mtime": 1796725947.8381326,
+    "seen": 1796756681.650056,
+    "ast_hash": "dc25feacff15c47da98dd82f13adbc04",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/PatientFormFields.tsx": {
+    "mtime": 1796725947.8381326,
+    "seen": 1796756681.650056,
+    "ast_hash": "4cecfa898e60c80d43f4300e4bee3b71",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/PatientQuickModal.tsx": {
+    "mtime": 1796725947.8381326,
+    "seen": 1796756681.650056,
+    "ast_hash": "96704dbeab76a966cc169e4a32753593",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/ReassignDoctorDialog.tsx": {
+    "mtime": 1796725947.8381326,
+    "seen": 1796756681.650056,
+    "ast_hash": "4939973fb85d4c7f66becbe9692413c6",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/ReceptionPage.tsx": {
+    "mtime": 1796725947.8392024,
+    "seen": 1796756681.650056,
+    "ast_hash": "4f9b3e920cc91b50f62dc78b0eda9f7d",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/ScheduleRequestDialog.tsx": {
+    "mtime": 1796725947.8392024,
+    "seen": 1796756681.650056,
+    "ast_hash": "a55dc8f968b2d9eb4bb9b9617a9774c9",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/TodayCheckInTab.tsx": {
+    "mtime": 1796725947.8392024,
+    "seen": 1796756681.650056,
+    "ast_hash": "b86d76bc2208870bb0375d9329788d20",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/WalkInDialog.tsx": {
+    "mtime": 1796725947.8392024,
+    "seen": 1796756681.650056,
+    "ast_hash": "d9ee0745b95db5af48a90f6196766c6f",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/api.ts": {
+    "mtime": 1796725947.8392024,
+    "seen": 1796756681.650056,
+    "ast_hash": "2bd6355d1824956c01ed4087615c78c7",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/reception/reception.css": {
+    "mtime": 1796725947.8403702,
+    "seen": 1796756681.650056,
+    "ast_hash": "2383525fb6e21c911f385da9ea7972e8",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/specialty/SpecialtyPage.tsx": {
+    "mtime": 1796725947.8403702,
+    "seen": 1796756681.650056,
+    "ast_hash": "fdab5100eab52074dd0fd5b8702eb15f",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/specialty/api.ts": {
+    "mtime": 1796725947.8403702,
+    "seen": 1796756681.650056,
+    "ast_hash": "4b7f2df0e45ffa957b4d9ad9ba105eb0",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/staff/PatientProfileDialog.tsx": {
+    "mtime": 1796725947.8414812,
+    "seen": 1796756681.650056,
+    "ast_hash": "b65f6292cf318feb8452b66a56655a04",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/staff/StaffDocumentsSection.tsx": {
+    "mtime": 1796725947.8414812,
+    "seen": 1796756681.650056,
+    "ast_hash": "f958dbe8cd9d5ee0b403a85ee6e97477",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/staff/StaffPage.tsx": {
+    "mtime": 1796725947.8414812,
+    "seen": 1796756681.650056,
+    "ast_hash": "e6181ad920c500fef04bb1499f16a718",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/staff/StaffProfileDialog.tsx": {
+    "mtime": 1796725947.8414812,
+    "seen": 1796756681.650056,
+    "ast_hash": "2431b8091def88a9e927baf0c6e77ca9",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/staff/StaffProfileHeader.tsx": {
+    "mtime": 1796725947.8425071,
+    "seen": 1796756681.650056,
+    "ast_hash": "943afcca5b17d295ed6486790d7d5489",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/staff/api.ts": {
+    "mtime": 1796725947.8425071,
+    "seen": 1796756681.650056,
+    "ast_hash": "a2c8b706bd6cc54742bc3c63eba509a4",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/staff/profileShared.tsx": {
+    "mtime": 1796725947.8425071,
+    "seen": 1796756681.650056,
+    "ast_hash": "293188671b45bfd2c2e60a07c6992b86",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/workshift/WorkSchedulePage.tsx": {
+    "mtime": 1796725947.8425071,
+    "seen": 1796756681.650056,
+    "ast_hash": "a38c92e88d6879563c4c3c4cdc1d4c0c",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/workshift/WorkShiftPage.tsx": {
+    "mtime": 1796725947.8425071,
+    "seen": 1796756681.650056,
+    "ast_hash": "9a6190835ab65e70b2be790e1e6badcd",
+    "semantic_hash": ""
+  },
+  "web/src/features/admin/workshift/api.ts": {
+    "mtime": 1796725947.843911,
+    "seen": 1796756681.650056,
+    "ast_hash": "f4fc3840390f45d6f6fa0f5c906900a5",
+    "semantic_hash": ""
+  },
+  "web/src/features/auth/api.ts": {
+    "mtime": 1796725947.843911,
+    "seen": 1796756681.650056,
+    "ast_hash": "95c631835f950879a0e5f5c3fc59b0ac",
+    "semantic_hash": ""
+  },
+  "web/src/features/auth/components/RegisterDialog.tsx": {
+    "mtime": 1796725947.843911,
+    "seen": 1796756681.650056,
+    "ast_hash": "72e59c2c6957ae5b23c57af9336ca139",
+    "semantic_hash": ""
+  },
+  "web/src/features/auth/index.ts": {
+    "mtime": 1796725947.843911,
+    "seen": 1796756681.650056,
+    "ast_hash": "c2556c11464e0a7a7f189b9afedb07b5",
+    "semantic_hash": ""
+  },
+  "web/src/features/auth/pages/LoginPage.tsx": {
+    "mtime": 1796725947.845013,
+    "seen": 1796756681.650056,
+    "ast_hash": "2919ad60c0c668514d16eb55600ec38f",
+    "semantic_hash": ""
+  },
+  "web/src/features/auth/roles.ts": {
+    "mtime": 1796725947.845013,
+    "seen": 1796756681.650056,
+    "ast_hash": "84a95b152dafa3832660c30d5067dbc2",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/DoctorRoutes.tsx": {
+    "mtime": 1796732143.6790137,
+    "seen": 1796756681.650056,
+    "ast_hash": "dbd2778291217da612cc9193260f4ec4",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/api.ts": {
+    "mtime": 1796734052.1182477,
+    "seen": 1796756681.650056,
+    "ast_hash": "9221442a5495dc508995044c7c87f15d",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/components/CarePlanModal.tsx": {
+    "mtime": 1796731928.5798047,
+    "seen": 1796756681.650056,
+    "ast_hash": "ed96ef26e80ebc55fb8daf584eb50908",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/components/LabOrdersPanel.tsx": {
+    "mtime": 1796731998.5310407,
+    "seen": 1796756681.650056,
+    "ast_hash": "0e2afcdab14ad840203ba366b5aaf7be",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/components/PrescriptionPanel.tsx": {
+    "mtime": 1796752888.0762298,
+    "seen": 1796756681.650056,
+    "ast_hash": "fcb895c179f136e181cdf97723a637c6",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/components/RecordTranscriptModal.tsx": {
+    "mtime": 1796731928.596621,
+    "seen": 1796756681.650056,
+    "ast_hash": "65b21e6a376d4a4edc4f2735c0a7ccaf",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/components/TransferModal.tsx": {
+    "mtime": 1796731928.5537703,
+    "seen": 1796756681.650056,
+    "ast_hash": "a8e201835ef2ad7afc01bc96158893e5",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/doctor.css": {
+    "mtime": 1796754371.9337628,
+    "seen": 1796756681.650056,
+    "ast_hash": "18286eeb4b016dfb596e6e43ff6a209d",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/icd10.ts": {
+    "mtime": 1796731864.552397,
+    "seen": 1796756681.650056,
+    "ast_hash": "4fd261fa3e96a3efbe05756700415439",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/index.ts": {
+    "mtime": 1796732143.6951227,
+    "seen": 1796756681.650056,
+    "ast_hash": "08b69b4e55b8183ea9acf34890b540f3",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/layout/DoctorLayout.tsx": {
+    "mtime": 1796754371.9313602,
+    "seen": 1796756681.650056,
+    "ast_hash": "730be3bbdcaa7688a636ec04bdc48ac1",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/pages/EmrLookupPage.tsx": {
+    "mtime": 1796732143.6384468,
+    "seen": 1796756681.650056,
+    "ast_hash": "7915a5a99b13e0babb6bf16f24df7fba",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/pages/QueueDisplayPage.tsx": {
+    "mtime": 1796734052.249204,
+    "seen": 1796756681.650056,
+    "ast_hash": "02206a02de6b88f74ab0c17583dda4d5",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/pages/QueuePage.tsx": {
+    "mtime": 1796752551.262853,
+    "seen": 1796756681.650056,
+    "ast_hash": "efb3abfc3bdf5dd9f91b6f3447187420",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/pages/SubstitutionsPage.tsx": {
+    "mtime": 1796734052.227397,
+    "seen": 1796756681.650056,
+    "ast_hash": "ff737f75273012ada1d31b3a82543641",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/pages/VisitPage.tsx": {
+    "mtime": 1796752888.1103551,
+    "seen": 1796756681.650056,
+    "ast_hash": "d1c17ddd554697dbdeb935952c81728e",
+    "semantic_hash": ""
+  },
+  "web/src/features/doctor/prescriptionSafety.ts": {
+    "mtime": 1796734052.0939236,
+    "seen": 1796756681.650056,
+    "ast_hash": "c593918dd49f345ef86e719f78734935",
+    "semantic_hash": ""
+  },
+  "web/src/features/home/HomePage.tsx": {
+    "mtime": 1796732164.3112106,
+    "seen": 1796756681.650056,
+    "ast_hash": "cdd87aff1f5eb1f8e714c167218e368d",
+    "semantic_hash": ""
+  },
+  "web/src/features/home/UserMenu.tsx": {
+    "mtime": 1796725947.845013,
+    "seen": 1796756681.650056,
+    "ast_hash": "9f72fadb6707426d98279f91abc1b74a",
+    "semantic_hash": ""
+  },
+  "web/src/features/home/index.ts": {
+    "mtime": 1796725947.845013,
+    "seen": 1796756681.650056,
+    "ast_hash": "d18b2cc12c180b76d0bdc458864318b5",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/LandingLayout.tsx": {
+    "mtime": 1796725947.8464687,
+    "seen": 1796756681.650056,
+    "ast_hash": "88ad472e0a3cb89d3076986f8971e66c",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/api.ts": {
+    "mtime": 1796725947.8464687,
+    "seen": 1796756681.650056,
+    "ast_hash": "0587a9dac8f6f867be85c5010dd30990",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/bookingPrefill.ts": {
+    "mtime": 1796725947.8464687,
+    "seen": 1796756681.650056,
+    "ast_hash": "52473dc57cc4a64ad733090ef472a15d",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/components/BookingPickers.tsx": {
+    "mtime": 1796725947.8464687,
+    "seen": 1796756681.650056,
+    "ast_hash": "b63fe635c39c598a7d8ebf7c36c5b44c",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/components/BookingWidget.tsx": {
+    "mtime": 1796725947.8477468,
+    "seen": 1796756681.650056,
+    "ast_hash": "01ca0e38707947c18a8ef43fa2e95bda",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/components/DoctorProfileDialog.tsx": {
+    "mtime": 1796725947.848755,
+    "seen": 1796756681.650056,
+    "ast_hash": "fb6a9ff4c1c74e3daa16ab27ab4224de",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/components/DoctorRequestDialog.tsx": {
+    "mtime": 1796725947.848755,
+    "seen": 1796756681.650056,
+    "ast_hash": "dc5496ccc06a437be17cd123bff6b522",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/components/FeatureIcon.tsx": {
+    "mtime": 1796725947.848755,
+    "seen": 1796756681.650056,
+    "ast_hash": "895cdb77e199c16fc97d322114a6475a",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/components/SiteNav.tsx": {
+    "mtime": 1796725947.848755,
+    "seen": 1796756681.650056,
+    "ast_hash": "dda6d2beaa70640ba489945090da6a52",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/components/TopDoctors.tsx": {
+    "mtime": 1796725947.8500397,
+    "seen": 1796756681.650056,
+    "ast_hash": "e34fb5869dcd129da41cd5c171f3c5b2",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/components/booking-pickers.css": {
+    "mtime": 1796725947.8500397,
+    "seen": 1796756681.650056,
+    "ast_hash": "33a87f1d91af5194f34cbb2115646966",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/components/site-nav.css": {
+    "mtime": 1796725947.8500397,
+    "seen": 1796756681.650056,
+    "ast_hash": "e246a2f9d265415f9e9d1c066ead3eef",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/index.ts": {
+    "mtime": 1796725947.8500397,
+    "seen": 1796756681.650056,
+    "ast_hash": "eaf7365d0079890ea07ec25aa496267d",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/landing.css": {
+    "mtime": 1796725947.8513112,
+    "seen": 1796756681.650056,
+    "ast_hash": "3d58e584d275843d570fc3693df02d7a",
+    "semantic_hash": ""
+  },
+  "web/src/features/landing/useDesignationFee.ts": {
+    "mtime": 1796725947.8513112,
+    "seen": 1796756681.650056,
+    "ast_hash": "70e188081ee103589cd2390c51919547",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/PatientRoutes.tsx": {
+    "mtime": 1796725947.8518367,
+    "seen": 1796756681.650056,
+    "ast_hash": "697711cf5c03cfef98b743c6e09b003b",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/api.ts": {
+    "mtime": 1796725947.8518367,
+    "seen": 1796756681.650056,
+    "ast_hash": "ee2c519b4b2c87ed935888efaab7e55d",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/components/AppointmentCard.tsx": {
+    "mtime": 1796725947.8518367,
+    "seen": 1796756681.650056,
+    "ast_hash": "c1ffaec6d02a7cb792c29482677cfbb0",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/components/CancelDialog.tsx": {
+    "mtime": 1796725947.8528013,
+    "seen": 1796756681.650056,
+    "ast_hash": "507d05f41492b87f5e50d99be6b0c9e2",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/components/NotificationBell.tsx": {
+    "mtime": 1796725947.8532498,
+    "seen": 1796756681.650056,
+    "ast_hash": "b29499e92c59ddc3fbcaa557354a4a22",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/components/RecordSummaryTabs.tsx": {
+    "mtime": 1796725947.8532498,
+    "seen": 1796756681.650056,
+    "ast_hash": "3c13f447e12765d47454f738988f7242",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/components/RescheduleDialog.tsx": {
+    "mtime": 1796725947.8532498,
+    "seen": 1796756681.650056,
+    "ast_hash": "3f62bc2e89272a05078d7140c0b28d7c",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/components/ReviewDialog.tsx": {
+    "mtime": 1796725947.8532498,
+    "seen": 1796756681.650056,
+    "ast_hash": "ea4761d0cebb6299053fec9339ef8c22",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/components/notification-bell.css": {
+    "mtime": 1796725947.854332,
+    "seen": 1796756681.650056,
+    "ast_hash": "da96442599d5c3dfafad741d617b7fb5",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/index.ts": {
+    "mtime": 1796725947.854332,
+    "seen": 1796756681.650056,
+    "ast_hash": "052c5c2ca04da69f3ddca469f587e20a",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/labels.ts": {
+    "mtime": 1796725947.8548615,
+    "seen": 1796756681.650056,
+    "ast_hash": "b6d9586e6fd3dcd43109bb6d05059fd5",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/layout/PatientLayout.tsx": {
+    "mtime": 1796725947.8548615,
+    "seen": 1796756681.650056,
+    "ast_hash": "4e707ed1d650e33f5f06c9a1910cf216",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/notifications.ts": {
+    "mtime": 1796725947.8548615,
+    "seen": 1796756681.650056,
+    "ast_hash": "7687a4c945e4d750ccdf71305ba105d9",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/pages/HistoryPage.tsx": {
+    "mtime": 1796725947.8558953,
+    "seen": 1796756681.650056,
+    "ast_hash": "fbbf0206412fa0bce96d24009792dd7e",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/pages/MedicalProfilePage.tsx": {
+    "mtime": 1796725947.8569043,
+    "seen": 1796756681.650056,
+    "ast_hash": "b8d25a05924a4fbe15d9510f51a42e9e",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/pages/MyAppointmentsPage.tsx": {
+    "mtime": 1796725947.8569043,
+    "seen": 1796756681.650056,
+    "ast_hash": "4c632975d5d51980d26a30fdcdfc01b9",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/pages/RecordPage.tsx": {
+    "mtime": 1796725947.8569043,
+    "seen": 1796756681.650056,
+    "ast_hash": "eb87acbdb9fc9efdf39e754665c1c6a4",
+    "semantic_hash": ""
+  },
+  "web/src/features/patient/patient.css": {
+    "mtime": 1796725947.857892,
+    "seen": 1796756681.650056,
+    "ast_hash": "17f04abef52eff12e65ad2bf25f277ae",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/AiChatWidget.tsx": {
+    "mtime": 1796725947.857892,
+    "seen": 1796756681.650056,
+    "ast_hash": "d134326486476b379aef8911aa08dc19",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/Composer.tsx": {
+    "mtime": 1796725947.857892,
+    "seen": 1796756681.650056,
+    "ast_hash": "8889f060e796105b9d6da22cc4800c22",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/CustomerChatWidget.tsx": {
+    "mtime": 1796725947.858674,
+    "seen": 1796756681.650056,
+    "ast_hash": "9fe14bd7573d2f9cfbdc8e36f3b9dfdf",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/MessageBubble.tsx": {
+    "mtime": 1796725947.858674,
+    "seen": 1796756681.650056,
+    "ast_hash": "be0c43c8acf1cd7898bc86371ba694a1",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/admin/Avatar.tsx": {
+    "mtime": 1796725947.858674,
+    "seen": 1796756681.650056,
+    "ast_hash": "87081720af08f2fb6013a3e0dc99d225",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/admin/ChatThread.tsx": {
+    "mtime": 1796725947.8596468,
+    "seen": 1796756681.650056,
+    "ast_hash": "e3a82fbeeb7d9157c75225ec10feb45b",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/admin/ConversationList.tsx": {
+    "mtime": 1796725947.8596468,
+    "seen": 1796756681.650056,
+    "ast_hash": "e206d3b6e5595ad95d3441d865d064dd",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/admin/StaffChatWidget.tsx": {
+    "mtime": 1796725947.8596468,
+    "seen": 1796756681.650056,
+    "ast_hash": "0773d2ec3d049a457647eefdcf90bfcc",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/admin/SupportPage.tsx": {
+    "mtime": 1796725947.8596468,
+    "seen": 1796756681.650056,
+    "ast_hash": "fdef419791276649f147aa738aeed574",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/admin/useSupportStream.ts": {
+    "mtime": 1796725947.8606908,
+    "seen": 1796756681.650056,
+    "ast_hash": "916b25b3cdaab8c4736d021a3ce0e837",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/api.ts": {
+    "mtime": 1796725947.8606908,
+    "seen": 1796756681.650056,
+    "ast_hash": "955fadf5d1d05f2a0437149116ab919e",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/index.ts": {
+    "mtime": 1796725947.8606908,
+    "seen": 1796756681.650056,
+    "ast_hash": "b6a2a77bd2375b6f14c6c8f3e582cf5a",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/support.css": {
+    "mtime": 1796725947.8606908,
+    "seen": 1796756681.650056,
+    "ast_hash": "d3d0bb22673a1fb6da869256caf4a37a",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/useExclusivePanel.ts": {
+    "mtime": 1796725947.8606908,
+    "seen": 1796756681.650056,
+    "ast_hash": "5ba9001c05fc52ec3fb8469f072bf53f",
+    "semantic_hash": ""
+  },
+  "web/src/features/support/visitor.ts": {
+    "mtime": 1796725947.8618002,
+    "seen": 1796756681.650056,
+    "ast_hash": "e7ae57213a8d9b1a0015b1d5486a2a37",
+    "semantic_hash": ""
+  },
+  "web/src/shared/api/files.ts": {
+    "mtime": 1796725947.8623078,
+    "seen": 1796756681.650056,
+    "ast_hash": "787cc285863d1d00d9df28d492fc5c20",
+    "semantic_hash": ""
+  },
+  "web/src/shared/api/http.ts": {
+    "mtime": 1796725947.8623078,
+    "seen": 1796756681.650056,
+    "ast_hash": "ac156dd8e9d03259e4eb91ded70cc36d",
+    "semantic_hash": ""
+  },
+  "web/src/shared/api/sse.ts": {
+    "mtime": 1796725947.8623078,
+    "seen": 1796756681.650056,
+    "ast_hash": "09635850a9cf5bb36e69bff8c4382a22",
+    "semantic_hash": ""
+  },
+  "web/src/shared/theme/base.css": {
+    "mtime": 1796725947.8631291,
+    "seen": 1796756681.650056,
+    "ast_hash": "7b138d1153d6b81c5c4a56bb673dfe3f",
+    "semantic_hash": ""
+  },
+  "web/src/shared/theme/theme.ts": {
+    "mtime": 1796725947.8631291,
+    "seen": 1796756681.650056,
+    "ast_hash": "8e8951861a11e133f17bd6cc8a090e4a",
+    "semantic_hash": ""
+  },
+  "web/src/shared/ui/AvatarField.tsx": {
+    "mtime": 1796725947.8631291,
+    "seen": 1796756681.650056,
+    "ast_hash": "033fb4f1911b40cdef2b2f6e5f13482d",
+    "semantic_hash": ""
+  },
+  "web/src/shared/ui/ImageField.tsx": {
+    "mtime": 1796725947.8639638,
+    "seen": 1796756681.650056,
+    "ast_hash": "aa2983b3d2a4a033968fc3414c315082",
+    "semantic_hash": ""
+  },
+  "web/src/shared/ui/Reveal.tsx": {
+    "mtime": 1796725947.8639638,
+    "seen": 1796756681.650056,
+    "ast_hash": "84ac2d15baa4167333ee1f2813886e9d",
+    "semantic_hash": ""
+  },
+  "web/src/shared/ui/TrendChart.tsx": {
+    "mtime": 1796725947.8639638,
+    "seen": 1796756681.650056,
+    "ast_hash": "534b4698126b8f54a3ccf1c44015b964",
+    "semantic_hash": ""
+  },
+  "web/tsconfig.json": {
+    "mtime": 1796725947.8639638,
+    "seen": 1796756681.650056,
+    "ast_hash": "fc08060f28fc04cfa38d61bc3be11710",
+    "semantic_hash": ""
+  },
+  "web/vite.config.ts": {
+    "mtime": 1796725947.8649857,
+    "seen": 1796756681.650056,
+    "ast_hash": "c634707609efdf3ca3dc0d2d705d91f9",
+    "semantic_hash": ""
+  },
+  ".claude/CODING-GUIDELINES.md": {
+    "mtime": 1796725947.6291113,
+    "seen": 1796756681.650056,
+    "ast_hash": "852d3e9ac03b749c77ae7043db0722c9",
+    "semantic_hash": ""
+  },
+  ".claude/COMSTYLE.md": {
+    "mtime": 1796725947.6291113,
+    "seen": 1796756681.650582,
+    "ast_hash": "7a16133fc494846206e92d4fb06965ee",
+    "semantic_hash": ""
+  },
+  ".claude/HARD-STOPS.md": {
+    "mtime": 1796725947.629894,
+    "seen": 1796756681.650582,
+    "ast_hash": "e6a411ed1eafb78af53855af5d4d026e",
+    "semantic_hash": ""
+  },
+  ".claude/LESSONS.md": {
+    "mtime": 1796725947.629894,
+    "seen": 1796756681.650582,
+    "ast_hash": "3583b6eb712ff9e8721c7c881d288d22",
+    "semantic_hash": ""
+  },
+  ".claude/ORCHESTRATION.md": {
+    "mtime": 1796725947.629894,
+    "seen": 1796756681.650582,
+    "ast_hash": "24e132ca6985d3b4f9c908e6c9c9d195",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/README.md": {
+    "mtime": 1796725947.6306775,
+    "seen": 1796756681.650582,
+    "ast_hash": "dfe8dad2654a0cbbe7d4851bc9e94387",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/architecture.md": {
+    "mtime": 1796725947.6306775,
+    "seen": 1796756681.650582,
+    "ast_hash": "e33636ca7b9460485cf3f607801148bb",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/auth.md": {
+    "mtime": 1796725947.6306775,
+    "seen": 1796756681.650582,
+    "ast_hash": "ce57d401176e7adb46a62989d8278187",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/conventions.md": {
+    "mtime": 1796725947.6306775,
+    "seen": 1796756681.650582,
+    "ast_hash": "608e3fdf26de39046e160f5acc804aa2",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/environment.md": {
+    "mtime": 1796725947.6316848,
+    "seen": 1796756681.650582,
+    "ast_hash": "905d9c6d241be8c30d7b8ecf388ddecf",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/frontend-state.md": {
+    "mtime": 1796725947.6316848,
+    "seen": 1796756681.650582,
+    "ast_hash": "30ae6136b1497e35d622a85d05da426f",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/kdd.md": {
+    "mtime": 1796725947.6316848,
+    "seen": 1796756681.650582,
+    "ast_hash": "49ecc220c3c373b662bab80f3c7eba47",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/orchestration-3tier.md": {
+    "mtime": 1796725947.6316848,
+    "seen": 1796756681.650582,
+    "ast_hash": "c38af3930515b3c56d9518f753853622",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/qa-process.md": {
+    "mtime": 1796725947.6330054,
+    "seen": 1796756681.650582,
+    "ast_hash": "daafbeeb5918d2616b5db62bd4112b70",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/stack-and-commands.md": {
+    "mtime": 1796725947.6330054,
+    "seen": 1796756681.650582,
+    "ast_hash": "f2974c95eaed9fce95f4cce34b1c8b07",
+    "semantic_hash": ""
+  },
+  ".claude/PROJECT/testing.md": {
+    "mtime": 1796725947.6330054,
+    "seen": 1796756681.650582,
+    "ast_hash": "e10ebf240e043b6a7e822d40bc5dfefa",
+    "semantic_hash": ""
+  },
+  ".claude/README.md": {
+    "mtime": 1796725947.6330054,
+    "seen": 1796756681.650582,
+    "ast_hash": "07047646eca170a8cbfc4be04c8110ef",
+    "semantic_hash": ""
+  },
+  ".claude/WORKFLOW.md": {
+    "mtime": 1796725947.6330054,
+    "seen": 1796756681.650582,
+    "ast_hash": "df33b433ffc92202eb0a7283036facf8",
+    "semantic_hash": ""
+  },
+  ".claude/agents/code-reviewer.md": {
+    "mtime": 1796725947.6341205,
+    "seen": 1796756681.650582,
+    "ast_hash": "b69bc1f572cd32483462a7e2869dc49e",
+    "semantic_hash": ""
+  },
+  ".claude/agents/qa-writer.md": {
+    "mtime": 1796725947.6341205,
+    "seen": 1796756681.650582,
+    "ast_hash": "a87d31c24f7e9c800e5827a34ef7c7fa",
+    "semantic_hash": ""
+  },
+  ".claude/scripts/README.md": {
+    "mtime": 1796725947.6341205,
+    "seen": 1796756681.650582,
+    "ast_hash": "058132e527287c02f8f461722fd58523",
+    "semantic_hash": ""
+  },
+  ".claude/skills/README.md": {
+    "mtime": 1796725947.6379035,
+    "seen": 1796756681.650582,
+    "ast_hash": "e97af44b95c3b5d44fa1eaee521bbcbc",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/api-designer/SKILL.md": {
+    "mtime": 1796725947.6379035,
+    "seen": 1796756681.650582,
+    "ast_hash": "1d8b175321aac0d886844e7c2dd07277",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/api-designer/references/error-handling.md": {
+    "mtime": 1796725947.639113,
+    "seen": 1796756681.650582,
+    "ast_hash": "86e3446157d3647891bbb9c6fab73fca",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/api-designer/references/openapi.md": {
+    "mtime": 1796725947.639113,
+    "seen": 1796756681.650582,
+    "ast_hash": "23e1a99b32d553478b88b469258d266e",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/api-designer/references/pagination.md": {
+    "mtime": 1796725947.639113,
+    "seen": 1796756681.650582,
+    "ast_hash": "0306089fb32f7a2308d2717f716215ba",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/api-designer/references/rest-patterns.md": {
+    "mtime": 1796725947.6399527,
+    "seen": 1796756681.650582,
+    "ast_hash": "25b8a95448891a91324b684dc237c085",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/api-designer/references/versioning.md": {
+    "mtime": 1796725947.6399527,
+    "seen": 1796756681.650582,
+    "ast_hash": "d168a1c9328a0772a2cf793a4d8891a3",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/architecture-designer/SKILL.md": {
+    "mtime": 1796725947.6404588,
+    "seen": 1796756681.650582,
+    "ast_hash": "5592a5159dea8555d77dbc715252cb2e",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/architecture-designer/references/adr-template.md": {
+    "mtime": 1796725947.6404588,
+    "seen": 1796756681.650582,
+    "ast_hash": "51350dfbe895339594bf519ca0b27d06",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/architecture-designer/references/architecture-patterns.md": {
+    "mtime": 1796725947.6404588,
+    "seen": 1796756681.650582,
+    "ast_hash": "3cacbe694cd7151a2f2d3f6700bb68d3",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/architecture-designer/references/database-selection.md": {
+    "mtime": 1796725947.641466,
+    "seen": 1796756681.650582,
+    "ast_hash": "9897c1056f09d351075af2fb055a4835",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/architecture-designer/references/nfr-checklist.md": {
+    "mtime": 1796725947.641466,
+    "seen": 1796756681.650582,
+    "ast_hash": "7e348bdd850417f4d6d8f6b0760d1f4b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/architecture-designer/references/system-design.md": {
+    "mtime": 1796725947.641466,
+    "seen": 1796756681.650582,
+    "ast_hash": "402875ffd074669f8bf908a4a66808db",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/business-analyst/ba-methodology.md": {
+    "mtime": 1796725947.641466,
+    "seen": 1796756681.650582,
+    "ast_hash": "4c0ce580ad5b945465123899cd9d10f4",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/code-reviewer/SKILL.md": {
+    "mtime": 1796725947.6426752,
+    "seen": 1796756681.650582,
+    "ast_hash": "8077c93d42ea1d9f55cac9c7ed870f92",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/code-reviewer/references/report-template.md": {
+    "mtime": 1796725947.6426752,
+    "seen": 1796756681.650582,
+    "ast_hash": "4e01caa524621ccb3b3fbb496036c277",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/code-reviewer/references/spec-compliance-review.md": {
+    "mtime": 1796725947.6426752,
+    "seen": 1796756681.650582,
+    "ast_hash": "abaa85949090a44b521209c453a23ab6",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/database-optimizer/SKILL.md": {
+    "mtime": 1796725947.6436815,
+    "seen": 1796756681.650582,
+    "ast_hash": "e4049f708b0ede5423cdb3932e886d2b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/database-optimizer/references/index-strategies.md": {
+    "mtime": 1796725947.6436815,
+    "seen": 1796756681.650582,
+    "ast_hash": "c2f67d66bedb96326a1b0407b30963f4",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/database-optimizer/references/monitoring-analysis.md": {
+    "mtime": 1796725947.6436815,
+    "seen": 1796756681.650582,
+    "ast_hash": "8d593d5ae5cf05c263a8f540882d737a",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/database-optimizer/references/mysql-tuning.md": {
+    "mtime": 1796725947.6446815,
+    "seen": 1796756681.650582,
+    "ast_hash": "3343e4156f413a9ff461c568e24bee2f",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/database-optimizer/references/postgresql-tuning.md": {
+    "mtime": 1796725947.6446815,
+    "seen": 1796756681.650582,
+    "ast_hash": "894db77438de3fdc1c450ed11e49a52c",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/database-optimizer/references/query-optimization.md": {
+    "mtime": 1796725947.6446815,
+    "seen": 1796756681.650582,
+    "ast_hash": "bbf240f433138e186d47f0ce6b59157e",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/debugging-wizard/SKILL.md": {
+    "mtime": 1796725947.6446815,
+    "seen": 1796756681.650582,
+    "ast_hash": "fa2381f1ec3ca6440b17d059bbc5731e",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/debugging-wizard/references/common-patterns.md": {
+    "mtime": 1796725947.6457105,
+    "seen": 1796756681.650582,
+    "ast_hash": "0891a08e693a28ebb6812e60e3693be8",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/debugging-wizard/references/debugging-tools.md": {
+    "mtime": 1796725947.6457105,
+    "seen": 1796756681.650582,
+    "ast_hash": "43f725acd048ed78acd20fb7565a9923",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/debugging-wizard/references/quick-fixes.md": {
+    "mtime": 1796725947.6457105,
+    "seen": 1796756681.650582,
+    "ast_hash": "dbc58590ab023aa90687265015dda76b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/debugging-wizard/references/strategies.md": {
+    "mtime": 1796725947.6457105,
+    "seen": 1796756681.650582,
+    "ast_hash": "ec9f989eee874542ffda2168c7b8a154",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/debugging-wizard/references/systematic-debugging.md": {
+    "mtime": 1796725947.64671,
+    "seen": 1796756681.650582,
+    "ast_hash": "e75099b96544f59b07625f81b89527da",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/domain-context.md": {
+    "mtime": 1796725947.64671,
+    "seen": 1796756681.650582,
+    "ast_hash": "2dc90ab88ca92dc2b7e2be7e826d0b29",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/fastapi-expert/SKILL.md": {
+    "mtime": 1796725947.64671,
+    "seen": 1796756681.650582,
+    "ast_hash": "b9823e30b2ee95fe9ff125ec7031f01f",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/fastapi-expert/references/async-sqlalchemy.md": {
+    "mtime": 1796725947.6477172,
+    "seen": 1796756681.650582,
+    "ast_hash": "e9aea2ecf15526dd3225bc9aec835565",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/fastapi-expert/references/authentication.md": {
+    "mtime": 1796725947.6477172,
+    "seen": 1796756681.650582,
+    "ast_hash": "95d95aa57d154d87b02f706548d3f9e1",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/fastapi-expert/references/endpoints-routing.md": {
+    "mtime": 1796725947.6477172,
+    "seen": 1796756681.650582,
+    "ast_hash": "0f51081b3271827501bf1d389c839eea",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/fastapi-expert/references/migration-from-django.md": {
+    "mtime": 1796725947.6477172,
+    "seen": 1796756681.650582,
+    "ast_hash": "e9124616fc431dafa04bbc535d447c92",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/fastapi-expert/references/pydantic-v2.md": {
+    "mtime": 1796725947.6477172,
+    "seen": 1796756681.650582,
+    "ast_hash": "3141d1f992e4ba4f83b9b951190e978b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/fastapi-expert/references/testing-async.md": {
+    "mtime": 1796725947.6477172,
+    "seen": 1796756681.650582,
+    "ast_hash": "0c4e66986423c137dba200918880f6d3",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/ponytail-review/SKILL.md": {
+    "mtime": 1796725947.6494052,
+    "seen": 1796756681.650582,
+    "ast_hash": "18fd0f5dcb83491dac6be238ac7935b4",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/ponytail/SKILL.md": {
+    "mtime": 1796725947.6494052,
+    "seen": 1796756681.650582,
+    "ast_hash": "30c1db7c2f5426cbd8e25ad44feaf3f2",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/postgres-pro/SKILL.md": {
+    "mtime": 1796725947.6494052,
+    "seen": 1796756681.650582,
+    "ast_hash": "675ab15c4251d40013d77a26e5f7a9c6",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/postgres-pro/references/extensions.md": {
+    "mtime": 1796725947.6494052,
+    "seen": 1796756681.650582,
+    "ast_hash": "e550370b3ad2de921f945e66102e484c",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/postgres-pro/references/jsonb.md": {
+    "mtime": 1796725947.6505823,
+    "seen": 1796756681.650582,
+    "ast_hash": "d193b84e336912cf47a565081a36ef0c",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/postgres-pro/references/maintenance.md": {
+    "mtime": 1796725947.6505823,
+    "seen": 1796756681.650582,
+    "ast_hash": "24480602be937f1acf257882e36d9e3e",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/postgres-pro/references/performance.md": {
+    "mtime": 1796725947.6505823,
+    "seen": 1796756681.650582,
+    "ast_hash": "902d9e7131adfbbd2121e32b3942b7d6",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/postgres-pro/references/replication.md": {
+    "mtime": 1796725947.6505823,
+    "seen": 1796756681.650582,
+    "ast_hash": "fa863d02fb967190c8b44aedf85407e2",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/project-conventions.md": {
+    "mtime": 1796725947.6516159,
+    "seen": 1796756681.650582,
+    "ast_hash": "72b6daa2064eed953d43ac53d0bf7360",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/python-pro/SKILL.md": {
+    "mtime": 1796725947.6516159,
+    "seen": 1796756681.650582,
+    "ast_hash": "1a9f73f45f9f89d1b929453ea4de3877",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/python-pro/references/async-patterns.md": {
+    "mtime": 1796725947.6516159,
+    "seen": 1796756681.650582,
+    "ast_hash": "dccdc9717aed90f44528486bb696768f",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/python-pro/references/packaging.md": {
+    "mtime": 1796725947.652623,
+    "seen": 1796756681.650582,
+    "ast_hash": "fc83a80778345867b3a5f5cee8244db0",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/python-pro/references/standard-library.md": {
+    "mtime": 1796725947.652623,
+    "seen": 1796756681.650582,
+    "ast_hash": "2c2caa8f901c1281a0fafce0cbe04825",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/python-pro/references/testing.md": {
+    "mtime": 1796725947.652623,
+    "seen": 1796756681.650582,
+    "ast_hash": "b14fe695dd8d7fef0841625cc21c95df",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/python-pro/references/type-system.md": {
+    "mtime": 1796725947.652623,
+    "seen": 1796756681.650582,
+    "ast_hash": "cdd9d9f2b8e350c8adb0dd97f66a4f74",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/react-expert/SKILL.md": {
+    "mtime": 1796725947.652623,
+    "seen": 1796756681.650582,
+    "ast_hash": "ffa0cb5bd6d444cac4999d708fe67f78",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/react-expert/references/hooks-patterns.md": {
+    "mtime": 1796725947.6541734,
+    "seen": 1796756681.650582,
+    "ast_hash": "ee9b02a56adb6dddc796a4c8a792224c",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/react-expert/references/migration-class-to-modern.md": {
+    "mtime": 1796725947.6541734,
+    "seen": 1796756681.650582,
+    "ast_hash": "97d3d820f87d1af1615640be78d5b44b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/react-expert/references/performance.md": {
+    "mtime": 1796725947.6541734,
+    "seen": 1796756681.650582,
+    "ast_hash": "de7482960695af688a87986afe1d46da",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/react-expert/references/react-19-features.md": {
+    "mtime": 1796725947.6541734,
+    "seen": 1796756681.650582,
+    "ast_hash": "1eed984e3a50e0c85ab3055d63c04ef0",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/react-expert/references/server-components.md": {
+    "mtime": 1796725947.6553345,
+    "seen": 1796756681.650582,
+    "ast_hash": "26ff1b9ffbfceccb5d325cacffa75516",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/react-expert/references/state-management.md": {
+    "mtime": 1796725947.6553345,
+    "seen": 1796756681.650582,
+    "ast_hash": "c8066965941de9bcf8326697f2fee3c2",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/react-expert/references/testing-react.md": {
+    "mtime": 1796725947.6553345,
+    "seen": 1796756681.650582,
+    "ast_hash": "62aba081bd84c0fb24cb33011e249b3b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/sql-pro/SKILL.md": {
+    "mtime": 1796725947.6553345,
+    "seen": 1796756681.650582,
+    "ast_hash": "9c4891c1fa3c191e2b120c87e621add2",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/sql-pro/references/database-design.md": {
+    "mtime": 1796725947.6563418,
+    "seen": 1796756681.650582,
+    "ast_hash": "e3c08c494cf4c74e666dda13759b225f",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/sql-pro/references/dialect-differences.md": {
+    "mtime": 1796725947.6563418,
+    "seen": 1796756681.650582,
+    "ast_hash": "f7a02a62d6b10b36f3d77cf73017c836",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/sql-pro/references/optimization.md": {
+    "mtime": 1796725947.656953,
+    "seen": 1796756681.650582,
+    "ast_hash": "8f542c873e5be3b7a8ee40546caedf84",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/sql-pro/references/query-patterns.md": {
+    "mtime": 1796725947.6572995,
+    "seen": 1796756681.650582,
+    "ast_hash": "9a2277ed25eaef22e5e106d3999c6f25",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/sql-pro/references/window-functions.md": {
+    "mtime": 1796725947.6572995,
+    "seen": 1796756681.650582,
+    "ast_hash": "9b8998b7dbe5b7d479f334f5479c4944",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/test-master/SKILL.md": {
+    "mtime": 1796725947.6572995,
+    "seen": 1796756681.650582,
+    "ast_hash": "3661640646cf6f1855b010137ced6f7e",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/test-master/references/automation-frameworks.md": {
+    "mtime": 1796725947.658307,
+    "seen": 1796756681.650582,
+    "ast_hash": "45a428a7df41c61a1616b2abdfba88bb",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/test-master/references/integration-testing.md": {
+    "mtime": 1796725947.658307,
+    "seen": 1796756681.650582,
+    "ast_hash": "8eb0d64dbfdcc8b1ace55709a922f1db",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/test-master/references/performance-testing.md": {
+    "mtime": 1796725947.658307,
+    "seen": 1796756681.650582,
+    "ast_hash": "f1c86dcce34d29b19b2cf1e1a5777ee4",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/test-master/references/qa-methodology.md": {
+    "mtime": 1796725947.658307,
+    "seen": 1796756681.650582,
+    "ast_hash": "53f9f19c17b5774fd184095e2437e5a1",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/test-master/references/security-testing.md": {
+    "mtime": 1796725947.6593063,
+    "seen": 1796756681.650582,
+    "ast_hash": "3a1e17c9ee75026a4d5be71ecd4981c1",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/test-master/references/tdd-iron-laws.md": {
+    "mtime": 1796725947.6593063,
+    "seen": 1796756681.650582,
+    "ast_hash": "a6b6e5a27770feb2e4546c6e1f2aabe5",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/test-master/references/test-reports.md": {
+    "mtime": 1796725947.6593063,
+    "seen": 1796756681.650582,
+    "ast_hash": "dfa8b7d8093adc893ad6027bc8396860",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/test-master/references/testing-anti-patterns.md": {
+    "mtime": 1796725947.6593063,
+    "seen": 1796756681.650582,
+    "ast_hash": "8f764345388efea1277bfac5c127e199",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/test-master/references/unit-testing.md": {
+    "mtime": 1796725947.6593063,
+    "seen": 1796756681.650582,
+    "ast_hash": "4ef0653ae675056c96185eaa0f17823b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/typescript-pro/SKILL.md": {
+    "mtime": 1796725947.660455,
+    "seen": 1796756681.650582,
+    "ast_hash": "f1b18c0bdfd6bfa7e27ead04c6acbf60",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/typescript-pro/references/advanced-types.md": {
+    "mtime": 1796725947.660455,
+    "seen": 1796756681.650582,
+    "ast_hash": "31ffb9a48c23bb3256762a43c81c1eb4",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/typescript-pro/references/configuration.md": {
+    "mtime": 1796725947.6612003,
+    "seen": 1796756681.650582,
+    "ast_hash": "ba47bded423a93e90816021c8a877b96",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/typescript-pro/references/patterns.md": {
+    "mtime": 1796725947.6612003,
+    "seen": 1796756681.650582,
+    "ast_hash": "cc5ba9c8f448981387c737f3c0b509fd",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/typescript-pro/references/type-guards.md": {
+    "mtime": 1796725947.661621,
+    "seen": 1796756681.650582,
+    "ast_hash": "fb7b1e2776c705586c4025506e541709",
+    "semantic_hash": ""
+  },
+  ".claude/skills/_shared/typescript-pro/references/utility-types.md": {
+    "mtime": 1796725947.661621,
+    "seen": 1796756681.650582,
+    "ast_hash": "51df357d56b06bb1554e73cb68aeb99a",
+    "semantic_hash": ""
+  },
+  ".claude/skills/backend-engineer/SKILL.md": {
+    "mtime": 1796725947.6621263,
+    "seen": 1796756681.650582,
+    "ast_hash": "a0c988b5c0514c039c43f5878641dbf8",
+    "semantic_hash": ""
+  },
+  ".claude/skills/database-engineer/SKILL.md": {
+    "mtime": 1796725947.6621263,
+    "seen": 1796756681.650582,
+    "ast_hash": "2f2a787fef6e2ae281c5bd3effbe3ab5",
+    "semantic_hash": ""
+  },
+  ".claude/skills/frontend-engineer/SKILL.md": {
+    "mtime": 1796725947.6621263,
+    "seen": 1796756681.650582,
+    "ast_hash": "5c13dd9fefc3707edec5fc812eb60a8d",
+    "semantic_hash": ""
+  },
+  ".claude/skills/hotfix-engineer/SKILL.md": {
+    "mtime": 1796725947.6631331,
+    "seen": 1796756681.650582,
+    "ast_hash": "d26a110d36d2b42731079788932decde",
+    "semantic_hash": ""
+  },
+  ".claude/skills/mobile-engineer/SKILL.md": {
+    "mtime": 1796725947.6631331,
+    "seen": 1796756681.650582,
+    "ast_hash": "3e2fb1e180f1ffd74b4fe0afd6b59dfe",
+    "semantic_hash": ""
+  },
+  ".claude/skills/mobile-screen-loop/SKILL.md": {
+    "mtime": 1796725947.6639807,
+    "seen": 1796756681.650582,
+    "ast_hash": "78dd2b45a0a7026f7150e5f22fdf64e7",
+    "semantic_hash": ""
+  },
+  ".claude/skills/mobile-screen-loop/references/build-verify.md": {
+    "mtime": 1796725947.6639807,
+    "seen": 1796756681.650582,
+    "ast_hash": "81bdfe559f126eb68a7d805fbeda6597",
+    "semantic_hash": ""
+  },
+  ".claude/skills/mobile-screen-loop/references/stitch-and-design.md": {
+    "mtime": 1796725947.6639807,
+    "seen": 1796756681.650582,
+    "ast_hash": "a80d148148a1ef1eb1d4ce6d9948c293",
+    "semantic_hash": ""
+  },
+  ".claude/skills/qa-engineer/SKILL.md": {
+    "mtime": 1796725947.6639807,
+    "seen": 1796756681.650582,
+    "ast_hash": "0889c8a02dfca4c4d24deeba1ccc66d5",
+    "semantic_hash": ""
+  },
+  ".claude/skills/qa-engineer/references/report-template.md": {
+    "mtime": 1796725947.6639807,
+    "seen": 1796756681.650582,
+    "ast_hash": "6fa0e856b28d5ff6868997a10bf15070",
+    "semantic_hash": ""
+  },
+  ".claude/skills/route-task/SKILL.md": {
+    "mtime": 1796725947.665536,
+    "seen": 1796756681.650582,
+    "ast_hash": "529e3ec70da275f36929793bb6cc03f4",
+    "semantic_hash": ""
+  },
+  ".claude/skills/solution-architect/SKILL.md": {
+    "mtime": 1796725947.665536,
+    "seen": 1796756681.650582,
+    "ast_hash": "a10031d8c90211337e8a23a51a2c1eb7",
+    "semantic_hash": ""
+  },
+  ".claude/skills/solution-architect/references/design-template.md": {
+    "mtime": 1796725947.665536,
+    "seen": 1796756681.650582,
+    "ast_hash": "72d266c81efc1bf02571a853a8732d9a",
+    "semantic_hash": ""
+  },
+  ".claude/skills/team-api-designer/SKILL.md": {
+    "mtime": 1796725947.6664262,
+    "seen": 1796756681.650582,
+    "ast_hash": "08d4b77ad92994d8d6dbd3672357d476",
+    "semantic_hash": ""
+  },
+  ".claude/skills/team-business-analyst/SKILL.md": {
+    "mtime": 1796725947.6664262,
+    "seen": 1796756681.650582,
+    "ast_hash": "fa6c4ffebf500a0a4c31364b6174edc4",
+    "semantic_hash": ""
+  },
+  ".claude/skills/team-business-analyst/references/self-review.md": {
+    "mtime": 1796725947.6664262,
+    "seen": 1796756681.650582,
+    "ast_hash": "bb824654ea4d63668954590ed5afad99",
+    "semantic_hash": ""
+  },
+  ".claude/skills/team-business-analyst/references/spec-template.md": {
+    "mtime": 1796725947.6664262,
+    "seen": 1796756681.650582,
+    "ast_hash": "cfd10193880be5a5634c60220f91b5ec",
+    "semantic_hash": ""
+  },
+  ".claude/skills/team-code-reviewer/SKILL.md": {
+    "mtime": 1796725947.6664262,
+    "seen": 1796756681.650582,
+    "ast_hash": "1aff6c7810f7bc6d2c8a9c91fe3d1843",
+    "semantic_hash": ""
+  },
+  ".claude/skills/team-code-reviewer/references/report-template.md": {
+    "mtime": 1796725947.6675887,
+    "seen": 1796756681.650582,
+    "ast_hash": "dc07b85c8adda2d2e0a6e57876a12474",
+    "semantic_hash": ""
+  },
+  ".claude/skills/team-code-reviewer/references/rule-pack.md": {
+    "mtime": 1796725947.6675887,
+    "seen": 1796756681.650582,
+    "ast_hash": "80bf5568b02ffcadcbef0a46d8e272bf",
+    "semantic_hash": ""
+  },
+  ".claude/skills/tech-lead/SKILL.md": {
+    "mtime": 1796725947.6675887,
+    "seen": 1796756681.650582,
+    "ast_hash": "d986086e234f1517be57eccd38c5d8fe",
+    "semantic_hash": ""
+  },
+  ".claude/skills/tech-lead/references/distill.md": {
+    "mtime": 1796725947.6675887,
+    "seen": 1796756681.650582,
+    "ast_hash": "15d3bcd4d1664c8f277fb185e4569c39",
+    "semantic_hash": ""
+  },
+  ".claude/skills/tech-lead/references/review-template.md": {
+    "mtime": 1796725947.6675887,
+    "seen": 1796756681.650582,
+    "ast_hash": "c5c1e6d6df049f26883cdd34141f34f2",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/SKILL.md": {
+    "mtime": 1796725947.6688666,
+    "seen": 1796756681.650582,
+    "ast_hash": "2b33e9ce87a9fd9041d07a5ed95b0b6c",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/references/pro-rules.md": {
+    "mtime": 1796725947.6850436,
+    "seen": 1796756681.650582,
+    "ast_hash": "42a2b0964fc17b5bf72078d292ae34db",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/references/project-ux-spec.md": {
+    "mtime": 1796725947.6850436,
+    "seen": 1796756681.650582,
+    "ast_hash": "42971547c237f358fae7d8104070b77c",
+    "semantic_hash": ""
+  },
+  ".claude/skills/ui-ux-pro-max/references/quick-reference.md": {
+    "mtime": 1796725947.6856523,
+    "seen": 1796756681.650582,
+    "ast_hash": "1bfa0a6429977bdd596a1bc6a32fe4d2",
+    "semantic_hash": ""
+  },
+  ".claude/stack-packs/README.md": {
+    "mtime": 1796725947.6880507,
+    "seen": 1796756681.650582,
+    "ast_hash": "702046b020773495979e1174809e0123",
+    "semantic_hash": ""
+  },
+  ".claude/stack-packs/backend-fastapi-sqlalchemy.md": {
+    "mtime": 1796725947.6880507,
+    "seen": 1796756681.650582,
+    "ast_hash": "562ed4fbf9da50219eefdca63ad8726b",
+    "semantic_hash": ""
+  },
+  ".claude/stack-packs/backend-spring-boot-flyway.md": {
+    "mtime": 1796725947.6886127,
+    "seen": 1796756681.650582,
+    "ast_hash": "ea38794ef132585c0ab0098ea138fa65",
+    "semantic_hash": ""
+  },
+  ".claude/stack-packs/frontend-react-antd-react-query.md": {
+    "mtime": 1796725947.6886127,
+    "seen": 1796756681.650582,
+    "ast_hash": "131dd238583e9112a0b11ef67adaaa1d",
+    "semantic_hash": ""
+  },
+  ".claude/stack-packs/mobile-flutter.md": {
+    "mtime": 1796725947.6891186,
+    "seen": 1796756681.650582,
+    "ast_hash": "2acc324507f34c41b3da5520072d020f",
+    "semantic_hash": ""
+  },
+  ".github/copilot-instructions.md": {
+    "mtime": 1796725947.6900373,
+    "seen": 1796756681.650582,
+    "ast_hash": "fceae7fc161967a306845fdc46a3db98",
+    "semantic_hash": ""
+  },
+  ".github/pull_request_template.md": {
+    "mtime": 1796725947.6900373,
+    "seen": 1796756681.650582,
+    "ast_hash": "ca6c9b5fa6ed742afc815fbeff5827e7",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1796725947.6920478,
+    "seen": 1796756681.650582,
+    "ast_hash": "e6b3aae4450b2f1229d97eeb02815e86",
+    "semantic_hash": ""
+  },
+  "CLAUDE.md": {
+    "mtime": 1796725947.6920478,
+    "seen": 1796756681.650582,
+    "ast_hash": "215632911ec1eaa6205a1e5789161d6d",
+    "semantic_hash": ""
+  },
+  "GEMINI.md": {
+    "mtime": 1796725947.6920478,
+    "seen": 1796756681.650582,
+    "ast_hash": "5c27369b226fcf2be8a6cfe52224e767",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796725947.6920478,
+    "seen": 1796756681.650582,
+    "ast_hash": "b5c5f9db376367db391e35ff04c431aa",
+    "semantic_hash": ""
+  },
+  "ai-service/README.md": {
+    "mtime": 1796725947.6930478,
+    "seen": 1796756681.650582,
+    "ast_hash": "064eb218d22d2267c44ccd227c8458ce",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/ai/image-guide.md": {
+    "mtime": 1796725947.76966,
+    "seen": 1796756681.650582,
+    "ast_hash": "2fd392aae4717299d6d8652a045a9375",
+    "semantic_hash": ""
+  },
+  "backend/src/main/resources/ai/symptom-guide.md": {
+    "mtime": 1796725947.7710335,
+    "seen": 1796756681.650582,
+    "ast_hash": "a7399d3bc2fa88df92549b58202476de",
+    "semantic_hash": ""
+  },
+  "backend/src/test/KNOWN_FLAKY.txt": {
+    "mtime": 1796725947.781704,
+    "seen": 1796756681.650582,
+    "ast_hash": "2c63cf5d1267b46fc1768e35ae359031",
+    "semantic_hash": ""
+  },
+  "docs/HANDOFF.history.md": {
+    "mtime": 1796754776.871097,
+    "seen": 1796756681.650582,
+    "ast_hash": "f98b4965c483fed2f434b5761a0a070c",
+    "semantic_hash": ""
+  },
+  "docs/README.md": {
+    "mtime": 1796725947.8014705,
+    "seen": 1796756681.650582,
+    "ast_hash": "40b6a3b19b98e907cbbee543a896527d",
+    "semantic_hash": ""
+  },
+  "docs/ai-training.md": {
+    "mtime": 1796725947.8014705,
+    "seen": 1796756681.650582,
+    "ast_hash": "b0d1e719dde560edfb5634028eb0ae26",
+    "semantic_hash": ""
+  },
+  "docs/api/pharmacy-api-spec.md": {
+    "mtime": 1796725947.8024766,
+    "seen": 1796756681.650582,
+    "ast_hash": "21fc17243f0e9709ef179c9d52c24e91",
+    "semantic_hash": ""
+  },
+  "docs/bugs/hotfix-2026-11-28-topdoctors-range.md": {
+    "mtime": 1796725947.8024766,
+    "seen": 1796756681.650582,
+    "ast_hash": "b0a4999a256db635bc687d70e75a44b4",
+    "semantic_hash": ""
+  },
+  "docs/database/pharmacy-db-spec.md": {
+    "mtime": 1796725947.8024766,
+    "seen": 1796756681.650582,
+    "ast_hash": "30690d87dc7a3aea8856f3a6d453b880",
+    "semantic_hash": ""
+  },
+  "docs/design/admin-booking-tech-design.md": {
+    "mtime": 1796725947.8036184,
+    "seen": 1796756681.650582,
+    "ast_hash": "fdc59b525f0eebc7afa78a9d246fb122",
+    "semantic_hash": ""
+  },
+  "docs/design/clinic-specialty-admin-tech-design.md": {
+    "mtime": 1796725947.8036184,
+    "seen": 1796756681.650582,
+    "ast_hash": "3f1ea2ac9b32a7d2fd86cc54c2c00e6d",
+    "semantic_hash": ""
+  },
+  "docs/design/doctor-core-tech-design.md": {
+    "mtime": 1796729577.9417305,
+    "seen": 1796756681.650582,
+    "ast_hash": "8bb7508a151b4b817e306ba40afaeaaf",
+    "semantic_hash": ""
+  },
+  "docs/design/doctor-request-tech-design.md": {
+    "mtime": 1796725947.8036184,
+    "seen": 1796756681.650582,
+    "ast_hash": "de55d38c3c9a1e0379d43e9a0c12c681",
+    "semantic_hash": ""
+  },
+  "docs/design/follow-up-reminder-tech-design.md": {
+    "mtime": 1796725947.8036184,
+    "seen": 1796756681.650582,
+    "ast_hash": "969b3d0db7c03c98ed8ebe6c1e45fe83",
+    "semantic_hash": ""
+  },
+  "docs/design/modify-price-list-specialty-fee-tech-design.md": {
+    "mtime": 1796725947.804752,
+    "seen": 1796756681.650582,
+    "ast_hash": "47ba43abdd8ae166fc75ae6515adc532",
+    "semantic_hash": ""
+  },
+  "docs/design/patient-history-tech-design.md": {
+    "mtime": 1796725947.804752,
+    "seen": 1796756681.650582,
+    "ast_hash": "d19a9a53be42f12a60d02d5201f1ff11",
+    "semantic_hash": ""
+  },
+  "docs/design/patient-medical-profile-tech-design.md": {
+    "mtime": 1796725947.804752,
+    "seen": 1796756681.650582,
+    "ast_hash": "45755a9fd0bf4c54f762710bfbeb38c6",
+    "semantic_hash": ""
+  },
+  "docs/design/pharmacy-tech-design.md": {
+    "mtime": 1796725947.804752,
+    "seen": 1796756681.650582,
+    "ast_hash": "92febd13eed3caff39f18c983d097c93",
+    "semantic_hash": ""
+  },
+  "docs/design/reception-desk-tech-design.md": {
+    "mtime": 1796725947.805821,
+    "seen": 1796756681.650582,
+    "ast_hash": "ebe1480cca2e6e968cb986f787dd148c",
+    "semantic_hash": ""
+  },
+  "docs/design/remove-patient-relatives-tech-design.md": {
+    "mtime": 1796725947.805821,
+    "seen": 1796756681.650582,
+    "ast_hash": "4c2a70c5132f346cf44dfbae2182b598",
+    "semantic_hash": ""
+  },
+  "docs/design/staff-credentials-tech-design.md": {
+    "mtime": 1796725947.805821,
+    "seen": 1796756681.650582,
+    "ast_hash": "c1840dd89238bc8e2245417a9c76e454",
+    "semantic_hash": ""
+  },
+  "docs/design/support-chat-tech-design.md": {
+    "mtime": 1796725947.805821,
+    "seen": 1796756681.650582,
+    "ast_hash": "18ccaa8f48ec104bcb81efb57e28197e",
+    "semantic_hash": ""
+  },
+  "docs/design/visit-review-tech-design.md": {
+    "mtime": 1796725947.805821,
+    "seen": 1796756681.650582,
+    "ast_hash": "96da1f8a9ed36ae99caf4d588490ce5d",
+    "semantic_hash": ""
+  },
+  "docs/design/web-booking-tech-design.md": {
+    "mtime": 1796725947.8070917,
+    "seen": 1796756681.650582,
+    "ast_hash": "5e3bd7804b3c205c21e6237c5e1dfd84",
+    "semantic_hash": ""
+  },
+  "docs/design/work-shift-tech-design.md": {
+    "mtime": 1796725947.807748,
+    "seen": 1796756681.650582,
+    "ast_hash": "f77dfe10c3a9194e5f879da6268244c8",
+    "semantic_hash": ""
+  },
+  "docs/knowledge/rules/knowledge_building.md": {
+    "mtime": 1796725947.807748,
+    "seen": 1796756681.650582,
+    "ast_hash": "27b13c347a6cdc1643435c95ca9525e1",
+    "semantic_hash": ""
+  },
+  "docs/modules.md": {
+    "mtime": 1796732469.023461,
+    "seen": 1796756681.650582,
+    "ast_hash": "9d27a420ec24101bde724b14a8cbabb7",
+    "semantic_hash": ""
+  },
+  "docs/reviews/code-review-doctor-core.md": {
+    "mtime": 1796733608.5551555,
+    "seen": 1796756681.650582,
+    "ast_hash": "936d56399a4e8b4277c86f48d10699b8",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-admin-booking.md": {
+    "mtime": 1796725947.808728,
+    "seen": 1796756681.650582,
+    "ast_hash": "b177401343f3e1dc060fa7af04f26d0f",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-clinic-specialty-admin.md": {
+    "mtime": 1796725947.808728,
+    "seen": 1796756681.650582,
+    "ast_hash": "d0817dc9e8e2c295a85c9c6b97b1eca1",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-doctor-core.md": {
+    "mtime": 1796730234.539309,
+    "seen": 1796756681.650582,
+    "ast_hash": "6a4c177f2d6d913d1528b846459b04d2",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-follow-up-reminder.md": {
+    "mtime": 1796725947.808728,
+    "seen": 1796756681.650582,
+    "ast_hash": "b4c7218a18c2b6221723198768e94eca",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-modify-price-list-specialty-fee.md": {
+    "mtime": 1796725947.8097384,
+    "seen": 1796756681.650582,
+    "ast_hash": "40679cb0986b00832e162a3e77991590",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-patient-history.md": {
+    "mtime": 1796725947.8097384,
+    "seen": 1796756681.650582,
+    "ast_hash": "f9a0da855403e28fa30237b1a6375eb0",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-patient-medical-profile.md": {
+    "mtime": 1796725947.8097384,
+    "seen": 1796756681.650582,
+    "ast_hash": "f33a6c66b39895e60bfcf3ec4a5e2a0a",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-patient-reschedule.md": {
+    "mtime": 1796725947.8107457,
+    "seen": 1796756681.650582,
+    "ast_hash": "984294737995b9036cde62f5dd3129e7",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-pharmacy.md": {
+    "mtime": 1796725947.8107457,
+    "seen": 1796756681.650582,
+    "ast_hash": "ed80a55190e0e64482f33d3beacd660a",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-price-list.md": {
+    "mtime": 1796725947.8107457,
+    "seen": 1796756681.650582,
+    "ast_hash": "77abb098bcdc59bdfcd8f622ba851107",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-profile-photo.md": {
+    "mtime": 1796725947.8107457,
+    "seen": 1796756681.650582,
+    "ast_hash": "84358c71ab35e67752c6723762aa38d8",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-reception-desk.md": {
+    "mtime": 1796725947.811745,
+    "seen": 1796756681.650582,
+    "ast_hash": "1f90cbb2258f0f899018a01a8d0ad5a9",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-remove-patient-relatives.md": {
+    "mtime": 1796725947.811745,
+    "seen": 1796756681.650582,
+    "ast_hash": "c0cb8156e0a19fafc55bf207891fdc98",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-specialty-doctor.md": {
+    "mtime": 1796725947.811745,
+    "seen": 1796756681.650582,
+    "ast_hash": "4849e2103c18ff819d13a85920114ef7",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-staff-credentials.md": {
+    "mtime": 1796725947.811745,
+    "seen": 1796756681.650582,
+    "ast_hash": "e6eeb951419e9ad3a866324a053ee603",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-support-chat.md": {
+    "mtime": 1796725947.8127964,
+    "seen": 1796756681.650582,
+    "ast_hash": "5bdfa7cc6248507865110651fd337ede",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-visit-review.md": {
+    "mtime": 1796725947.8127964,
+    "seen": 1796756681.650582,
+    "ast_hash": "4a6c7bdcfe0fd06043a1303de24c0195",
+    "semantic_hash": ""
+  },
+  "docs/reviews/design-review-web-booking.md": {
+    "mtime": 1796725947.8127964,
+    "seen": 1796756681.650582,
+    "ast_hash": "4a844408946eaa0572faa0efe8b395d9",
+    "semantic_hash": ""
+  },
+  "docs/tasks/admin-booking-ba-spec.md": {
+    "mtime": 1796725947.8142755,
+    "seen": 1796756681.650582,
+    "ast_hash": "7aa7e00b1cfaf4bea5927ef490c96c9f",
+    "semantic_hash": ""
+  },
+  "docs/tasks/ai-chat-ba-spec.md": {
+    "mtime": 1796725947.8148048,
+    "seen": 1796756681.650582,
+    "ast_hash": "f0854d7c747fe8fbcd1b23aee33373fe",
+    "semantic_hash": ""
+  },
+  "docs/tasks/clinic-specialty-admin-ba-spec.md": {
+    "mtime": 1796725947.8151677,
+    "seen": 1796756681.650582,
+    "ast_hash": "d4463551f6439820c804b398eec54274",
+    "semantic_hash": ""
+  },
+  "docs/tasks/doctor-core-ba-spec.md": {
+    "mtime": 1796729474.5990255,
+    "seen": 1796756681.650582,
+    "ast_hash": "63be62fd5feb491c328abe09d797b5e4",
+    "semantic_hash": ""
+  },
+  "docs/tasks/doctor-request-ba-spec.md": {
+    "mtime": 1796725947.8156607,
+    "seen": 1796756681.650582,
+    "ast_hash": "e9d59cad3b370b8b8a2b4447c19f8dfc",
+    "semantic_hash": ""
+  },
+  "docs/tasks/follow-up-reminder-ba-spec.md": {
+    "mtime": 1796725947.8156607,
+    "seen": 1796756681.650582,
+    "ast_hash": "cf43c6be1d7e06a441b1fb5621cfbd23",
+    "semantic_hash": ""
+  },
+  "docs/tasks/modify-price-list-specialty-fee-ba-spec.md": {
+    "mtime": 1796725947.8161876,
+    "seen": 1796756681.650582,
+    "ast_hash": "74821c8136b6140676d4c4d4344488c1",
+    "semantic_hash": ""
+  },
+  "docs/tasks/patient-history-ba-spec.md": {
+    "mtime": 1796725947.8161876,
+    "seen": 1796756681.650582,
+    "ast_hash": "7516d8663c220389afe18fdcdc682f84",
+    "semantic_hash": ""
+  },
+  "docs/tasks/patient-medical-profile-ba-spec.md": {
+    "mtime": 1796725947.816847,
+    "seen": 1796756681.650582,
+    "ast_hash": "29865017440b52c2c99f7457bb723885",
+    "semantic_hash": ""
+  },
+  "docs/tasks/patient-reschedule-ba-spec.md": {
+    "mtime": 1796725947.816847,
+    "seen": 1796756681.650582,
+    "ast_hash": "90ab237ff2298623a9f0974c7cd8a158",
+    "semantic_hash": ""
+  },
+  "docs/tasks/pharmacy-ba-spec.md": {
+    "mtime": 1796725947.817373,
+    "seen": 1796756681.650582,
+    "ast_hash": "26fcfdfdfe034531918f24bbd1b75f68",
+    "semantic_hash": ""
+  },
+  "docs/tasks/price-list-ba-spec.md": {
+    "mtime": 1796725947.817373,
+    "seen": 1796756681.650582,
+    "ast_hash": "afa25bff68b850196a5765e346bff028",
+    "semantic_hash": ""
+  },
+  "docs/tasks/profile-photo-ba-spec.md": {
+    "mtime": 1796725947.817373,
+    "seen": 1796756681.650582,
+    "ast_hash": "ebd6a1f16a7693499664e4ec75a44fea",
+    "semantic_hash": ""
+  },
+  "docs/tasks/reception-desk-ba-spec.md": {
+    "mtime": 1796725947.817373,
+    "seen": 1796756681.650582,
+    "ast_hash": "03cadf3cc1b2e22c96add80200ade89b",
+    "semantic_hash": ""
+  },
+  "docs/tasks/remove-patient-relatives-ba-spec.md": {
+    "mtime": 1796725947.8183928,
+    "seen": 1796756681.650582,
+    "ast_hash": "cd27949a15f52ff9da0310923474bd42",
+    "semantic_hash": ""
+  },
+  "docs/tasks/specialty-doctor-ba-spec.md": {
+    "mtime": 1796725947.8183928,
+    "seen": 1796756681.650582,
+    "ast_hash": "731b4af66d155b80413c428c8d71682f",
+    "semantic_hash": ""
+  },
+  "docs/tasks/staff-credentials-ba-spec.md": {
+    "mtime": 1796725947.8183928,
+    "seen": 1796756681.650582,
+    "ast_hash": "931d32427bbf69db138185026fbc2fd1",
+    "semantic_hash": ""
+  },
+  "docs/tasks/support-chat-ba-spec.md": {
+    "mtime": 1796725947.819399,
+    "seen": 1796756681.650582,
+    "ast_hash": "2b7311a9d3f6ff61af965319a9568ead",
+    "semantic_hash": ""
+  },
+  "docs/tasks/visit-review-ba-spec.md": {
+    "mtime": 1796725947.819399,
+    "seen": 1796756681.650582,
+    "ast_hash": "636ad1b126149e2cc0dfaef49d37c680",
+    "semantic_hash": ""
+  },
+  "docs/tasks/web-booking-ba-spec.md": {
+    "mtime": 1796725947.819399,
+    "seen": 1796756681.650582,
+    "ast_hash": "98f9ac63ddde5fe9a608c951517e2cd4",
+    "semantic_hash": ""
+  },
+  "docs/tasks/work-shift-ba-spec.md": {
+    "mtime": 1796725947.819399,
+    "seen": 1796756681.650582,
+    "ast_hash": "0f481a0e93aa9bea929f35a650b9943c",
+    "semantic_hash": ""
+  },
+  "docs/tests/clinic-specialty-admin-test-cases.md": {
+    "mtime": 1796725947.8203993,
+    "seen": 1796756681.650582,
+    "ast_hash": "1ea8e14dfd8b6e1996f92beb030009c1",
+    "semantic_hash": ""
+  },
+  "docs/tests/doctor-core-test-cases.md": {
+    "mtime": 1796754693.800096,
+    "seen": 1796756681.650582,
+    "ast_hash": "c363237d67ac25cd8bcb9e4ea1c77c81",
+    "semantic_hash": ""
+  },
+  "docs/tests/follow-up-reminder-test-cases.md": {
+    "mtime": 1796725947.8203993,
+    "seen": 1796756681.650582,
+    "ast_hash": "1592041e87f27a074b9c3cedab0dbdf6",
+    "semantic_hash": ""
+  },
+  "docs/tests/patient-history-test-cases.md": {
+    "mtime": 1796725947.8213987,
+    "seen": 1796756681.650582,
+    "ast_hash": "dd0e95864042300ef5a441aeab3430e3",
+    "semantic_hash": ""
+  },
+  "docs/tests/patient-history-test-plan.md": {
+    "mtime": 1796725947.8213987,
+    "seen": 1796756681.650582,
+    "ast_hash": "aeb3b20505f7f2d277f9949da43d4ff1",
+    "semantic_hash": ""
+  },
+  "docs/tests/patient-reschedule-test-cases.md": {
+    "mtime": 1796725947.8213987,
+    "seen": 1796756681.650582,
+    "ast_hash": "4d691baf27e837064115df1ba7889e90",
+    "semantic_hash": ""
+  },
+  "docs/tests/patient-reschedule-test-plan.md": {
+    "mtime": 1796725947.8213987,
+    "seen": 1796756681.650582,
+    "ast_hash": "24c59b87385814090f2f76a28390e64b",
+    "semantic_hash": ""
+  },
+  "docs/tests/pharmacy-test-cases.md": {
+    "mtime": 1796725947.8228226,
+    "seen": 1796756681.650582,
+    "ast_hash": "0864d5b240d9ba4f879e03e7d1e4c3bc",
+    "semantic_hash": ""
+  },
+  "docs/tests/price-list-test-cases.md": {
+    "mtime": 1796725947.8228226,
+    "seen": 1796756681.650582,
+    "ast_hash": "58e7aa7a1a7f2b7ca30f0b277d2f7604",
+    "semantic_hash": ""
+  },
+  "docs/tests/reception-desk-test-cases.md": {
+    "mtime": 1796725947.8228226,
+    "seen": 1796756681.650582,
+    "ast_hash": "3a71b1e4dd3a288ec34e5ab582c2cf76",
+    "semantic_hash": ""
+  },
+  "docs/tests/specialty-doctor-test-cases.md": {
+    "mtime": 1796725947.82383,
+    "seen": 1796756681.650582,
+    "ast_hash": "130d6323755a563b5fb84a105a5ed23b",
+    "semantic_hash": ""
+  },
+  "docs/tests/staff-credentials-test-cases.md": {
+    "mtime": 1796725947.82383,
+    "seen": 1796756681.650582,
+    "ast_hash": "3631d1a2fb2bc73c3add7e24e54b4663",
+    "semantic_hash": ""
+  },
+  "docs/tests/support-chat-test-plan.md": {
+    "mtime": 1796725947.82383,
+    "seen": 1796756681.650582,
+    "ast_hash": "bdc0cdda2b682ede84a2c23be0b4af6a",
+    "semantic_hash": ""
+  },
+  "docs/tests/visit-review-test-cases.md": {
+    "mtime": 1796725947.8248315,
+    "seen": 1796756681.650582,
+    "ast_hash": "6348743831bb06945977d79c7bd102ba",
+    "semantic_hash": ""
+  },
+  "docs/tests/web-booking-test-cases.md": {
+    "mtime": 1796725947.8248315,
+    "seen": 1796756681.650582,
+    "ast_hash": "94b2c634ad793eb985a0d3264175c5a8",
+    "semantic_hash": ""
+  },
+  "mobile/README.md": {
+    "mtime": 1796725947.8262398,
+    "seen": 1796756681.650582,
+    "ast_hash": "b86b9cfcd885b6fee82bf6fd0dcbe7c8",
+    "semantic_hash": ""
+  },
+  "web/README.md": {
+    "mtime": 1796725947.828683,
+    "seen": 1796756681.650582,
+    "ast_hash": "7a78a682ab599bf4c2a753a939db5668",
+    "semantic_hash": ""
+  },
+  "web/index.html": {
+    "mtime": 1796725947.828683,
+    "seen": 1796756681.650582,
+    "ast_hash": "bbcc2d7d16a0168a6c3336b9e2721e3c",
+    "semantic_hash": ""
+  },
+  "web/package-lock.json": {
+    "mtime": 1796728065.4233785,
+    "seen": 1796756681.650582,
+    "ast_hash": "ca00a52d8277303eedd754658797f107",
+    "semantic_hash": ""
+  }
+}
