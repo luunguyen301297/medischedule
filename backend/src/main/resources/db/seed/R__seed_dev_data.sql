@@ -209,3 +209,20 @@ JOIN drug d ON d.name = v.name
 WHERE NOT EXISTS (
     SELECT 1 FROM drug_batch b WHERE b.drug_id = d.id AND b.batch_no = v.batch_no
 );
+
+-- 5. Hồ sơ staff mặc định cho các tài khoản nhân sự demo (bacsi / letan / duocsi) nếu chưa có
+INSERT INTO staff (user_id, full_name, specialty_id, degree, accepts_designation, active)
+SELECT u.id,
+       u.full_name,
+       CASE
+           WHEN r.code = 'DOCTOR'
+               THEN (SELECT s.id FROM specialty s WHERE s.active ORDER BY s.id LIMIT 1)
+           ELSE NULL
+       END,
+       CASE WHEN r.code = 'DOCTOR' THEN 'BS.CKI' ELSE NULL END,
+       (r.code = 'DOCTOR'),
+       TRUE
+FROM users u
+JOIN roles r ON r.id = u.role_id
+WHERE u.username IN ('bacsi', 'letan', 'duocsi')
+ON CONFLICT (user_id) DO NOTHING;

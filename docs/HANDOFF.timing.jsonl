@@ -52,3 +52,4 @@
 {"task": "ai-derm-image", "flow": "C", "closed": "2026-12-02T16:42:52+07:00", "phases": {"ba": {"wall": 87, "wait": 0}, "dev": {"wall": 1726, "wait": 0}}}
 {"task": "ai-derm-image-answer", "flow": "C-nho", "closed": "2026-12-02T17:39:51+07:00", "phases": {"dev": {"wall": 3117, "wait": 0}}}
 {"task": "ai-chat-errors", "flow": "C-nho", "closed": "2026-12-08T13:42:23+07:00", "phases": {"dev": {"wall": 252, "wait": 0}}}
+{"task": "doctor-core", "flow": "Full", "closed": "2026-12-09T01:32:56+07:00", "phases": {"ba": {"wall": 316, "wait": 0}, "design": {"wall": 724, "wait": 0}, "tl-review": {"wall": 31, "wait": 0}, "dev": {"wall": 3453, "wait": 0}, "code-review": {"wall": 19202, "wait": 0}, "qa-plan": {"wall": 145, "wait": 0}, "qa-run": {"wall": 1738, "wait": 0}}}

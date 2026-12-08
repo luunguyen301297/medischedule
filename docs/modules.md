@@ -20,16 +20,16 @@ vi ghi ở `package-info.java`. Module khác chỉ gọi qua service, không dù
 | `clinic` | `specialty`, `room`, `staff` | A1b, A2 | Có code: danh mục chuyên khoa, phòng khám (admin + API public) |
 | `patient` | `patient` | G1, P0-A, P1, R1, A1a | Có code: hồ sơ bệnh nhân, tìm theo SĐT, cập nhật nhanh CCCD/BHYT/dị ứng tại quầy, kiểm sở hữu hồ sơ (`isOwnedBy` / `requireOwned`), `/api/patient/profiles` |
 | `schedule` | `shift`, `shift_request`, `work_shift`, `work_assignment` | A3, D4 | Có code: ca làm việc, phân ca nhân viên, sinh lười ca khám |
-| `booking` | `appointment`, `doctor_request`, `voucher` | G1, P1, P2, P4, R1, R3, R4, D3 | Có code: lịch hẹn, đặt hộ, check-in cấp STT, vãng lai, hàng đợi, đổi bác sĩ, yêu cầu bác sĩ; "Lịch hẹn của tôi" + bệnh nhân tự hủy, tự đổi lịch tối đa 2 lần (`/api/patient/appointments`, `.../{id}/reschedule`) |
-| `emr` | `medical_record`, `lab_order` | D1, D5, P3 | Có code (chỉ đọc cho bệnh nhân): Lịch sử khám, Hồ sơ một lượt khám, file kết quả xét nghiệm (`/api/patient/records`); gọi booking / patient / pharmacy / storage |
-| `pharmacy` | `drug`, `drug_batch`, `prescription`, `prescription_item` | D2, DS1–DS3, A2 | Có code: đọc đơn thuốc đã ký / đã phát của lượt khám (`PrescriptionService.forAppointment`, emr gọi) |
-| `billing` | `service` (MedicalService), `invoice`, `invoice_item` | R2, A2, DS3 | Mới có entity |
-| `aftercare` | `feedback`, `care_plan`, `health_measurement` | P5, P6, D6, A6 | Có code: đánh giá lượt khám của bệnh nhân (`/api/patient/visit-reviews`) |
+| `booking` | `appointment`, `doctor_request`, `voucher` | G1, P1, P2, P4, R1, R3, R4, D3 | Có code: lịch hẹn, đặt hộ, check-in cấp STT, vãng lai, hàng đợi lễ tân & bác sĩ (D3: gọi số, nhắc loa, vắng mặt sau 3 lần gọi, chuyển phòng, màn hình gọi số SSE), đổi bác sĩ, yêu cầu bác sĩ; "Lịch hẹn của tôi" + bệnh nhân tự hủy, tự đổi lịch tối đa 2 lần |
+| `emr` | `medical_record`, `lab_order` | D1, D5, P3 | Có code: khám lâm sàng, lưu nháp/ký bệnh án, chỉ định & kết quả/file cận lâm sàng (D1), tra cứu EMR & xuất trích sao ghi AuditLog (D5), Lịch sử khám & Hồ sơ khám bệnh nhân (`/api/patient/records`), nhắc tái khám |
+| `pharmacy` | `drug`, `drug_batch`, `prescription`, `prescription_item` | D2, DS1–DS3, A2 | Có code: quầy dược cấp phát FEFO/kho/kiểm kê/bán lẻ (`/api/pharmacy/**`), bác sĩ kê đơn điện tử, kiểm tra dị ứng/trùng hoạt chất, sao chép đơn cũ, ký số & duyệt thuốc thay thế (`/api/doctor/**`) |
+| `billing` | `service` (MedicalService), `invoice`, `invoice_item` | R2, A2, DS3 | Có code: bảng giá dịch vụ, phí khám/chỉ định theo khoa, hóa đơn bán thuốc lẻ |
+| `aftercare` | `feedback`, `care_plan`, `health_measurement` | P5, P6, D1, D6, A6 | Có code: đánh giá lượt khám của bệnh nhân (`/api/patient/visit-reviews`), lập kế hoạch theo dõi mạn tính khi khám (`CarePlanService`) |
 | `support` | `support_conversations`, `support_messages` | Chat CSKH (task support-chat) | Có code: chat khách vãng lai / bệnh nhân với vai trò SUPPORT + ADMIN, SSE (`/api/public/support/**`, `/api/support/**`) |
 | `commission` | `commission_policy`, `doctor_commission` | A5, D7 | Mới có entity |
 | `notification` | `notification` | P1, P4, R3 (gửi Push / Zalo / SMS) | Mới có entity |
-| `system` | `system_setting`, `audit_log` | A4 | Mới có entity |
-| `ai` | `ai_analysis` | Luồng AI: ảnh da liễu, chỉ số xét nghiệm, lời khuyên LLM | Mới có entity; gọi `ai-service/` |
+| `system` | `system_setting`, `audit_log` | A4, D3, D5 | Có code: tham số hệ thống (`SystemSettingService`), ghi nhật ký thao tác/truy cập EMR (`AuditLogService`) |
+| `ai` | `ai_analysis` | Luồng AI: trợ lý chat triệu chứng & ảnh da trang chủ | Có code: trợ lý AI SSE qua Ollama (`/api/public/ai/**`) |
 | `common` | Không có bảng | `config` (AppProperties, MinIO, OpenAPI), `exception` (ApiException) | Có code |
 
 ## Web (`web/src`)
@@ -42,10 +42,10 @@ Chia theo vai trò, mỗi khu một thư mục `features/<khu>` export route t�
 | Khách (chưa đăng nhập) | `features/landing` | cms, booking, clinic | Có code: trang giới thiệu, BookingWidget |
 | Mọi vai trò | `features/auth`, `features/home` | auth | Có code: đăng nhập, đăng ký, trang sau đăng nhập |
 | Khách & Bệnh nhân | `features/patient` (`/me/*`) | patient, booking, emr, aftercare, ai, notification | Có code: Lịch hẹn của tôi (xem, tự hủy), Lịch sử khám (kèm đánh giá lượt khám), Hồ sơ khám (chỉ đọc) |
-| Bác sĩ | `features/doctor` | schedule, booking, emr, pharmacy, aftercare, commission, ai | Chưa tạo |
-| Lễ tân | `features/admin/booking`, `features/admin/reception` | booking, patient, schedule, clinic | Có code: Lịch hẹn (`/admin/bookings`) & Tiếp đón check-in, vãng lai, hàng đợi, yêu cầu bác sĩ (`/admin/reception`) |
-| CSKH | `features/support` (ô chat khách ở trang chủ; `/admin/support` + ô chat nổi khu quản trị) | support | Có code: chat CSKH |
-| Dược sĩ | `features/pharmacy` | pharmacy, billing | Chưa tạo |
+| Bác sĩ | `features/doctor` (`/doctor/*`, `/queue-display`) | booking, emr, pharmacy, aftercare, patient, billing, storage, system | Có code (Lô 1): Hàng đợi & gọi số phòng khám (`D3` + màn hình gọi số công khai), Khám bệnh & CLS & kế hoạch mạn tính (`D1`), Kê đơn điện tử & duyệt thay thế (`D2`), Tra cứu EMR & xuất trích sao (`D5`) |
+| Lễ tân | `features/admin/booking`, `features/admin/reception`, `features/admin/followup` | booking, patient, schedule, clinic, emr | Có code: Lịch hẹn (`/admin/bookings`), Tiếp đón & hàng đợi (`/admin/reception`), Nhắc tái khám (`/admin/follow-ups`) |
+| CSKH | `features/support` (ô chat khách ở trang chủ; `/admin/support` + ô chat nổi khu quản trị) | support, ai | Có code: chat CSKH & trợ lý AI |
+| Dược sĩ | `features/admin/pharmacy` (`/admin/pharmacy`) | pharmacy, billing | Có code: cấp phát đơn, tồn kho/lô, kiểm kê, đề xuất thay thế, bán thuốc lẻ |
 | Quản trị | `features/admin` (`/admin/*`) | auth, cms, clinic, schedule, booking, patient, billing, commission, aftercare, system | Có code: layout, tài khoản (`staff`), trang chủ (`homepage`), chuyên khoa (`specialty`), ca & lịch làm việc (`workshift`), lịch hẹn (`booking`), lễ tân (`reception`) |
 
 ## Ngoài backend và web

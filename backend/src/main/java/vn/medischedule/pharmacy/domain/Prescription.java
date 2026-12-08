@@ -41,6 +41,9 @@ public class Prescription {
     /** Thời điểm bác sĩ ký đơn. */
     private OffsetDateTime signedAt;
 
+    /** Lý do lâm sàng khi bác sĩ xác nhận ngoại lệ dù có cảnh báo dị ứng / trùng hoạt chất. */
+    private String allergyOverrideReason;
+
     /** staff.id của dược sĩ cấp thuốc. */
     private Long dispensedBy;
 

@@ -110,6 +110,29 @@ public class PatientService {
                 .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ bệnh nhân không tồn tại"));
     }
 
+    /** Tìm hồ sơ còn hiệu lực cho bác sĩ tra cứu EMR (D5) theo Mã BN, CCCD, SĐT hoặc họ tên. */
+    @Transactional(readOnly = true)
+    public List<PatientProfile> searchForDoctor(String q) {
+        String raw = q == null ? "" : q.trim();
+        if (raw.isEmpty()) {
+            return List.of();
+        }
+        String esc = raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return patients.searchForDoctor(raw, esc.toUpperCase(Locale.ROOT) + "%", "%" + esc.toLowerCase(Locale.ROOT) + "%")
+                .stream()
+                .map(PatientProfile::of)
+                .toList();
+    }
+
+    /** Hồ sơ đầy đủ còn hiệu lực cho bác sĩ xem; đã gộp hoặc không có → 404 PATIENT_NOT_FOUND. */
+    @Transactional(readOnly = true)
+    public PatientProfile requireActiveProfile(Long id) {
+        return patients.findById(id)
+                .filter(x -> x.getMergedInto() == null)
+                .map(PatientProfile::of)
+                .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ bệnh nhân không tồn tại"));
+    }
+
     /**
      * Hồ sơ cùng SĐT và cùng họ tên (không phân biệt hoa thường, khoảng trắng thừa) thì dùng lại; không có thì tạo mới.
      * Tránh hồ sơ trùng khi lễ tân gõ lại tên khách quen mà không bấm chọn hồ sơ có sẵn.

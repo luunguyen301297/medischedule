@@ -28,6 +28,9 @@ public class MedicalRecord {
     /** Triệu chứng, lý do khám. */
     private String symptoms;
 
+    /** Tiền sử bệnh lý ghi nhận trong lượt khám. */
+    private String medicalHistory;
+
     /** Sinh hiệu dạng JSON: {bp, pulse, temp, spo2, weight}. */
     @JdbcTypeCode(SqlTypes.JSON)
     private String vitalSigns;
@@ -44,6 +47,9 @@ public class MedicalRecord {
 
     /** Ngày hẹn tái khám. */
     private LocalDate followUpDate;
+
+    /** staff.id bác sĩ ký bệnh án. */
+    private Long signedBy;
 
     /** Thời điểm bác sĩ ký; khác NULL thì bệnh án bị khóa sửa. */
     private OffsetDateTime signedAt;

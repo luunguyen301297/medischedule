@@ -3,7 +3,6 @@ import { SupportPage } from '@/features/support'
 import BookingPage from './booking/BookingPage'
 import FollowUpPage from './followup/FollowUpPage'
 import HomepageSettingsPage from './homepage/HomepageSettingsPage'
-import ComingSoonPage from './placeholder/ComingSoonPage'
 import AdminLayout from './layout/AdminLayout'
 import PriceListPage from './pricing/PriceListPage'
 import ReceptionPage from './reception/ReceptionPage'
@@ -21,7 +20,7 @@ export default function AdminRoutes() {
         <Route index element={<Navigate to="bookings" replace />} />
         <Route path="bookings" element={<BookingPage />} />
         <Route path="reception" element={<ReceptionPage />} />
-        <Route path="doctor" element={<ComingSoonPage key="doctor" title="Bác sĩ" />} />
+        <Route path="doctor" element={<Navigate to="/doctor" replace />} />
         <Route path="pharmacy" element={<PharmacyPage />} />
         <Route path="staff" element={<StaffPage key="staff" group="staff" />} />
         <Route path="patients" element={<StaffPage key="patient" group="patient" />} />

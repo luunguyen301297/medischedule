@@ -69,6 +69,15 @@ public class PriceListService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public ServiceResponse requireActiveLab(Long serviceId) {
+        MedicalService s = find(serviceId);
+        if (!s.isActive() || s.getType() != Type.LAB) {
+            throw ApiException.badRequest("LAB_SERVICE_INVALID", "Dịch vụ cận lâm sàng không tồn tại hoặc đã ngừng áp dụng");
+        }
+        return toResponse(s, Map.of());
+    }
+
     /** AC-04..08; phí khám theo khoa và phí chỉ định không tạo ở đây (AC-19). */
     public ServiceResponse create(ServiceRequest req) {
         MedicalService s = new MedicalService();

@@ -100,6 +100,12 @@ public class Appointment {
     /** Thời điểm khám xong; thời gian khám = finishedAt - startedAt. */
     private OffsetDateTime finishedAt;
 
+    /** Số lần bác sĩ đã gọi số / nhắc loa (cần >= 3 mới được đánh dấu vắng mặt tại phòng khám). */
+    private short callCount = 0;
+
+    /** Thời điểm gọi loa gần nhất. */
+    private OffsetDateTime lastCalledAt;
+
     /** Số lần đã đổi lịch, tối đa 2. */
     private short rescheduleCount = 0;
 
