@@ -1775,3 +1775,32 @@ V26 đã bỏ cột patient.relation, mỗi tài khoản tối đa 1 hồ sơ (u
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
 - dev+qa+review (Solo, C-nhỏ): image-guide.md (khung 5 phần, câu mẫu ca nhẹ, thuật ngữ, bảng hình ảnh→khả năng, zona khám hôm nay/mai) chỉ ghép khi có ảnh (prompt có ảnh ~3.700 token → tách để câu chữ gọn); OLLAMA_CONTEXT_LENGTH 8192 (RAM 4,4/7,6 GB); làm nóng khi khởi động (135 s nền, câu đầu sau đó 16 s thay vì 503); thẻ thiếu → suy khoa nếu câu trả lời nhắc đúng 1 khoa; red flag bong da diện rộng. Unit 14/14. Ảnh thật: từ 'xin lỗi... nốt đỏ' → mô tả dát đỏ + sẩn, nêu viêm da tiếp xúc / trứng cá đỏ / mụn viêm, hỏi thêm, dặn chăm sóc, mức khẩn; ảnh vòng tròn → nấm da. Bộ 34 câu chữ: 33/34 (câu sai bong da sau thuốc — đã thêm từ khoá, kiểm lại → cấp cứu). Còn hạn chế: model vẫn hỏi lại 'bao lâu' khi khách đã nói. Review: 1 Major (mức khẩn zona) đã sửa + nit.
+
+---
+
+### C-nho — Trợ lý AI: thông báo lỗi theo nguyên nhân, base-url theo OLLAMA_PORT (`ai-chat-errors`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-08).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 4p | 0p | 4p |
+| **Cộng** | 4p | 0p | 4p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/ai-chat-errors-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-chat-errors-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ai-chat-errors.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-chat-errors-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-chat-errors-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-chat-errors-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)

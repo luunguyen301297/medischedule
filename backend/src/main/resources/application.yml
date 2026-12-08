@@ -51,7 +51,7 @@ app:
     streams-per-ip: ${SUPPORT_STREAMS_PER_IP:10}
   # Trợ lý AI trang chủ: Ollama trong docker compose (API tương thích OpenAI)
   ai:
-    base-url: ${AI_BASE_URL:http://localhost:11440/v1}
+    base-url: ${AI_BASE_URL:http://localhost:${OLLAMA_PORT:11440}/v1}
     model: ${OLLAMA_MODEL:gemma4:e4b}
 
 management:

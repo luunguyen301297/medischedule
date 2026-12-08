@@ -112,7 +112,8 @@ export default function AiChatWidget() {
       if (!res.ok || !res.body) {
         // 400 / 429: server trả JSON {code, message} trước khi mở stream
         const err = (await res.json().catch(() => null)) as { message?: string } | null
-        throw new ChatError(err?.message ?? BUSY_MESSAGE)
+        // Không có JSON + 5xx: thường là backend chưa chạy (proxy Vite trả lỗi rỗng), không phải AI bận
+        throw new ChatError(err?.message ?? (res.status >= 500 ? 'Không kết nối được máy chủ, vui lòng thử lại sau' : BUSY_MESSAGE))
       }
       const out: { reply?: ChatReply; error?: string } = {}
       await readEventStream(res.body, (e) => {
