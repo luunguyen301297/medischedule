@@ -17,6 +17,7 @@ import vn.medischedule.clinic.domain.Specialty;
 import vn.medischedule.clinic.domain.Staff;
 import vn.medischedule.clinic.dto.ClinicDtos.BookingDoctorInfo;
 import vn.medischedule.clinic.dto.ClinicDtos.DoctorOption;
+import vn.medischedule.clinic.dto.ClinicDtos.DoctorStaffInfo;
 import vn.medischedule.clinic.dto.ClinicDtos.PublicDoctor;
 import vn.medischedule.clinic.dto.ClinicDtos.RoomRequest;
 import vn.medischedule.clinic.dto.ClinicDtos.RoomResponse;
@@ -108,6 +109,34 @@ public class ClinicCatalogService {
         Staff st = staff.findByUserId(userId)
                 .orElseThrow(() -> ApiException.notFound("STAFF_PROFILE_NOT_FOUND", "Nhân viên chưa có hồ sơ"));
         return toProfile(st);
+    }
+
+    /** Hồ sơ bác sĩ đang hoạt động theo users.id; không phải bác sĩ / đã nghỉ → empty. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<DoctorStaffInfo> findDoctorStaff(Long userId) {
+        if (userId == null) {
+            return java.util.Optional.empty();
+        }
+        UserResponse u = auth.get(userId);
+        if (!RoleCode.DOCTOR.equals(u.role()) || !u.enabled()) {
+            return java.util.Optional.empty();
+        }
+        return staff.findByUserId(userId)
+                .filter(Staff::isActive)
+                .map(st -> {
+                    Specialty sp = st.getSpecialty();
+                    return new DoctorStaffInfo(st.getId(), u.id(), st.getFullName(),
+                            sp == null ? null : sp.getId(), sp == null ? null : sp.getName(),
+                            st.getDegree(), st.getLicenseNo());
+                });
+    }
+
+    /** Bắt buộc tài khoản có hồ sơ bác sĩ đang hoạt động; không đủ điều kiện → 403 DOCTOR_PROFILE_REQUIRED. */
+    @Transactional(readOnly = true)
+    public DoctorStaffInfo requireDoctorStaff(Long userId) {
+        return findDoctorStaff(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.FORBIDDEN, "DOCTOR_PROFILE_REQUIRED",
+                        "Tài khoản chưa có hồ sơ bác sĩ đang hoạt động"));
     }
 
     /** Tạo hoặc sửa hồ sơ nhân viên; họ tên / SĐT lấy theo tài khoản. Không phải bác sĩ thì xoá cột chuyên môn. */

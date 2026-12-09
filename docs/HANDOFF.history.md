@@ -1983,3 +1983,40 @@ Them tab Dieu phoi STT cho Le tan (KPI dashboard, Len/Xuong/Uu tien/Doi STT Inse
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### Full — Khu Bác sĩ Lô 1: Hàng đợi (D3), Khám bệnh (D1), Kê đơn (D2), Tra cứu EMR (D5) (`doctor-core`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-09).
+
+Hoàn tất Lô 1 khu Bác sĩ (D3 Hàng đợi + SSE màn hình gọi số, D1 Khám bệnh & CLS & CarePlan, D2 Kê đơn điện tử & duyệt thay thế thuốc, D5 Tra cứu & trích sao EMR); 87/87 test tự động + live browser QA PASSED
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 5p | 0p | 5p |
+| design | 12p | 0p | 12p |
+| tl-review | 0p | 0p | 0p |
+| dev | 57p | 0p | 57p |
+| code-review | 5g20 | 0p | 5g20 |
+| qa-plan | 2p | 0p | 2p |
+| qa-run | 28p | 0p | 28p |
+| **Cộng** | 7g06 | 0p | 7g06 |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/doctor-core-ba-spec.md |
+| Tech Design | ⬜ | docs/design/doctor-core-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-doctor-core.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/doctor-core-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/doctor-core-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/doctor-core-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)

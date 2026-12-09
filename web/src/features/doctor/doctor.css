@@ -1,0 +1,356 @@
+/* Khu Bác sĩ (/doctor/*) và Màn hình gọi số (/queue-display).
+   Chỉ dùng biến màu --ms-* từ shared/theme/theme.ts; phẳng, không box-shadow. */
+
+.doc-shell {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: 248px 1fr;
+  transition: grid-template-columns 0.2s;
+  background: var(--ms-surface);
+}
+.doc-shell.is-collapsed {
+  grid-template-columns: 72px 1fr;
+}
+.doc-side {
+  background: var(--ms-side);
+  color: var(--ms-on-primary);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 12px;
+  gap: 16px;
+  overflow: hidden;
+}
+.doc-side-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+.doc-shell.is-collapsed .doc-side {
+  padding-inline: 8px;
+}
+.doc-shell.is-collapsed .doc-side-head {
+  justify-content: center;
+}
+.doc-side .brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ms-on-primary);
+}
+.doc-side .brand-mark {
+  background: var(--ms-on-primary);
+  color: var(--ms-side);
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.doc-side .doc-toggle.ant-btn {
+  color: var(--ms-on-primary);
+}
+.doc-side .doc-toggle.ant-btn:hover {
+  color: var(--ms-on-primary);
+  background: var(--ms-side-hover);
+}
+.doc-side .ant-menu {
+  border-inline-end: 0 !important;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.doc-menu-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.doc-user {
+  margin-top: auto;
+  border-top: 1px solid var(--ms-on-primary-line);
+  padding: 14px 8px 0;
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.doc-user-info {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.doc-user-info b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-user-sub {
+  color: var(--ms-brand-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-side .doc-logout.ant-btn {
+  border-color: var(--ms-on-primary-line);
+}
+.doc-shell.is-collapsed .doc-side .ant-menu-inline-collapsed {
+  width: 100%;
+}
+.doc-shell.is-collapsed .doc-user {
+  display: grid;
+  justify-items: center;
+  padding-inline: 0;
+}
+.doc-shell.is-collapsed .doc-user .doc-logout.ant-btn {
+  width: 44px;
+  min-width: 44px;
+  padding-inline: 0;
+}
+
+.doc-main {
+  overflow: auto;
+  min-width: 0;
+  background: var(--ms-surface);
+}
+.doc-page {
+  padding: 20px 24px 32px;
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.doc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.doc-head h1 {
+  font-size: 24px;
+  margin: 0 0 4px;
+  font-weight: 700;
+  color: var(--ms-ink);
+}
+.doc-head p {
+  margin: 0;
+  color: var(--ms-ink-soft);
+  font-size: 14.5px;
+}
+.doc-muted {
+  color: var(--ms-ink-soft);
+}
+.doc-card {
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  padding: 16px 20px;
+  background: var(--ms-surface);
+}
+.doc-card-active {
+  border-color: var(--ms-primary);
+  background: var(--ms-primary-soft);
+}
+.doc-card h2,
+.doc-section-title {
+  font-size: 16.5px;
+  font-weight: 600;
+  margin: 0 0 12px;
+  color: var(--ms-ink);
+}
+.doc-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+}
+.doc-stat {
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: var(--ms-surface);
+  display: grid;
+  gap: 4px;
+}
+.doc-stat-highlight {
+  background: var(--ms-primary-soft);
+  border-color: var(--ms-primary);
+}
+.doc-stat-label {
+  font-size: 13.5px;
+  color: var(--ms-ink-soft);
+}
+.doc-stat-val {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ms-ink);
+}
+.doc-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.doc-vitals-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.doc-two-col {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+.doc-patient-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  padding: 14px 18px;
+  background: var(--ms-primary-soft);
+}
+.doc-kv {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px 20px;
+  margin: 0;
+}
+.doc-kv dt {
+  font-size: 13px;
+  color: var(--ms-ink-soft);
+}
+.doc-kv dd {
+  margin: 2px 0 0;
+  font-weight: 500;
+  color: var(--ms-ink);
+}
+
+/* ================= Màn hình gọi số công khai (/queue-display) ================= */
+.qd-page {
+  min-height: 100vh;
+  background: var(--ms-surface);
+  padding: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.qd-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--ms-border);
+}
+.qd-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.qd-brand-mark {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--ms-primary);
+  color: var(--ms-on-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.qd-brand h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+}
+.qd-hero {
+  border: 2px solid var(--ms-primary);
+  background: var(--ms-primary-soft);
+  border-radius: 14px;
+  padding: 28px 32px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.qd-hero-num {
+  font-size: 64px;
+  line-height: 1;
+  font-weight: 800;
+  color: var(--ms-primary);
+}
+.qd-hero-patient {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--ms-ink);
+}
+.qd-hero-room {
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--ms-primary);
+  padding: 12px 24px;
+  border: 1px solid var(--ms-primary);
+  border-radius: 10px;
+  background: var(--ms-surface);
+}
+.qd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 20px;
+}
+
+/* ================= Bản in trích sao bệnh án (D5) ================= */
+.doc-transcript {
+  border: 1px solid var(--ms-border);
+  border-radius: 8px;
+  padding: 24px;
+  background: var(--ms-surface);
+  color: var(--ms-ink);
+}
+.doc-transcript-head {
+  text-align: center;
+  border-bottom: 1px solid var(--ms-border);
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+}
+.doc-transcript-head h2 {
+  margin: 4px 0;
+  font-size: 20px;
+  font-weight: 700;
+}
+.doc-transcript-sec {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--ms-border);
+}
+.doc-transcript-sec h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .doc-printable,
+  .doc-printable * {
+    visibility: visible;
+  }
+  .doc-printable {
+    position: fixed;
+    inset: 0;
+    padding: 16px;
+    border: 0;
+  }
+}

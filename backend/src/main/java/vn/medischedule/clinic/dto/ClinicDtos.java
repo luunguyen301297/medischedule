@@ -39,6 +39,10 @@ public final class ClinicDtos {
     public record BookingDoctorInfo(Long staffId, Long userId, String fullName, Long specialtyId, String specialtyName,
                                     int slotMinutes, Long roomId, String roomName) {}
 
+    /** Hồ sơ bác sĩ đang hoạt động cho phân hệ bác sĩ. */
+    public record DoctorStaffInfo(Long staffId, Long userId, String fullName, Long specialtyId, String specialtyName,
+                                  String degree, String licenseNo) {}
+
     /** Bác sĩ đang hoạt động cho ô chọn; specialtyId null = chưa có khoa. */
     public record DoctorOption(Long userId, String fullName, Long specialtyId, String specialtyName) {}
 

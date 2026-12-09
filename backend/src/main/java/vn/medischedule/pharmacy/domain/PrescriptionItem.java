@@ -13,6 +13,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.OffsetDateTime;
+
 /** Dòng thuốc; dược sĩ đề xuất thuốc thay thế, bác sĩ duyệt. */
 @Entity
 @Table(name = "prescription_item")
@@ -52,4 +54,13 @@ public class PrescriptionItem {
     /** Trạng thái đề xuất thay thế: PENDING, APPROVED/REJECTED (bác sĩ duyệt). */
     @Enumerated(EnumType.STRING)
     private SubstituteStatus substituteStatus;
+
+    /** Ghi chú duyệt hoặc lý do từ chối đề xuất thay thế của bác sĩ. */
+    private String substituteNote;
+
+    /** staff.id bác sĩ xử lý đề xuất thay thế. */
+    private Long substituteDecidedBy;
+
+    /** Thời điểm bác sĩ duyệt / từ chối thay thế. */
+    private OffsetDateTime substituteDecidedAt;
 }

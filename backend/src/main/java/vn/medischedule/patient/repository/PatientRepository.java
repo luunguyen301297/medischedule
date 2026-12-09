@@ -33,6 +33,19 @@ public interface PatientRepository extends JpaRepository<Patient, Long> {
     @Query(value = "SELECT count(*) " + RECEPTION_SEARCH_FILTER, nativeQuery = true)
     long countForReception(@Param("q") String q, @Param("qLike") String qLike);
 
+    /** Tìm bệnh nhân cho bác sĩ tra cứu EMR theo Mã BN, CCCD hoặc SĐT (D5). */
+    @Query(value = """
+            SELECT * FROM patient p
+            WHERE p.merged_into_id IS NULL
+              AND (UPPER(p.patient_code) LIKE :prefix ESCAPE '\\'
+                   OR p.national_id = :exact
+                   OR p.phone LIKE :prefix ESCAPE '\\'
+                   OR LOWER(p.full_name) LIKE :like ESCAPE '\\')
+            ORDER BY p.id DESC
+            LIMIT 20
+            """, nativeQuery = true)
+    List<Patient> searchForDoctor(@Param("exact") String exact, @Param("prefix") String prefix, @Param("like") String like);
+
     boolean existsByNationalId(String nationalId);
 
     boolean existsByNationalIdAndIdNot(String nationalId, Long id);

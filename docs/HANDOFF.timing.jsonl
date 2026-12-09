@@ -57,3 +57,4 @@
 {"task": "reception-patient-lookup-and-print", "flow": "C", "closed": "2026-12-07T16:18:08+07:00", "phases": {"ba": {"wall": 1, "wait": 0}, "dev": {"wall": 290, "wait": 0}, "code-review": {"wall": 464, "wait": 0}, "qa-run": {"wall": 135, "wait": 0}}}
 {"task": "ai-chat-errors", "flow": "C-nho", "closed": "2026-12-08T13:42:23+07:00", "phases": {"dev": {"wall": 252, "wait": 0}}}
 {"task": "reception-queue-reorder", "flow": "C", "closed": "2026-12-08T22:57:59+07:00", "phases": {"ba": {"wall": 989, "wait": 0}, "tl-review": {"wall": 50, "wait": 0}, "dev": {"wall": 240, "wait": 0}, "qa-run": {"wall": 371, "wait": 0}}}
+{"task": "doctor-core", "flow": "Full", "closed": "2026-12-09T01:32:56+07:00", "phases": {"ba": {"wall": 316, "wait": 0}, "design": {"wall": 724, "wait": 0}, "tl-review": {"wall": 31, "wait": 0}, "dev": {"wall": 3453, "wait": 0}, "code-review": {"wall": 19202, "wait": 0}, "qa-plan": {"wall": 145, "wait": 0}, "qa-run": {"wall": 1738, "wait": 0}}}

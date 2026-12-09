@@ -68,6 +68,45 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query("select a from Appointment a where a.id = :id")
     Optional<Appointment> lockById(@Param("id") Long id);
 
+    boolean existsByDoctorIdAndStatus(Long doctorId, Appointment.Status status);
+
+    boolean existsByDoctorIdAndPatientIdAndStatus(Long doctorId, Long patientId, Appointment.Status status);
+
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM medical_record mr WHERE mr.appointment_id = :id AND mr.signed_at IS NOT NULL)
+                OR EXISTS (SELECT 1 FROM prescription rx WHERE rx.appointment_id = :id AND rx.status <> 'DRAFT')
+            """, nativeQuery = true)
+    boolean hasLockedClinicalDocuments(@Param("id") Long id);
+
+    @Query("""
+            select a.doctorId as doctorId, a.startAt as startAt from Appointment a
+            where a.doctorId in :doctorIds and a.startAt >= :from and a.startAt < :to
+              and a.status <> vn.medischedule.booking.domain.Appointment.Status.CANCELLED
+              and a.channel <> vn.medischedule.booking.domain.Appointment.Channel.WALK_IN
+            """)
+    List<DoctorTakenSlotView> findTakenStartAtForDoctors(@Param("doctorIds") java.util.Collection<Long> doctorIds,
+                                                         @Param("from") OffsetDateTime from,
+                                                         @Param("to") OffsetDateTime to);
+
+    interface DoctorTakenSlotView {
+        Long getDoctorId();
+        OffsetDateTime getStartAt();
+    }
+
+    Optional<Appointment> findFirstByDoctorIdAndVisitDateAndStatusOrderByQueueNumberAscIdAsc(
+            Long doctorId, LocalDate visitDate, Appointment.Status status);
+
+    Optional<Appointment> findFirstByDoctorIdAndVisitDateAndWorkShiftIdAndStatusOrderByQueueNumberAscIdAsc(
+            Long doctorId, LocalDate visitDate, Long workShiftId, Appointment.Status status);
+
+    @Query("""
+            select a.id from Appointment a
+            where a.patientId = :patientId
+              and a.status = vn.medischedule.booking.domain.Appointment.Status.DONE
+            order by a.visitDate desc, a.id desc
+            """)
+    List<Long> findDoneIdsByPatientIdOrderByVisitDateDescIdDesc(@Param("patientId") Long patientId);
+
     /** Khóa theo SĐT người đặt tới hết transaction: đếm lịch chờ + ghi không đua. Khóa riêng với doctor_request. */
     @Query(value = "SELECT CAST(pg_advisory_xact_lock(hashtext('appointment:' || :phone)) AS text)", nativeQuery = true)
     String lockPhone(@Param("phone") String phone);
@@ -336,6 +375,159 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         String getWorkShiftStart();
         String getWorkShiftEnd();
         String getSymptoms();
+    }
+
+    @Query(value = """
+            SELECT a.id AS "appointmentId", a.booking_code AS "bookingCode",
+                   to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate",
+                   a.queue_number AS "queueNumber",
+                   p.id AS "patientId", p.patient_code AS "patientCode", p.full_name AS "patientName",
+                   a.booker_phone AS "phone", p.allergy_note AS "allergyNote", a.channel AS "channel",
+                   a.is_designated AS "designated", a.start_at AS "startAt", a.checked_in_at AS "checkedInAt",
+                   a.started_at AS "startedAt", a.finished_at AS "finishedAt",
+                   a.call_count AS "callCount", a.last_called_at AS "lastCalledAt",
+                   a.status AS "status", a.symptoms AS "symptoms",
+                   ws.id AS "workShiftId", ws.name AS "workShiftName",
+                   to_char(ws.start_time, 'HH24:MI') AS "workShiftStart",
+                   to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd",
+                   r.name AS "roomName", sp.id AS "specialtyId", sp.name AS "specialtyName",
+                   (EXISTS (SELECT 1 FROM medical_record mr
+                            WHERE mr.appointment_id = a.id AND mr.signed_at IS NOT NULL)
+                    OR EXISTS (SELECT 1 FROM prescription rx
+                               WHERE rx.appointment_id = a.id AND rx.status <> 'DRAFT')) AS "hasSignedRecord"
+            FROM appointment a
+            JOIN patient p ON p.id = a.patient_id
+            JOIN shift sh ON sh.id = a.shift_id
+            JOIN room r ON r.id = sh.room_id
+            LEFT JOIN specialty sp ON sp.id = r.specialty_id
+            LEFT JOIN work_shift ws ON ws.id = a.work_shift_id
+            WHERE a.doctor_id = :doctorStaffId
+              AND (
+                  (a.visit_date = :date
+                   AND a.status IN ('CHECKED_IN', 'IN_PROGRESS', 'DONE', 'NO_SHOW')
+                   AND (:workShiftId = 0 OR a.work_shift_id = :workShiftId))
+                  OR (a.visit_date < :date AND a.status = 'IN_PROGRESS')
+              )
+            ORDER BY CASE a.status
+                         WHEN 'IN_PROGRESS' THEN 0
+                         WHEN 'CHECKED_IN' THEN 1
+                         WHEN 'DONE' THEN 2
+                         ELSE 3
+                     END,
+                     a.visit_date,
+                     a.queue_number NULLS LAST,
+                     a.id
+            """, nativeQuery = true)
+    List<DoctorQueueRowView> findDoctorQueueRows(@Param("date") LocalDate date,
+                                                 @Param("doctorStaffId") Long doctorStaffId,
+                                                 @Param("workShiftId") long workShiftId);
+
+    @Query(value = """
+            SELECT a.id AS "appointmentId", a.booking_code AS "bookingCode", a.patient_id AS "patientId",
+                   a.doctor_id AS "doctorStaffId", st.user_id AS "doctorUserId", st.full_name AS "doctorName",
+                   to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate",
+                   a.work_shift_id AS "workShiftId", ws.name AS "workShiftName",
+                   COALESCE(sp.id, asp.id) AS "specialtyId", COALESCE(sp.name, asp.name) AS "specialtyName",
+                   r.name AS "roomName", a.queue_number AS "queueNumber",
+                   a.status AS "status", a.symptoms AS "symptoms",
+                   a.started_at AS "startedAt", a.finished_at AS "finishedAt"
+            FROM appointment a
+            LEFT JOIN shift sh ON sh.id = a.shift_id
+            LEFT JOIN staff st ON st.id = a.doctor_id
+            LEFT JOIN room r ON r.id = sh.room_id
+            LEFT JOIN specialty sp ON sp.id = r.specialty_id
+            LEFT JOIN specialty asp ON asp.id = a.specialty_id
+            LEFT JOIN work_shift ws ON ws.id = a.work_shift_id
+            WHERE a.id IN (:ids)
+            """, nativeQuery = true)
+    List<VisitContextView> findVisitContexts(@Param("ids") java.util.Collection<Long> ids);
+
+    interface VisitContextView {
+        Long getAppointmentId();
+        String getBookingCode();
+        Long getPatientId();
+        Long getDoctorStaffId();
+        Long getDoctorUserId();
+        String getDoctorName();
+        String getVisitDate();
+        Long getWorkShiftId();
+        String getWorkShiftName();
+        Long getSpecialtyId();
+        String getSpecialtyName();
+        String getRoomName();
+        Short getQueueNumber();
+        String getStatus();
+        String getSymptoms();
+        Instant getStartedAt();
+        Instant getFinishedAt();
+    }
+
+    @Query(value = """
+            SELECT a.id AS "appointmentId", a.queue_number AS "queueNumber", p.full_name AS "patientName",
+                   p.patient_code AS "patientCode", a.status AS "status",
+                   a.call_count AS "callCount", a.last_called_at AS "lastCalledAt",
+                   r.id AS "roomId", r.name AS "roomName",
+                   sp.id AS "specialtyId", sp.name AS "specialtyName",
+                   st.full_name AS "doctorName"
+            FROM appointment a
+            JOIN patient p ON p.id = a.patient_id
+            JOIN shift sh ON sh.id = a.shift_id
+            JOIN staff st ON st.id = a.doctor_id
+            JOIN room r ON r.id = sh.room_id
+            LEFT JOIN specialty sp ON sp.id = r.specialty_id
+            WHERE a.visit_date = :date
+              AND a.status IN ('IN_PROGRESS', 'CHECKED_IN')
+              AND (:specialtyId = 0 OR sp.id = :specialtyId)
+              AND (:roomId = 0 OR r.id = :roomId)
+            ORDER BY a.last_called_at DESC NULLS LAST, r.name, a.queue_number NULLS LAST, a.id
+            """, nativeQuery = true)
+    List<QueueDisplayRowView> findQueueDisplayRows(@Param("date") LocalDate date,
+                                                   @Param("specialtyId") long specialtyId,
+                                                   @Param("roomId") long roomId);
+
+    interface DoctorQueueRowView {
+        Long getAppointmentId();
+        String getBookingCode();
+        String getVisitDate();
+        Short getQueueNumber();
+        Long getPatientId();
+        String getPatientCode();
+        String getPatientName();
+        String getPhone();
+        String getAllergyNote();
+        String getChannel();
+        Boolean getDesignated();
+        Instant getStartAt();
+        Instant getCheckedInAt();
+        Instant getStartedAt();
+        Instant getFinishedAt();
+        Short getCallCount();
+        Instant getLastCalledAt();
+        String getStatus();
+        String getSymptoms();
+        Long getWorkShiftId();
+        String getWorkShiftName();
+        String getWorkShiftStart();
+        String getWorkShiftEnd();
+        String getRoomName();
+        Long getSpecialtyId();
+        String getSpecialtyName();
+        Boolean getHasSignedRecord();
+    }
+
+    interface QueueDisplayRowView {
+        Long getAppointmentId();
+        Short getQueueNumber();
+        String getPatientName();
+        String getPatientCode();
+        String getStatus();
+        Short getCallCount();
+        Instant getLastCalledAt();
+        Long getRoomId();
+        String getRoomName();
+        Long getSpecialtyId();
+        String getSpecialtyName();
+        String getDoctorName();
     }
 
     interface DoctorShiftCountView {

@@ -12,6 +12,7 @@ export default function HomePage() {
   const { data: me, isLoading } = useQuery({ queryKey: ['me'], queryFn: authApi.me })
 
   if (me?.role === 'ADMIN') return <Navigate to="/admin" replace />
+  if (me?.role === 'DOCTOR') return <Navigate to="/doctor" replace />
   if (me?.role === 'RECEPTIONIST') return <Navigate to="/admin/bookings" replace />
   if (me?.role === 'PHARMACIST') return <Navigate to="/admin/pharmacy" replace />
   // CSKH chỉ làm ở trang Chat CSKH
