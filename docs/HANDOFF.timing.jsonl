@@ -56,3 +56,4 @@
 {"task": "reception-notifications", "flow": "C", "closed": "2026-12-07T16:00:07+07:00", "phases": {"ba": {"wall": 1, "wait": 0}, "dev": {"wall": 497, "wait": 0}, "code-review": {"wall": 374, "wait": 0}, "qa-run": {"wall": 108, "wait": 0}}}
 {"task": "reception-patient-lookup-and-print", "flow": "C", "closed": "2026-12-07T16:18:08+07:00", "phases": {"ba": {"wall": 1, "wait": 0}, "dev": {"wall": 290, "wait": 0}, "code-review": {"wall": 464, "wait": 0}, "qa-run": {"wall": 135, "wait": 0}}}
 {"task": "ai-chat-errors", "flow": "C-nho", "closed": "2026-12-08T13:42:23+07:00", "phases": {"dev": {"wall": 252, "wait": 0}}}
+{"task": "reception-queue-reorder", "flow": "C", "closed": "2026-12-08T22:57:59+07:00", "phases": {"ba": {"wall": 989, "wait": 0}, "tl-review": {"wall": 50, "wait": 0}, "dev": {"wall": 240, "wait": 0}, "qa-run": {"wall": 371, "wait": 0}}}

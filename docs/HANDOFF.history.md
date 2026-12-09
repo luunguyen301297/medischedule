@@ -1949,3 +1949,37 @@ Hoan thanh menu Ho so benh nhan (/admin/reception-patients), API tim kiem/tao/li
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Dashboard chinh sua / doi STT thu cong cho Le tan (`reception-queue-reorder`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-08).
+
+Them tab Dieu phoi STT cho Le tan (KPI dashboard, Len/Xuong/Uu tien/Doi STT Insert-Shift), V41 QUEUE_REORDERED, /api/notifications va chuong thong bao Bac si. 32/32 JUnit pass, typecheck sach.
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 16p | 0p | 16p |
+| tl-review | 0p | 0p | 0p |
+| dev | 4p | 0p | 4p |
+| qa-run | 6p | 0p | 6p |
+| **Cộng** | 27p | 0p | 27p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/reception-queue-reorder-ba-spec.md |
+| Tech Design | ⬜ | docs/design/reception-queue-reorder-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-reception-queue-reorder.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/reception-queue-reorder-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/reception-queue-reorder-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/reception-queue-reorder-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
