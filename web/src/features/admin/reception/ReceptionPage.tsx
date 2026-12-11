@@ -1,14 +1,17 @@
-import { useQuery } from '@tanstack/react-query'
-import { Tabs } from 'antd'
-import { useState } from 'react'
+import { DesktopOutlined } from '@ant-design/icons'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Button, Tabs } from 'antd'
+import { useEffect, useState } from 'react'
 import { receptionDeskApi } from './api'
 import ClinicQueueTab from './ClinicQueueTab'
 import DoctorRequestsTab from './DoctorRequestsTab'
+import QueueDispatchTab from './QueueDispatchTab'
 import TodayCheckInTab from './TodayCheckInTab'
 import './reception.css'
 
-/** Màn Lễ tân (/admin/reception): Tiếp đón check-in hôm nay, Hàng đợi phòng khám và Yêu cầu đặt bác sĩ (AC-01). */
+/** Màn Lễ tân (/admin/reception): Tiếp đón check-in hôm nay, Hàng đợi phòng khám, Điều phối STT và Yêu cầu đặt bác sĩ. */
 export default function ReceptionPage() {
+  const qc = useQueryClient()
   const [activeTab, setActiveTab] = useState('checkin')
 
   const pendingCount = useQuery({
@@ -17,6 +20,40 @@ export default function ReceptionPage() {
     refetchInterval: 30_000,
   })
 
+  // Lắng nghe SSE khi tab trình duyệt đang hiển thị; tạm đóng khi tab ẩn để tiết kiệm giới hạn 10 stream/IP
+  useEffect(() => {
+    let es: EventSource | null = null
+    const refresh = () => {
+      qc.invalidateQueries({ queryKey: ['reception', 'queue'] })
+      qc.invalidateQueries({ queryKey: ['reception', 'today-appointments'] })
+    }
+    const connect = () => {
+      if (es || document.visibilityState === 'hidden') return
+      es = new EventSource('/api/public/queue-display/stream')
+      es.addEventListener('queue-updated', refresh)
+    }
+    const disconnect = () => {
+      if (!es) return
+      es.removeEventListener('queue-updated', refresh)
+      es.close()
+      es = null
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        disconnect()
+      } else {
+        refresh()
+        connect()
+      }
+    }
+    connect()
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      disconnect()
+    }
+  }, [qc])
+
   const count = pendingCount.data ?? 0
 
   return (
@@ -24,8 +61,14 @@ export default function ReceptionPage() {
       <div className="admin-head">
         <div>
           <h1>Lễ tân</h1>
-          <p>Tiếp đón check-in, tiếp nhận khách vãng lai, theo dõi hàng đợi phòng khám và xử lý yêu cầu đặt bác sĩ</p>
+          <p>Tiếp đón check-in, tiếp nhận khách vãng lai, theo dõi hàng đợi, điều phối STT và xử lý yêu cầu đặt bác sĩ</p>
         </div>
+        <Button
+          icon={<DesktopOutlined />}
+          onClick={() => window.open('/queue-display', '_blank', 'noopener,noreferrer')}
+        >
+          Màn hình gọi số
+        </Button>
       </div>
 
       <div className="admin-fill">
@@ -45,6 +88,11 @@ export default function ReceptionPage() {
               key: 'queue',
               label: 'Hàng đợi phòng khám',
               children: <ClinicQueueTab />,
+            },
+            {
+              key: 'dispatch',
+              label: 'Điều phối STT',
+              children: <QueueDispatchTab />,
             },
             {
               key: 'requests',

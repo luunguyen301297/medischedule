@@ -3,6 +3,7 @@ package vn.medischedule.booking.repository;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.medischedule.booking.domain.Appointment;
@@ -200,6 +201,15 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query(value = "SELECT count(*) " + ROW_FROM + " WHERE a.patient_id = :patientId", nativeQuery = true)
     long countRowsByPatient(@Param("patientId") Long patientId);
 
+    /** Các lượt đang chờ (CHECKED_IN) đã có STT trong một ca, sắp theo STT tăng dần để điều phối thủ công. */
+    @Query("SELECT a FROM Appointment a WHERE a.shiftId = :shiftId AND a.status = 'CHECKED_IN' AND a.queueNumber IS NOT NULL ORDER BY a.queueNumber ASC, a.id ASC")
+    List<Appointment> findCheckedInByShiftOrderByQueue(@Param("shiftId") Long shiftId);
+
+    /** Tạm xóa queue_number của nhóm cần dịch chuyển trước khi ghi STT mới để tránh đụng unique index uq_appointment_shift_queue. */
+    @Modifying(flushAutomatically = true, clearAutomatically = false)
+    @Query("UPDATE Appointment a SET a.queueNumber = NULL WHERE a.id IN :ids")
+    void clearQueueNumbers(@Param("ids") List<Long> ids);
+
     @Query(value = """
             SELECT a.id AS "appointmentId", a.booking_code AS "bookingCode", a.queue_number AS "queueNumber",
                    p.id AS "patientId", p.patient_code AS "patientCode", p.full_name AS "patientName",
@@ -210,7 +220,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                    ws.id AS "workShiftId", ws.name AS "workShiftName",
                    to_char(ws.start_time, 'HH24:MI') AS "workShiftStart",
                    to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd",
-                   a.symptoms AS "symptoms"
+                   a.symptoms AS "symptoms",
+                   a.call_count AS "callCount", a.last_called_at AS "lastCalledAt"
             FROM appointment a
             JOIN patient p ON p.id = a.patient_id
             JOIN shift sh ON sh.id = a.shift_id
@@ -219,10 +230,20 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             LEFT JOIN specialty sp ON sp.id = r.specialty_id
             LEFT JOIN work_shift ws ON ws.id = a.work_shift_id
             WHERE a.visit_date = :date
-              AND a.status IN ('CHECKED_IN', 'IN_PROGRESS', 'DONE')
+              AND (a.status IN ('CHECKED_IN', 'IN_PROGRESS', 'DONE')
+                   OR (a.status = 'NO_SHOW' AND a.queue_number IS NOT NULL))
               AND (:workShiftId = 0 OR a.work_shift_id = :workShiftId)
               AND (:specialtyId = 0 OR sp.id = :specialtyId)
-            ORDER BY ws.start_time NULLS LAST, st.full_name, a.queue_number NULLS LAST, a.id
+            ORDER BY ws.start_time NULLS LAST,
+                     st.full_name,
+                     CASE a.status
+                         WHEN 'IN_PROGRESS' THEN 0
+                         WHEN 'CHECKED_IN' THEN 1
+                         WHEN 'DONE' THEN 2
+                         ELSE 3
+                     END,
+                     a.queue_number NULLS LAST,
+                     a.id
             """, nativeQuery = true)
     List<QueueRowView> findQueueRows(@Param("date") LocalDate date, @Param("workShiftId") long workShiftId,
                                      @Param("specialtyId") long specialtyId);
@@ -375,6 +396,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         String getWorkShiftStart();
         String getWorkShiftEnd();
         String getSymptoms();
+        Short getCallCount();
+        Instant getLastCalledAt();
     }
 
     @Query(value = """

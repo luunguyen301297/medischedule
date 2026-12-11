@@ -1,4 +1,4 @@
-import { ReloadOutlined, SendOutlined } from '@ant-design/icons'
+import { CalendarOutlined, ReloadOutlined, SendOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Checkbox, DatePicker, Empty, Input, Table, Tag, Tooltip, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -6,6 +6,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useMemo, useState } from 'react'
 import { clinicToday } from '@/features/landing'
 import { errorMessage } from '@/shared/api/http'
+import BookingCreateDialog, { type BookingCreatePrefill } from '../booking/BookingCreateDialog'
 import { followUpApi, type FollowUpQuery, type FollowUpRow, type RemindResult } from './api'
 import './followup.css'
 
@@ -39,6 +40,7 @@ export default function FollowUpPage() {
   const [q, setQ] = useState('')
   const [page, setPage] = useState(0)
   const [selected, setSelected] = useState<Map<number, FollowUpRow>>(new Map())
+  const [bookingPrefill, setBookingPrefill] = useState<BookingCreatePrefill | null>(null)
 
   const filter: FollowUpQuery = { from: range[0].format('YYYY-MM-DD'), to: range[1].format('YYYY-MM-DD'), q }
   const list = useQuery({
@@ -176,6 +178,33 @@ export default function FollowUpPage() {
         </div>
       ) : <Tag>Chưa nhắc</Tag>,
     },
+    {
+      title: 'Thao tác',
+      key: 'actions',
+      width: 130,
+      render: (_, r) => (
+        <Button
+          size="small"
+          type="primary"
+          ghost
+          icon={<CalendarOutlined />}
+          onClick={() =>
+            setBookingPrefill({
+              recordId: r.recordId,
+              phone: r.phone,
+              patientId: r.patientId,
+              fullName: r.patientName,
+              date: r.followUpDate,
+              specialtyName: r.specialtyName,
+              symptoms: r.diagnosis ? `Tái khám: ${r.diagnosis}` : 'Tái khám theo hẹn',
+            })
+          }
+          aria-label={`Đặt lịch tái khám cho ${r.patientName}`}
+        >
+          Đặt lịch hộ
+        </Button>
+      ),
+    },
   ], [today])
 
   const empty = total === 0
@@ -276,6 +305,22 @@ export default function FollowUpPage() {
           }}
         />
       </div>
+
+      <BookingCreateDialog
+        open={!!bookingPrefill}
+        initial={bookingPrefill}
+        onClose={() => setBookingPrefill(null)}
+        onCreated={() => {
+          if (bookingPrefill?.recordId != null) {
+            setSelected((prev) => {
+              if (!prev.has(bookingPrefill.recordId!)) return prev
+              const next = new Map(prev)
+              next.delete(bookingPrefill.recordId!)
+              return next
+            })
+          }
+        }}
+      />
     </div>
   )
 }

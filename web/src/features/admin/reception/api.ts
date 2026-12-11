@@ -45,6 +45,13 @@ export interface ReassignRequest {
   startTime?: string
 }
 
+export type ReorderQueueAction = 'UP' | 'DOWN' | 'TOP' | 'SET'
+
+export interface ReorderQueueRequest {
+  action: ReorderQueueAction
+  targetQueueNumber?: number
+}
+
 export interface ShiftDoctorLoad {
   userId: number
   fullName: string
@@ -78,6 +85,8 @@ export interface QueueItem {
   waitWarning: boolean
   status: AppointmentStatus
   symptoms: string | null
+  callCount: number
+  lastCalledAt: string | null
 }
 
 export interface DoctorQueueCard {
@@ -93,6 +102,7 @@ export interface DoctorQueueCard {
   waitingCount: number
   inProgressCount: number
   doneCount: number
+  noShowCount: number
   items: QueueItem[]
 }
 
@@ -137,6 +147,8 @@ export const receptionDeskApi = {
     http.post<AppointmentRow>(`/reception/appointments/${id}/no-show`).then((r) => r.data),
   reassign: (id: number, body: ReassignRequest) =>
     http.post<AppointmentRow>(`/reception/appointments/${id}/reassign`, body).then((r) => r.data),
+  reorderQueue: (id: number, body: ReorderQueueRequest) =>
+    http.post<AppointmentRow>(`/reception/appointments/${id}/reorder-queue`, body).then((r) => r.data),
   shiftDoctors: (workShiftId: number, specialtyId?: number, date?: string) =>
     http.get<ShiftDoctorLoad[]>('/reception/shift-doctors', { params: { workShiftId, specialtyId, date } }).then((r) => r.data),
   queue: (workShiftId?: number, specialtyId?: number) =>

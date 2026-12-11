@@ -1,4 +1,4 @@
-import { PrinterOutlined, ReloadOutlined, SwapOutlined } from '@ant-design/icons'
+import { PrinterOutlined, ReloadOutlined, SoundOutlined, SwapOutlined, UserAddOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Empty, Form, Input, Modal, Select, Spin, Tag } from 'antd'
 import dayjs from 'dayjs'
@@ -7,8 +7,9 @@ import { errorMessage } from '@/shared/api/http'
 import { CHANNEL_LABEL, receptionApi, STATUS_LABEL, type AppointmentStatus } from '../booking/api'
 import { receptionDeskApi, type DoctorQueueCard, type QueueItem } from './api'
 import PatientQuickModal from './PatientQuickModal'
-import QueueTicketModal, { ticketFromQueueItem, type QueueTicketData } from './QueueTicketModal'
+import QueueTicketModal, { ticketFromAppointment, ticketFromQueueItem, type QueueTicketData } from './QueueTicketModal'
 import ReassignDoctorDialog from './ReassignDoctorDialog'
+import WalkInDialog, { type WalkInPrefill } from './WalkInDialog'
 
 const STATUS_TAG: Record<AppointmentStatus, string> = {
   BOOKED: 'processing',
@@ -32,6 +33,7 @@ export default function ClinicQueueTab() {
   const [editingPatientId, setEditingPatientId] = useState<number | null>(null)
   const [leaving, setLeaving] = useState<QueueItem | null>(null)
   const [ticket, setTicket] = useState<QueueTicketData | null>(null)
+  const [reAdmit, setReAdmit] = useState<WalkInPrefill | null>(null)
   const [leaveForm] = Form.useForm<{ reason: string }>()
 
   const shifts = useQuery({ queryKey: ['reception', 'shifts'], queryFn: receptionApi.shifts, staleTime: 60_000 })
@@ -107,6 +109,7 @@ export default function ClinicQueueTab() {
                   <Tag color="warning">Chờ: {card.waitingCount}</Tag>
                   <Tag color="processing">Đang khám: {card.inProgressCount}</Tag>
                   <Tag color="success">Đã khám: {card.doneCount}</Tag>
+                  {card.noShowCount > 0 && <Tag color="error">Vắng mặt: {card.noShowCount}</Tag>}
                 </div>
               </header>
 
@@ -131,6 +134,14 @@ export default function ClinicQueueTab() {
                           <div className="rcp-queue-sub">
                             <span>{CHANNEL_LABEL[item.channel]}{item.designated ? ' · Chỉ định' : ''}</span>
                             {item.checkedInAt && <span>· Check-in {dayjs(item.checkedInAt).format('HH:mm')}</span>}
+                            {item.status === 'CHECKED_IN' && item.callCount > 0 && (
+                              <Tag color="cyan" icon={<SoundOutlined />}>
+                                Đang gọi ({item.callCount}/3)
+                              </Tag>
+                            )}
+                            {item.status === 'NO_SHOW' && item.callCount > 0 && (
+                              <span>· Đã gọi {item.callCount} lần</span>
+                            )}
                             {item.status === 'CHECKED_IN' && (
                               item.waitWarning ? (
                                 <Tag color="error">Chờ lâu: {item.waitedMinutes} phút</Tag>
@@ -145,9 +156,9 @@ export default function ClinicQueueTab() {
 
                       <div className="rcp-queue-right">
                         <Tag color={STATUS_TAG[item.status]}>{STATUS_LABEL[item.status]}</Tag>
-                        {(item.queueNumber != null || item.status === 'CHECKED_IN') && (
+                        {(item.queueNumber != null || item.status === 'CHECKED_IN' || item.status === 'NO_SHOW') && (
                           <div className="rcp-queue-actions">
-                            {item.queueNumber != null && (
+                            {item.queueNumber != null && item.status !== 'NO_SHOW' && (
                               <Button
                                 size="small"
                                 icon={<PrinterOutlined />}
@@ -155,6 +166,27 @@ export default function ClinicQueueTab() {
                                 aria-label={`In STT cho ${item.patientName}`}
                               >
                                 In STT
+                              </Button>
+                            )}
+                            {item.status === 'NO_SHOW' && (
+                              <Button
+                                size="small"
+                                type="primary"
+                                ghost
+                                icon={<UserAddOutlined />}
+                                onClick={() =>
+                                  setReAdmit({
+                                    workShiftId: card.workShiftId,
+                                    specialtyId: card.specialtyId,
+                                    doctorUserId: card.doctorUserId,
+                                    phone: item.phone,
+                                    patientId: item.patientId,
+                                    symptoms: item.symptoms,
+                                  })
+                                }
+                                aria-label={`Tiếp nhận lại ${item.patientName}`}
+                              >
+                                Nhận lại
                               </Button>
                             )}
                             {item.status === 'CHECKED_IN' && (
@@ -202,6 +234,12 @@ export default function ClinicQueueTab() {
       <ReassignDoctorDialog target={reassignTarget} onClose={() => setReassignTarget(null)} />
       <PatientQuickModal patientId={editingPatientId} onClose={() => setEditingPatientId(null)} />
       <QueueTicketModal ticket={ticket} onClose={() => setTicket(null)} />
+      <WalkInDialog
+        open={!!reAdmit}
+        initial={reAdmit}
+        onClose={() => setReAdmit(null)}
+        onCreated={(a) => setTicket(ticketFromAppointment(a))}
+      />
 
       <Modal
         title={leaving ? `Hủy lượt khám · ${leaving.patientName} (STT #${leaving.queueNumber ?? '—'})` : ''}

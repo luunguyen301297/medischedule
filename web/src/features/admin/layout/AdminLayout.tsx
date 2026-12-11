@@ -1,4 +1,4 @@
-import { ApartmentOutlined, BellOutlined, DollarOutlined, CalendarOutlined, ClockCircleOutlined, ExperimentOutlined, IdcardOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, MessageOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
+import { ApartmentOutlined, BellOutlined, CalendarOutlined, ClockCircleOutlined, DesktopOutlined, DollarOutlined, ExperimentOutlined, IdcardOutlined, LayoutOutlined, LogoutOutlined, MedicineBoxOutlined, MenuOutlined, MessageOutlined, SafetyCertificateOutlined, ScheduleOutlined, SettingOutlined, SolutionOutlined, TeamOutlined, UserOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Badge, Button, Menu, Spin, Tooltip } from 'antd'
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
@@ -146,6 +146,20 @@ export default function AdminLayout() {
           }}
         />
         <div className="admin-user">
+          {(me.role === 'RECEPTIONIST' || me.role === 'ADMIN') && (
+            <Tooltip title="Mở màn hình gọi số khu chờ" placement="right">
+              <Button
+                size="small"
+                icon={<DesktopOutlined />}
+                className="admin-logout"
+                onClick={() => window.open('/queue-display', '_blank', 'noopener,noreferrer')}
+                aria-label="Màn hình gọi số"
+                block={!collapsed}
+              >
+                {!collapsed && 'Màn hình gọi số'}
+              </Button>
+            </Tooltip>
+          )}
           {!collapsed && (
             <div className="admin-user-info">
               <b>{me.fullName}</b>

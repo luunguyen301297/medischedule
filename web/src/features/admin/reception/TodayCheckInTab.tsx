@@ -17,7 +17,7 @@ import { receptionDeskApi } from './api'
 import CheckInDialog from './CheckInDialog'
 import PatientQuickModal from './PatientQuickModal'
 import QueueTicketModal, { ticketFromAppointment, type QueueTicketData } from './QueueTicketModal'
-import WalkInDialog from './WalkInDialog'
+import WalkInDialog, { type WalkInPrefill } from './WalkInDialog'
 
 const STATUS_TAG: Record<AppointmentStatus, string> = {
   BOOKED: 'processing',
@@ -52,6 +52,7 @@ export default function TodayCheckInTab() {
   const [checkingIn, setCheckingIn] = useState<AppointmentRow | null>(null)
   const [rescheduling, setRescheduling] = useState<AppointmentRow | null>(null)
   const [walkInOpen, setWalkInOpen] = useState(false)
+  const [walkInPrefill, setWalkInPrefill] = useState<WalkInPrefill | null>(null)
   const [editingPatientId, setEditingPatientId] = useState<number | null>(null)
   const [cancelling, setCancelling] = useState<AppointmentRow | null>(null)
   const [ticket, setTicket] = useState<QueueTicketData | null>(null)
@@ -219,6 +220,28 @@ export default function TodayCheckInTab() {
               </Button>
             </Popconfirm>
           )}
+          {a.status === 'NO_SHOW' && (
+            <Button
+              size="small"
+              type="primary"
+              ghost
+              icon={<UserAddOutlined />}
+              onClick={() => {
+                setWalkInPrefill({
+                  workShiftId: a.workShiftId,
+                  specialtyId: a.specialtyId,
+                  doctorUserId: a.doctorUserId,
+                  phone: a.phone,
+                  patientId: a.patientId,
+                  symptoms: a.symptoms,
+                })
+                setWalkInOpen(true)
+              }}
+              aria-label={`Tiếp nhận lại ${a.bookingCode}`}
+            >
+              Nhận lại
+            </Button>
+          )}
           {a.patientId != null && (
             <Button size="small" onClick={() => setEditingPatientId(a.patientId)} aria-label={`Hồ sơ ${a.patientCode}`}>
               Hồ sơ
@@ -331,7 +354,11 @@ export default function TodayCheckInTab() {
       <BookingRescheduleDialog appointment={rescheduling} onClose={() => setRescheduling(null)} />
       <WalkInDialog
         open={walkInOpen}
-        onClose={() => setWalkInOpen(false)}
+        initial={walkInPrefill}
+        onClose={() => {
+          setWalkInOpen(false)
+          setWalkInPrefill(null)
+        }}
         onCreated={(a) => setTicket(ticketFromAppointment(a))}
       />
       <PatientQuickModal patientId={editingPatientId} onClose={() => setEditingPatientId(null)} />

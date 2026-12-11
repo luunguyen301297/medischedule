@@ -22,6 +22,7 @@ import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.CheckInRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.DoctorQueueCard;
 import vn.medischedule.booking.dto.AppointmentDtos.ReassignRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.ReorderQueueRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.ShiftDoctorLoad;
 import vn.medischedule.booking.dto.AppointmentDtos.SlotGrid;
 import vn.medischedule.booking.dto.AppointmentDtos.StaffBookingRequest;
@@ -103,6 +104,12 @@ public class ReceptionAppointmentController {
     public AppointmentRow reassign(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
                                    @Valid @RequestBody ReassignRequest req) {
         return service.reassignDoctor(id, req, me.id());
+    }
+
+    @PostMapping("/appointments/{id}/reorder-queue")
+    public AppointmentRow reorderQueue(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                       @Valid @RequestBody ReorderQueueRequest req) {
+        return service.reorderQueue(id, req, me.id());
     }
 
     @GetMapping("/slots")

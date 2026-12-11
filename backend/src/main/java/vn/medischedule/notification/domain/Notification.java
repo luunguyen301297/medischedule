@@ -32,7 +32,8 @@ public class Notification {
         APPOINTMENT_REASSIGNED,
         APPOINTMENT_CANCELLED,
         DOCTOR_REQUEST_SCHEDULED,
-        DOCTOR_REQUEST_REJECTED
+        DOCTOR_REQUEST_REJECTED,
+        QUEUE_REORDERED
     }
 
     public enum Status { QUEUED, SENT, FAILED }

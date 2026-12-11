@@ -19,7 +19,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import vn.medischedule.QaIntegrationTest;
 
@@ -613,6 +615,118 @@ class ReceptionDeskIntegrationTest extends QaIntegrationTest {
                 jdbc.update("DELETE FROM patient WHERE id = ?", createdId);
             }
             jdbc.update("DELETE FROM patient WHERE phone = ?", uniquePhone);
+        }
+    }
+
+    @Test
+    void reorderQueueAndDoctorSyncFieldsAndNotificationsWorkEndToEnd() throws Exception {
+        String letan = bearer("letan");
+        String doctorLogin = jdbc.queryForObject("SELECT COALESCE(username, email) FROM users WHERE id = ?", String.class, doctorAUserId);
+        Long patientUserId = jdbc.queryForObject("""
+                SELECT u.id FROM users u JOIN roles r ON r.id = u.role_id
+                WHERE r.code = 'PATIENT' AND u.enabled = TRUE ORDER BY u.id LIMIT 1""", Long.class);
+
+        List<Long> createdApptIds = new ArrayList<>();
+        List<Long> createdPatientIds = new ArrayList<>();
+        try {
+            for (int i = 1; i <= 4; i++) {
+                String p = "094900010" + i;
+                var w = send(post("/api/reception/walk-in"), letan, Map.of(
+                        "workShiftId", allDayShiftId,
+                        "doctorUserId", doctorAUserId,
+                        "phone", p,
+                        "newPatient", Map.of("fullName", "QA Reorder " + i, "phone", p, "gender", "Nam")
+                ));
+                assertThat(w.getStatus()).as(body(w)).isEqualTo(201);
+                JsonNode wn = json.readTree(body(w));
+                createdApptIds.add(wn.get("id").asLong());
+                createdPatientIds.add(wn.get("patientId").asLong());
+            }
+            long id1 = createdApptIds.get(0);
+            long id2 = createdApptIds.get(1);
+            long id3 = createdApptIds.get(2);
+            long id4 = createdApptIds.get(3);
+
+            jdbc.update("UPDATE appointment SET booked_by_user_id = ? WHERE id = ?", patientUserId, id4);
+            jdbc.update("UPDATE appointment SET status = 'IN_PROGRESS', call_count = 1 WHERE id = ?", id1);
+            jdbc.update("UPDATE appointment SET call_count = 2 WHERE id = ?", id2);
+
+            short q1 = jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id1);
+            short q2 = jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id2);
+            short q3 = jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id3);
+            short q4 = jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id4);
+
+            // Kiểm tra /api/reception/queue trả về callCount và noShowCount chính xác
+            var qRes = send(get("/api/reception/queue").param("workShiftId", String.valueOf(allDayShiftId)), letan, null);
+            assertThat(qRes.getStatus()).as(body(qRes)).isEqualTo(200);
+            assertThat(body(qRes)).contains("\"callCount\":2").contains("\"noShowCount\":0");
+
+            // 1. Khóa cứng IN_PROGRESS
+            var lock1 = send(post("/api/reception/appointments/" + id1 + "/reorder-queue"), letan, Map.of("action", "DOWN"));
+            assertThat(lock1.getStatus()).isEqualTo(409);
+            assertThat(json.readTree(body(lock1)).get("code").asText()).isEqualTo("CANNOT_REORDER_QUEUE");
+
+            var lockTarget = send(post("/api/reception/appointments/" + id4 + "/reorder-queue"), letan,
+                    Map.of("action", "SET", "targetQueueNumber", q1));
+            assertThat(lockTarget.getStatus()).isEqualTo(400);
+            assertThat(json.readTree(body(lockTarget)).get("code").asText()).isEqualTo("QUEUE_TARGET_INVALID");
+
+            // 2. id2 đang được bác sĩ gọi loa (call_count = 2): chèn đè lên q2 làm id2 bị lùi sẽ bị chặn 409 PATIENT_BEING_CALLED
+            var blockedByCalling = send(post("/api/reception/appointments/" + id4 + "/reorder-queue"), letan,
+                    Map.of("action", "SET", "targetQueueNumber", q2));
+            assertThat(blockedByCalling.getStatus()).isEqualTo(409);
+            assertThat(json.readTree(body(blockedByCalling)).get("code").asText()).isEqualTo("PATIENT_BEING_CALLED");
+
+            // Chèn id4 vào q3 (ngay sau ca đang gọi loa id2): id2 giữ nguyên q2, id4=q3, id3=q4 → hợp lệ 200 OK
+            var moveAfterCalling = send(post("/api/reception/appointments/" + id4 + "/reorder-queue"), letan,
+                    Map.of("action", "SET", "targetQueueNumber", q3));
+            assertThat(moveAfterCalling.getStatus()).as(body(moveAfterCalling)).isEqualTo(200);
+            assertThat(json.readTree(body(moveAfterCalling)).get("queueNumber").asInt()).isEqualTo(q3);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id1)).isEqualTo(q1);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id2)).isEqualTo(q2);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id4)).isEqualTo(q3);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id3)).isEqualTo(q4);
+
+            // 3. Thông báo QUEUE_REORDERED cho bệnh nhân và bác sĩ
+            long patNotif = jdbc.queryForObject(
+                    "SELECT count(*) FROM notification WHERE user_id = ? AND type = 'QUEUE_REORDERED' AND ref_id = ?",
+                    Long.class, patientUserId, id4);
+            long docNotif = jdbc.queryForObject(
+                    "SELECT count(*) FROM notification WHERE user_id = ? AND type = 'QUEUE_REORDERED' AND ref_id = ?",
+                    Long.class, doctorAUserId, id4);
+            assertThat(patNotif).isEqualTo(1L);
+            assertThat(docNotif).isEqualTo(1L);
+
+            // 4. Đẩy xuống 1 bậc (DOWN) từ id4 (q3 → q4, id3 q4 → q3)
+            var down = send(post("/api/reception/appointments/" + id4 + "/reorder-queue"), letan, Map.of("action", "DOWN"));
+            assertThat(down.getStatus()).as(body(down)).isEqualTo(200);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id4)).isEqualTo(q4);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id3)).isEqualTo(q3);
+
+            // 5. Bác sĩ đọc thông báo qua /api/notifications nhưng bị 403 khi gọi reorder-queue
+            if (doctorLogin != null) {
+                var docLoginRes = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                                .content(json.writeValueAsString(Map.of("login", doctorLogin, "password", DEMO_PASSWORD))))
+                        .andReturn().getResponse();
+                if (docLoginRes.getStatus() == 200) {
+                    String docBearer = "Bearer " + json.readTree(body(docLoginRes)).get("accessToken").asText();
+                    var forbidden = send(post("/api/reception/appointments/" + id4 + "/reorder-queue"),
+                            docBearer, Map.of("action", "UP"));
+                    assertThat(forbidden.getStatus()).isEqualTo(403);
+
+                    var docInbox = send(get("/api/notifications"), docBearer, null);
+                    assertThat(docInbox.getStatus()).as(body(docInbox)).isEqualTo(200);
+                    assertThat(body(docInbox)).contains("QUEUE_REORDERED");
+                }
+            }
+        } finally {
+            for (Long aid : createdApptIds) {
+                jdbc.update("DELETE FROM notification WHERE ref_id = ? AND type = 'QUEUE_REORDERED'", aid);
+                jdbc.update("DELETE FROM appointment WHERE id = ?", aid);
+            }
+            for (Long pid : createdPatientIds) {
+                jdbc.update("DELETE FROM patient WHERE id = ?", pid);
+            }
         }
     }
 

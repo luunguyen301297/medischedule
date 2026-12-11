@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Form, Input, Modal, Radio, Select, Spin } from 'antd'
 import dayjs from 'dayjs'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
 import { receptionApi, type AppointmentRow } from '../booking/api'
 import { receptionDeskApi } from './api'
@@ -18,17 +18,27 @@ interface FormValues extends PatientFieldsModel {
   symptoms?: string
 }
 
+export interface WalkInPrefill {
+  workShiftId?: number | null
+  specialtyId?: number | null
+  doctorUserId?: number | null
+  phone?: string | null
+  patientId?: number | null
+  symptoms?: string | null
+}
+
 interface Props {
   open: boolean
   onClose: () => void
   onCreated?: (appointment: AppointmentRow) => void
+  initial?: WalkInPrefill | null
 }
 
 /**
  * Tiếp nhận khách vãng lai (Walk-in): chọn buổi chưa kết thúc → chọn bác sĩ (hiện tải ca + cảnh báo quá tải/cuối ca) →
  * tìm SĐT liệt kê hồ sơ để chọn đúng người hoặc chọn "Người khác — tạo hồ sơ mới" (không tự ghi đè hồ sơ cũ — AC-09..12).
  */
-export default function WalkInDialog({ open, onClose, onCreated }: Props) {
+export default function WalkInDialog({ open, onClose, onCreated, initial }: Props) {
   const { message } = App.useApp()
   const qc = useQueryClient()
   const [form] = Form.useForm<FormValues>()
@@ -65,6 +75,52 @@ export default function WalkInDialog({ open, onClose, onCreated }: Props) {
   })
 
   const pickedDoctor = doctors.data?.find((d) => d.userId === doctorUserId)
+  const basePrefilledRef = useRef(false)
+  const shiftPrefilledRef = useRef(false)
+  const profilePrefilledRef = useRef(false)
+
+  useEffect(() => {
+    if (!open) {
+      basePrefilledRef.current = false
+      shiftPrefilledRef.current = false
+      profilePrefilledRef.current = false
+      return
+    }
+    if (!initial || basePrefilledRef.current) return
+    basePrefilledRef.current = true
+    form.setFieldsValue({
+      specialtyId: initial.specialtyId ?? undefined,
+      searchPhone: initial.phone ?? undefined,
+      phone: initial.phone ?? undefined,
+      symptoms: initial.symptoms ?? undefined,
+    })
+  }, [open, initial, form])
+
+  // Chọn sẵn buổi và bác sĩ 1 lần duy nhất khi danh sách buổi tải xong (nếu buổi đó vẫn còn mở)
+  useEffect(() => {
+    if (!open || !initial || shiftPrefilledRef.current || !shifts.data) return
+    shiftPrefilledRef.current = true
+    const shiftStillOpen = initial.workShiftId && shifts.data.some(
+      (s) => s.id === initial.workShiftId && hm(s.endTime) > nowHm,
+    )
+    if (shiftStillOpen) {
+      form.setFieldsValue({
+        workShiftId: initial.workShiftId!,
+        doctorUserId: initial.doctorUserId ?? undefined,
+      })
+    }
+  }, [open, initial, shifts.data, nowHm, form])
+
+  // Tự chọn đúng hồ sơ bệnh nhân 1 lần duy nhất sau khi tra cứu SĐT xong ở chế độ prefill
+  useEffect(() => {
+    if (!open || !initial?.patientId || profilePrefilledRef.current || !patients.data?.length) return
+    profilePrefilledRef.current = true
+    const found = patients.data.find((p) => p.id === initial.patientId)
+    if (found) {
+      setSelectedProfile(found.id)
+      form.setFieldsValue(toPatientFields(found))
+    }
+  }, [open, initial?.patientId, patients.data, form])
 
   const handleClose = () => {
     form.resetFields()

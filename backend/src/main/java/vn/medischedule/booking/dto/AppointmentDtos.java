@@ -99,24 +99,32 @@ public final class AppointmentDtos {
             @NotNull(message = "Chọn bác sĩ mới") Long doctorUserId,
             LocalTime startTime) {}
 
+    /** Hành động điều phối / đổi STT thủ công trên hàng đợi chờ (CHECKED_IN). */
+    public enum ReorderQueueAction { UP, DOWN, TOP, SET }
+
+    /** Yêu cầu điều phối STT thủ công; targetQueueNumber chỉ bắt buộc khi action = SET. */
+    public record ReorderQueueRequest(
+            @NotNull(message = "Chọn thao tác điều phối STT") ReorderQueueAction action,
+            Short targetQueueNumber) {}
+
     /** Bác sĩ trực trong buổi kèm thông tin tải ca và cờ cảnh báo quá tải / sắp hết ca (AC-09). */
     public record ShiftDoctorLoad(
             Long userId, String fullName, Long specialtyId, String specialtyName, String roomName,
             int waitingCount, int inProgressCount, int doneCount, int activeTotal, int maxPatients,
             long minutesRemaining, boolean endingSoon, boolean overloaded) {}
 
-    /** Một bệnh nhân trong hàng đợi của bác sĩ; waitedMinutes tính theo giờ máy chủ. */
+    /** Một bệnh nhân trong hàng đợi của bác sĩ; waitedMinutes tính theo giờ máy chủ, callCount/lastCalledAt đồng bộ từ D3. */
     public record QueueItem(
             Long appointmentId, String bookingCode, Short queueNumber, Long patientId, String patientCode,
             String patientName, String phone, String allergyNote, String channel, boolean designated,
             OffsetDateTime startAt, OffsetDateTime checkedInAt, long waitedMinutes, boolean waitWarning,
-            String status, String symptoms) {}
+            String status, String symptoms, int callCount, OffsetDateTime lastCalledAt) {}
 
     /** Thẻ hàng đợi của một bác sĩ / phòng khám trong một buổi hôm nay. */
     public record DoctorQueueCard(
             Long doctorUserId, String doctorName, Long specialtyId, String specialtyName, String roomName,
             Long workShiftId, String workShiftName, String workShiftStart, String workShiftEnd,
-            int waitingCount, int inProgressCount, int doneCount, List<QueueItem> items) {}
+            int waitingCount, int inProgressCount, int doneCount, int noShowCount, List<QueueItem> items) {}
 
     // ---------- Đặt lịch từ trang chủ ----------
 
