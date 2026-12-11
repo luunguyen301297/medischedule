@@ -1,10 +1,11 @@
-import { CheckCircleOutlined, ReloadOutlined, UserAddOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, PrinterOutlined, ReloadOutlined, UserAddOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Empty, Form, Input, Modal, Popconfirm, Select, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
+import BookingRescheduleDialog from '../booking/BookingRescheduleDialog'
 import {
   CHANNEL_LABEL,
   receptionApi,
@@ -15,7 +16,8 @@ import {
 import { receptionDeskApi } from './api'
 import CheckInDialog from './CheckInDialog'
 import PatientQuickModal from './PatientQuickModal'
-import WalkInDialog from './WalkInDialog'
+import QueueTicketModal, { ticketFromAppointment, type QueueTicketData } from './QueueTicketModal'
+import WalkInDialog, { type WalkInPrefill } from './WalkInDialog'
 
 const STATUS_TAG: Record<AppointmentStatus, string> = {
   BOOKED: 'processing',
@@ -48,9 +50,12 @@ export default function TodayCheckInTab() {
   const [page, setPage] = useState(0)
 
   const [checkingIn, setCheckingIn] = useState<AppointmentRow | null>(null)
+  const [rescheduling, setRescheduling] = useState<AppointmentRow | null>(null)
   const [walkInOpen, setWalkInOpen] = useState(false)
+  const [walkInPrefill, setWalkInPrefill] = useState<WalkInPrefill | null>(null)
   const [editingPatientId, setEditingPatientId] = useState<number | null>(null)
   const [cancelling, setCancelling] = useState<AppointmentRow | null>(null)
+  const [ticket, setTicket] = useState<QueueTicketData | null>(null)
   const [cancelForm] = Form.useForm<{ reason: string }>()
 
   const shifts = useQuery({ queryKey: ['reception', 'shifts'], queryFn: receptionApi.shifts, staleTime: 60_000 })
@@ -61,6 +66,8 @@ export default function TodayCheckInTab() {
     queryKey: ['reception', 'today-appointments', filter],
     queryFn: () => receptionApi.list(filter),
     placeholderData: keepPreviousData,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
   })
 
   const noShowMut = useMutation({
@@ -129,6 +136,7 @@ export default function TodayCheckInTab() {
             )}
           </div>
           <div className="appt-sub">{a.phone} · {a.patientCode ?? 'Chưa có hồ sơ'}</div>
+          {a.symptoms && <div className="appt-sub rcp-symptoms">Triệu chứng: {a.symptoms}</div>}
         </div>
       ),
     },
@@ -166,18 +174,37 @@ export default function TodayCheckInTab() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 280,
+      width: 228,
       render: (_, a) => (
         <div className="rcp-actions">
           {a.status === 'BOOKED' && (
+            <>
+              <Button
+                type="primary"
+                size="small"
+                icon={<CheckCircleOutlined />}
+                onClick={() => setCheckingIn(a)}
+                aria-label={`Check-in ${a.bookingCode}`}
+              >
+                Check-in
+              </Button>
+              <Button
+                size="small"
+                onClick={() => setRescheduling(a)}
+                aria-label={`Đổi lịch ${a.bookingCode}`}
+              >
+                Đổi lịch
+              </Button>
+            </>
+          )}
+          {a.queueNumber != null && (a.status === 'CHECKED_IN' || a.status === 'IN_PROGRESS' || a.status === 'DONE') && (
             <Button
-              type="primary"
               size="small"
-              icon={<CheckCircleOutlined />}
-              onClick={() => setCheckingIn(a)}
-              aria-label={`Check-in ${a.bookingCode}`}
+              icon={<PrinterOutlined />}
+              onClick={() => setTicket(ticketFromAppointment(a))}
+              aria-label={`In STT ${a.bookingCode}`}
             >
-              Check-in
+              In STT
             </Button>
           )}
           {canMarkNoShow(a) && (
@@ -193,6 +220,28 @@ export default function TodayCheckInTab() {
               </Button>
             </Popconfirm>
           )}
+          {a.status === 'NO_SHOW' && (
+            <Button
+              size="small"
+              type="primary"
+              ghost
+              icon={<UserAddOutlined />}
+              onClick={() => {
+                setWalkInPrefill({
+                  workShiftId: a.workShiftId,
+                  specialtyId: a.specialtyId,
+                  doctorUserId: a.doctorUserId,
+                  phone: a.phone,
+                  patientId: a.patientId,
+                  symptoms: a.symptoms,
+                })
+                setWalkInOpen(true)
+              }}
+              aria-label={`Tiếp nhận lại ${a.bookingCode}`}
+            >
+              Nhận lại
+            </Button>
+          )}
           {a.patientId != null && (
             <Button size="small" onClick={() => setEditingPatientId(a.patientId)} aria-label={`Hồ sơ ${a.patientCode}`}>
               Hồ sơ
@@ -202,14 +251,13 @@ export default function TodayCheckInTab() {
             <Button
               size="small"
               danger
-              type="text"
               onClick={() => {
                 cancelForm.resetFields()
                 setCancelling(a)
               }}
               aria-label={`Hủy ${a.bookingCode}`}
             >
-              {a.status === 'CHECKED_IN' ? 'Xin về' : 'Hủy'}
+              {a.status === 'CHECKED_IN' ? 'Hủy khám' : 'Hủy'}
             </Button>
           )}
         </div>
@@ -298,15 +346,29 @@ export default function TodayCheckInTab() {
         }}
       />
 
-      <CheckInDialog appointment={checkingIn} onClose={() => setCheckingIn(null)} />
-      <WalkInDialog open={walkInOpen} onClose={() => setWalkInOpen(false)} />
+      <CheckInDialog
+        appointment={checkingIn}
+        onClose={() => setCheckingIn(null)}
+        onCheckedIn={(a) => setTicket(ticketFromAppointment(a))}
+      />
+      <BookingRescheduleDialog appointment={rescheduling} onClose={() => setRescheduling(null)} />
+      <WalkInDialog
+        open={walkInOpen}
+        initial={walkInPrefill}
+        onClose={() => {
+          setWalkInOpen(false)
+          setWalkInPrefill(null)
+        }}
+        onCreated={(a) => setTicket(ticketFromAppointment(a))}
+      />
       <PatientQuickModal patientId={editingPatientId} onClose={() => setEditingPatientId(null)} />
+      <QueueTicketModal ticket={ticket} onClose={() => setTicket(null)} />
 
       <Modal
         title={
           cancelling
             ? cancelling.status === 'CHECKED_IN'
-              ? `Hủy lượt khám (Khách xin về) · ${cancelling.bookingCode}`
+              ? `Hủy lượt khám · ${cancelling.bookingCode}`
               : `Hủy lịch hẹn · ${cancelling.bookingCode}`
             : ''
         }
@@ -332,13 +394,13 @@ export default function TodayCheckInTab() {
         >
           <Form.Item
             name="reason"
-            label="Lý do hủy / xin về"
+            label="Lý do hủy"
             rules={[
               { required: true, whitespace: true, message: 'Nhập lý do hủy' },
               { max: 255, message: 'Lý do tối đa 255 ký tự' },
             ]}
           >
-            <Input.TextArea id="rcp-cancel-reason" rows={3} maxLength={255} placeholder="Ví dụ: Khách có việc gấp xin về..." />
+            <Input.TextArea id="rcp-cancel-reason" rows={3} maxLength={255} placeholder="Ví dụ: Bệnh nhân có việc đột xuất, không tiếp tục chờ khám..." />
           </Form.Item>
         </Form>
       </Modal>

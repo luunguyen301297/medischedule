@@ -3,6 +3,9 @@ package vn.medischedule.patient.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -265,10 +268,33 @@ public class PatientService {
         return PatientProfile.of(save(p));
     }
 
+    /** users.id chủ sở hữu của hồ sơ bệnh nhân (rỗng nếu khách chưa gắn tài khoản). */
+    @Transactional(readOnly = true)
+    public Optional<Long> ownerUserIdOf(Long patientId) {
+        if (patientId == null) {
+            return Optional.empty();
+        }
+        return patients.findById(patientId).map(Patient::getOwnerUserId);
+    }
+
     /** Đọc hồ sơ đầy đủ cho hộp thoại tại quầy lễ tân. */
     @Transactional(readOnly = true)
     public PatientLite getForReception(Long id) {
         return requireActive(id);
+    }
+
+    /** Tìm kiếm phân trang hồ sơ còn hiệu lực tại quầy lễ tân theo tên, SĐT, CCCD hoặc mã bệnh nhân. */
+    @Transactional(readOnly = true)
+    public Page<PatientLite> searchForReception(String q, int page, int size) {
+        String term = q == null ? "" : q.trim();
+        String like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        int pageSize = Math.min(Math.max(size, 1), 100);
+        int pageNo = Math.max(page, 0);
+        long offset = (long) pageNo * pageSize;
+        List<PatientLite> rows = patients.searchForReception(term, like, pageSize, offset)
+                .stream().map(PatientLite::of).toList();
+        long total = patients.countForReception(term, like);
+        return new PageImpl<>(rows, PageRequest.of(pageNo, pageSize), total);
     }
 
     /** Lễ tân cập nhật nhanh CCCD, BHYT, địa chỉ, dị ứng tại quầy mà không đổi chủ sở hữu (AC-11, AC-12). */

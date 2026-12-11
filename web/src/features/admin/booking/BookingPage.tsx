@@ -6,6 +6,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
 import BookingCreateDialog from './BookingCreateDialog'
+import BookingRescheduleDialog from './BookingRescheduleDialog'
 import {
   CHANNEL_LABEL,
   receptionApi,
@@ -41,6 +42,7 @@ export default function BookingPage() {
   const [status, setStatus] = useState<AppointmentStatus>()
   const [q, setQ] = useState('')
   const [creating, setCreating] = useState(false)
+  const [rescheduling, setRescheduling] = useState<AppointmentRow | null>(null)
   const [cancelling, setCancelling] = useState<AppointmentRow | null>(null)
   const [cancelForm] = Form.useForm<{ reason: string }>()
 
@@ -115,6 +117,7 @@ export default function BookingPage() {
           <b>{a.patientName}</b>
           {a.allergyNote && <Tag color="error" className="ws-tag">Dị ứng: {a.allergyNote}</Tag>}
           <div className="appt-sub">{a.phone} · {a.patientCode ?? 'Chưa có hồ sơ'}</div>
+          {a.symptoms && <div className="appt-sub booking-symptoms">Triệu chứng: {a.symptoms}</div>}
         </div>
       ),
     },
@@ -158,24 +161,36 @@ export default function BookingPage() {
       render: (v: string) => <span className="booking-nowrap">{dayjs(v).format('HH:mm DD/MM/YYYY')}</span>,
     },
     {
-      title: '',
+      title: 'Thao tác',
       key: 'actions',
-      width: 80,
+      width: 210,
       align: 'center',
-      render: (_, a) =>
-        (a.status === 'BOOKED' || a.status === 'CHECKED_IN') && (
-          <Button
-            danger
-            type="text"
-            onClick={() => {
-              cancelForm.resetFields()
-              setCancelling(a)
-            }}
-            aria-label={`Hủy lịch ${a.bookingCode}`}
-          >
-            {a.status === 'CHECKED_IN' ? 'Xin về' : 'Hủy'}
-          </Button>
-        ),
+      render: (_, a) => (
+        <div className="booking-actions">
+          {a.status === 'BOOKED' && (
+            <Button
+              size="small"
+              onClick={() => setRescheduling(a)}
+              aria-label={`Đổi lịch ${a.bookingCode}`}
+            >
+              Đổi lịch
+            </Button>
+          )}
+          {(a.status === 'BOOKED' || a.status === 'CHECKED_IN') && (
+            <Button
+              size="small"
+              danger
+              onClick={() => {
+                cancelForm.resetFields()
+                setCancelling(a)
+              }}
+              aria-label={`Hủy lịch ${a.bookingCode}`}
+            >
+              {a.status === 'CHECKED_IN' ? 'Hủy khám' : 'Hủy'}
+            </Button>
+          )}
+        </div>
+      ),
     },
   ]
 
@@ -257,11 +272,18 @@ export default function BookingPage() {
       </div>
 
       <BookingCreateDialog open={creating} onClose={() => setCreating(false)} />
+      <BookingRescheduleDialog appointment={rescheduling} onClose={() => setRescheduling(null)} />
 
       <Modal
-        title={cancelling ? `Hủy lịch ${cancelling.bookingCode}` : ''}
+        title={
+          cancelling
+            ? cancelling.status === 'CHECKED_IN'
+              ? `Hủy lượt khám · ${cancelling.bookingCode}`
+              : `Hủy lịch ${cancelling.bookingCode}`
+            : ''
+        }
         open={!!cancelling}
-        okText="Hủy lịch"
+        okText={cancelling?.status === 'CHECKED_IN' ? 'Xác nhận hủy khám' : 'Hủy lịch'}
         okButtonProps={{ danger: true, loading: cancel.isPending }}
         cancelText="Đóng"
         onCancel={() => setCancelling(null)}

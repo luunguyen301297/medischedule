@@ -108,7 +108,7 @@ export default function DoctorRequestsTab() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 185,
+      width: 228,
       render: (_, r) =>
         r.status === 'PENDING' && (
           <div className="rcp-actions">

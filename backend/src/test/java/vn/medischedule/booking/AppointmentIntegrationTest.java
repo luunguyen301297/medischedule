@@ -119,11 +119,37 @@ class AppointmentIntegrationTest extends QaIntegrationTest {
                 .param("q", "khách qa").param("status", "BOOKED"), letan, null)));
         assertThat(byName.get("content")).hasSize(1);
 
-        // Hủy → slot trống lại, hủy lần hai bị từ chối
+        // Lễ tân đổi lịch sang slot thứ 2: giữ nguyên mã lịch, giải phóng slot đầu, tăng rescheduleCount (403 với bacsi)
         long id = row.get("id").asLong();
+        String secondSlot = grid.get("slots").get(1).get("time").asText().substring(0, 5);
+        Map<String, Object> rescheduleReq = Map.of(
+                "date", tomorrow.toString(),
+                "workShiftId", workShiftId,
+                "doctorUserId", doctorUserId,
+                "startTime", secondSlot
+        );
+        assertThat(send(post("/api/reception/appointments/" + id + "/reschedule"), null, rescheduleReq).getStatus())
+                .isEqualTo(401);
+        assertThat(send(post("/api/reception/appointments/" + id + "/reschedule"), bearer("bacsi"), rescheduleReq).getStatus())
+                .isEqualTo(403);
+        var resched = send(post("/api/reception/appointments/" + id + "/reschedule"), letan, rescheduleReq);
+        assertThat(resched.getStatus()).as(body(resched)).isEqualTo(200);
+        JsonNode reschedRow = json.readTree(body(resched));
+        assertThat(reschedRow.get("bookingCode").asText()).isEqualTo(row.get("bookingCode").asText());
+        assertThat(reschedRow.get("rescheduleCount").asInt()).isEqualTo(1);
+
+        // Slot đầu được giải phóng trở lại
+        var gridAfterResched = json.readTree(body(send(get("/api/reception/slots").param("date", tomorrow.toString())
+                .param("workShiftId", String.valueOf(workShiftId)).param("doctorUserId", String.valueOf(doctorUserId)), letan, null)));
+        assertThat(gridAfterResched.get("slots").get(0).get("available").asBoolean()).isTrue();
+        assertThat(gridAfterResched.get("slots").get(1).get("available").asBoolean()).isFalse();
+
+        // Hủy → slot trống lại, hủy lần hai bị từ chối, đổi lịch đã hủy bị 409
         var cancel = send(post("/api/reception/appointments/" + id + "/cancel"), letan, Map.of("reason", "Khách bận"));
         assertThat(cancel.getStatus()).isEqualTo(200);
         assertThat(json.readTree(body(cancel)).get("status").asText()).isEqualTo("CANCELLED");
+        assertThat(send(post("/api/reception/appointments/" + id + "/reschedule"), letan, rescheduleReq).getStatus())
+                .isEqualTo(409);
         assertThat(send(post("/api/reception/appointments/" + id + "/cancel"), letan, Map.of("reason", "x")).getStatus())
                 .isEqualTo(409);
         assertThat(send(post("/api/reception/appointments"), letan, again).getStatus()).isEqualTo(201);

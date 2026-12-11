@@ -18,10 +18,11 @@ const hm = (t: string) => t.slice(0, 5)
 interface Props {
   appointment: AppointmentRow | null
   onClose: () => void
+  onCheckedIn?: (appointment: AppointmentRow) => void
 }
 
 /** Hộp thoại Check-in lịch hẹn hôm nay: gán bác sĩ + giờ nếu chưa chỉ định, kiểm tra/cập nhật hồ sơ và cấp STT (AC-04..08, AC-11). */
-export default function CheckInDialog({ appointment, onClose }: Props) {
+export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Props) {
   const { message } = App.useApp()
   const qc = useQueryClient()
   const [form] = Form.useForm<FormValues>()
@@ -91,6 +92,7 @@ export default function CheckInDialog({ appointment, onClose }: Props) {
       )
       qc.invalidateQueries({ queryKey: ['reception'] })
       handleClose()
+      onCheckedIn?.(a)
     },
     onError: (e) => {
       message.error(errorMessage(e))

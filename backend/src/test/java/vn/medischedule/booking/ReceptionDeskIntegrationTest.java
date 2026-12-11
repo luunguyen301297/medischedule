@@ -19,7 +19,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import vn.medischedule.QaIntegrationTest;
 
@@ -105,6 +107,11 @@ class ReceptionDeskIntegrationTest extends QaIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("""
+                DELETE FROM notification
+                WHERE type IN ('APPOINTMENT_RESCHEDULED', 'APPOINTMENT_REASSIGNED', 'APPOINTMENT_CANCELLED',
+                               'DOCTOR_REQUEST_SCHEDULED', 'DOCTOR_REQUEST_REJECTED')
+                """);
         jdbc.update("DELETE FROM doctor_request WHERE phone IN (?, ?)", PHONE_1, PHONE_2);
         jdbc.update("DELETE FROM appointment WHERE booker_phone IN (?, ?) OR work_shift_id = ?", PHONE_1, PHONE_2, allDayShiftId);
         jdbc.update("DELETE FROM patient WHERE phone IN (?, ?)", PHONE_1, PHONE_2);
@@ -411,6 +418,12 @@ class ReceptionDeskIntegrationTest extends QaIntegrationTest {
         assertThat(scheduled.get("status").asText()).isEqualTo("SCHEDULED");
         long createdApptId = scheduled.get("appointmentId").asLong();
 
+        // Đồng bộ symptoms + designationFee theo khoa bác sĩ B vào appointment vừa tạo từ doctor_request
+        assertThat(jdbc.queryForObject("SELECT symptoms FROM appointment WHERE id = ?", String.class, createdApptId))
+                .isEqualTo("Đau đầu 2 ngày");
+        assertThat(jdbc.queryForObject("SELECT designation_fee FROM appointment WHERE id = ?", java.math.BigDecimal.class, createdApptId))
+                .isGreaterThanOrEqualTo(java.math.BigDecimal.ZERO);
+
         // Hủy lịch hẹn vừa tạo sau đó → trạng thái doctor_request vẫn giữ nguyên SCHEDULED (AC-22)
         assertThat(send(post("/api/reception/appointments/" + createdApptId + "/cancel"), letan,
                 Map.of("reason", "Khách dời sang tuần sau")).getStatus()).isEqualTo(200);
@@ -422,6 +435,299 @@ class ReceptionDeskIntegrationTest extends QaIntegrationTest {
                 Map.of("reason", "Không liên lạc được với khách sau 3 cuộc gọi"));
         assertThat(rejRes.getStatus()).isEqualTo(200);
         assertThat(json.readTree(body(rejRes)).get("status").asText()).isEqualTo("REJECTED");
+    }
+
+    @Test
+    void receptionActionsDeliverInAppNotificationsToPatientBell() throws Exception {
+        String letan = bearer("letan");
+        String benhnhan = bearer("benhnhan");
+        Long bnUserId = jdbc.queryForObject("SELECT id FROM users WHERE username = 'benhnhan'", Long.class);
+        String oldPhone = jdbc.queryForObject("SELECT phone FROM users WHERE id = ?", String.class, bnUserId);
+        String bnPhone = "0978999111";
+        jdbc.update("UPDATE users SET phone = ? WHERE id = ?", bnPhone, bnUserId);
+        jdbc.update("DELETE FROM doctor_request WHERE booker_user_id = ?", bnUserId);
+        jdbc.update("DELETE FROM appointment WHERE booked_by_user_id = ? OR booker_phone = ?", bnUserId, bnPhone);
+
+        try {
+            // 1. Bệnh nhân gửi 2 yêu cầu bác sĩ qua đúng endpoint /api/doctor-requests
+            var req1Res = send(post("/api/doctor-requests"), benhnhan, Map.of(
+                    "doctorUserId", doctorBUserId, "date", tomorrow.toString(), "workShiftId", allDayShiftId));
+            assertThat(req1Res.getStatus()).as(body(req1Res)).isEqualTo(201);
+            long r1 = json.readTree(body(req1Res)).get("id").asLong();
+
+            var req2Res = send(post("/api/doctor-requests"), benhnhan, Map.of(
+                    "doctorUserId", doctorAUserId, "date", today.toString(), "workShiftId", allDayShiftId));
+            assertThat(req2Res.getStatus()).as(body(req2Res)).isEqualTo(201);
+            long r2 = json.readTree(body(req2Res)).get("id").asLong();
+
+            // 2. Lấy slot của bác sĩ B ngày mai
+            var slotsTom = json.readTree(body(send(get("/api/reception/slots").param("date", tomorrow.toString())
+                    .param("workShiftId", String.valueOf(allDayShiftId)).param("doctorUserId", String.valueOf(doctorBUserId)), letan, null)))
+                    .get("slots");
+            String slotT1 = slotsTom.get(0).get("time").asText().substring(0, 5);
+            String slotT2 = slotsTom.get(1).get("time").asText().substring(0, 5);
+
+            var sched = send(post("/api/reception/doctor-requests/" + r1 + "/schedule"), letan, Map.of(
+                    "date", tomorrow.toString(), "workShiftId", allDayShiftId, "doctorUserId", doctorBUserId,
+                    "startTime", slotT1, "phone", bnPhone,
+                    "newPatient", Map.of("fullName", "Bệnh nhân Demo", "gender", "Nam")));
+            assertThat(sched.getStatus()).as(body(sched)).isEqualTo(201);
+            long appt1 = json.readTree(body(sched)).get("appointmentId").asLong();
+
+            assertThat(send(post("/api/reception/doctor-requests/" + r2 + "/reject"), letan,
+                    Map.of("reason", "Bác sĩ nghỉ đột xuất")).getStatus()).isEqualTo(200);
+
+            // 3. Lễ tân đổi lịch appt1 → slotT2, rồi hủy appt1
+            assertThat(send(post("/api/reception/appointments/" + appt1 + "/reschedule"), letan, Map.of(
+                    "date", tomorrow.toString(), "workShiftId", allDayShiftId, "doctorUserId", doctorBUserId,
+                    "startTime", slotT2)).getStatus()).isEqualTo(200);
+            assertThat(send(post("/api/reception/appointments/" + appt1 + "/cancel"), letan,
+                    Map.of("reason", "Phòng khám bảo trì")).getStatus()).isEqualTo(200);
+
+            // 4. Bệnh nhân đặt lịch hôm nay qua /api/bookings (với bác sĩ A), check-in rồi đổi sang bác sĩ B
+            var webBookRes = send(post("/api/bookings"), benhnhan, Map.of(
+                    "date", today.toString(), "workShiftId", allDayShiftId, "doctorUserId", doctorAUserId));
+            assertThat(webBookRes.getStatus()).as(body(webBookRes)).isEqualTo(201);
+            String code2 = json.readTree(body(webBookRes)).get("bookingCode").asText();
+            long appt2 = jdbc.queryForObject("SELECT id FROM appointment WHERE booking_code = ?", Long.class, code2);
+
+            var slotsNowB = json.readTree(body(send(get("/api/reception/slots").param("date", today.toString())
+                    .param("workShiftId", String.valueOf(allDayShiftId)).param("doctorUserId", String.valueOf(doctorBUserId))
+                    .param("includeCurrent", "true"), letan, null))).get("slots");
+            String slotB = slotsNowB.get(slotsNowB.size() - 1).get("time").asText().substring(0, 5);
+
+            assertThat(send(post("/api/reception/appointments/" + appt2 + "/check-in"), letan, Map.of()).getStatus()).isEqualTo(200);
+            assertThat(send(post("/api/reception/appointments/" + appt2 + "/reassign"), letan, Map.of(
+                    "doctorUserId", doctorBUserId, "startTime", slotB)).getStatus()).isEqualTo(200);
+
+            // 5. Hộp thư bệnh nhân nhận đủ cả 5 loại thông báo từ V40
+            var inbox = json.readTree(body(send(get("/api/patient/notifications").param("size", "20"), benhnhan, null)));
+            var types = new java.util.HashSet<String>();
+            for (JsonNode item : inbox.get("content")) {
+                types.add(item.get("type").asText());
+            }
+            assertThat(types).contains(
+                    "DOCTOR_REQUEST_SCHEDULED",
+                    "DOCTOR_REQUEST_REJECTED",
+                    "APPOINTMENT_RESCHEDULED",
+                    "APPOINTMENT_CANCELLED",
+                    "APPOINTMENT_REASSIGNED"
+            );
+        } finally {
+            jdbc.update("DELETE FROM doctor_request WHERE booker_user_id = ?", bnUserId);
+            jdbc.update("DELETE FROM appointment WHERE booked_by_user_id = ? OR booker_phone = ?", bnUserId, bnPhone);
+            jdbc.update("DELETE FROM patient WHERE phone = ?", bnPhone);
+            jdbc.update("UPDATE users SET phone = ? WHERE id = ?", oldPhone, bnUserId);
+        }
+    }
+
+    @Test
+    void receptionPatientsSearchCreateAndAppointmentHistory() throws Exception {
+        String letan = bearer("letan");
+        String bacsi = bearer("bacsi");
+        String benhnhan = bearer("benhnhan");
+        String uniquePhone = "0978666777";
+        String uniqueCccd = "079299887766";
+
+        assertThat(send(get("/api/reception/patients/search").param("q", "An"), null, null).getStatus()).isEqualTo(401);
+        assertThat(send(post("/api/reception/patients"), null,
+                Map.of("fullName", "X", "phone", uniquePhone)).getStatus()).isEqualTo(401);
+        assertThat(send(get("/api/reception/patients/1/appointments"), null, null).getStatus()).isEqualTo(401);
+        assertThat(send(get("/api/reception/patients/search"), bacsi, null).getStatus()).isEqualTo(403);
+        assertThat(send(post("/api/reception/patients"), benhnhan,
+                Map.of("fullName", "X", "phone", uniquePhone)).getStatus()).isEqualTo(403);
+        assertThat(send(get("/api/reception/patients/1/appointments"), bacsi, null).getStatus()).isEqualTo(403);
+        assertThat(send(get("/api/reception/patients/1/appointments"), benhnhan, null).getStatus()).isEqualTo(403);
+
+        Long createdId = null;
+        Long mergedId = null;
+        try {
+            var createRes = send(post("/api/reception/patients"), letan, Map.of(
+                    "fullName", "Trần Minh Tâm",
+                    "phone", uniquePhone,
+                    "nationalId", uniqueCccd,
+                    "gender", "Nam",
+                    "allergyNote", "Aspirin"
+            ));
+            assertThat(createRes.getStatus()).as(body(createRes)).isEqualTo(201);
+            JsonNode created = json.readTree(body(createRes));
+            createdId = created.get("id").asLong();
+            String patientCode = created.get("patientCode").asText();
+            assertThat(patientCode).startsWith("BN");
+
+            // Trùng CCCD khi tạo hồ sơ mới bị từ chối 409 NATIONAL_ID_EXISTS
+            var dupRes = send(post("/api/reception/patients"), letan, Map.of(
+                    "fullName", "Người Trùng CCCD",
+                    "phone", "0978666778",
+                    "nationalId", uniqueCccd
+            ));
+            assertThat(dupRes.getStatus()).isEqualTo(409);
+            assertThat(body(dupRes)).contains("NATIONAL_ID_EXISTS");
+
+            // Hồ sơ đã gộp (merged_into_id IS NOT NULL) bị loại khỏi tìm kiếm
+            mergedId = jdbc.queryForObject("""
+                    INSERT INTO patient (patient_code, full_name, phone, source, merged_into_id)
+                    VALUES ('TMP-QA-MERGED', 'Trần Minh Tâm Đã Gộp', ?, 'RECEPTION', ?) RETURNING id""",
+                    Long.class, uniquePhone, createdId);
+
+            var byName = json.readTree(body(send(get("/api/reception/patients/search").param("q", "Minh Tâm"), letan, null)));
+            assertThat(byName.get("page").get("totalElements").asLong()).isEqualTo(1);
+            assertThat(byName.get("content").get(0).get("id").asLong()).isEqualTo(createdId);
+
+            var byPhone = json.readTree(body(send(get("/api/reception/patients/search").param("q", uniquePhone), letan, null)));
+            assertThat(byPhone.get("page").get("totalElements").asLong()).isEqualTo(1);
+
+            var byCode = json.readTree(body(send(get("/api/reception/patients/search").param("q", patientCode), letan, null)));
+            assertThat(byCode.get("page").get("totalElements").asLong()).isEqualTo(1);
+
+            var byCccd = json.readTree(body(send(get("/api/reception/patients/search").param("q", uniqueCccd), letan, null)));
+            assertThat(byCccd.get("page").get("totalElements").asLong()).isEqualTo(1);
+
+            var walkIn = send(post("/api/reception/walk-in"), letan, Map.of(
+                    "workShiftId", allDayShiftId,
+                    "doctorUserId", doctorAUserId,
+                    "phone", uniquePhone,
+                    "patientId", createdId,
+                    "symptoms", "Ho khan"
+            ));
+            assertThat(walkIn.getStatus()).as(body(walkIn)).isEqualTo(201);
+            String bookingCode = json.readTree(body(walkIn)).get("bookingCode").asText();
+
+            var histRes = send(get("/api/reception/patients/" + createdId + "/appointments")
+                    .param("page", "0").param("size", "10"), letan, null);
+            assertThat(histRes.getStatus()).as(body(histRes)).isEqualTo(200);
+            JsonNode hist = json.readTree(body(histRes));
+            assertThat(hist.get("page").get("totalElements").asLong()).isEqualTo(1);
+            assertThat(hist.get("content").get(0).get("bookingCode").asText()).isEqualTo(bookingCode);
+            assertThat(hist.get("content").get(0).get("symptoms").asText()).isEqualTo("Ho khan");
+
+            var missing = send(get("/api/reception/patients/999999999/appointments"), letan, null);
+            assertThat(missing.getStatus()).isEqualTo(404);
+            assertThat(body(missing)).contains("PATIENT_NOT_FOUND");
+        } finally {
+            if (createdId != null) {
+                jdbc.update("DELETE FROM appointment WHERE patient_id = ?", createdId);
+            }
+            if (mergedId != null) {
+                jdbc.update("DELETE FROM patient WHERE id = ?", mergedId);
+            }
+            if (createdId != null) {
+                jdbc.update("DELETE FROM patient WHERE id = ?", createdId);
+            }
+            jdbc.update("DELETE FROM patient WHERE phone = ?", uniquePhone);
+        }
+    }
+
+    @Test
+    void reorderQueueAndDoctorSyncFieldsAndNotificationsWorkEndToEnd() throws Exception {
+        String letan = bearer("letan");
+        String doctorLogin = jdbc.queryForObject("SELECT COALESCE(username, email) FROM users WHERE id = ?", String.class, doctorAUserId);
+        Long patientUserId = jdbc.queryForObject("""
+                SELECT u.id FROM users u JOIN roles r ON r.id = u.role_id
+                WHERE r.code = 'PATIENT' AND u.enabled = TRUE ORDER BY u.id LIMIT 1""", Long.class);
+
+        List<Long> createdApptIds = new ArrayList<>();
+        List<Long> createdPatientIds = new ArrayList<>();
+        try {
+            for (int i = 1; i <= 4; i++) {
+                String p = "094900010" + i;
+                var w = send(post("/api/reception/walk-in"), letan, Map.of(
+                        "workShiftId", allDayShiftId,
+                        "doctorUserId", doctorAUserId,
+                        "phone", p,
+                        "newPatient", Map.of("fullName", "QA Reorder " + i, "phone", p, "gender", "Nam")
+                ));
+                assertThat(w.getStatus()).as(body(w)).isEqualTo(201);
+                JsonNode wn = json.readTree(body(w));
+                createdApptIds.add(wn.get("id").asLong());
+                createdPatientIds.add(wn.get("patientId").asLong());
+            }
+            long id1 = createdApptIds.get(0);
+            long id2 = createdApptIds.get(1);
+            long id3 = createdApptIds.get(2);
+            long id4 = createdApptIds.get(3);
+
+            jdbc.update("UPDATE appointment SET booked_by_user_id = ? WHERE id = ?", patientUserId, id4);
+            jdbc.update("UPDATE appointment SET status = 'IN_PROGRESS', call_count = 1 WHERE id = ?", id1);
+            jdbc.update("UPDATE appointment SET call_count = 2 WHERE id = ?", id2);
+
+            short q1 = jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id1);
+            short q2 = jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id2);
+            short q3 = jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id3);
+            short q4 = jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id4);
+
+            // Kiểm tra /api/reception/queue trả về callCount và noShowCount chính xác
+            var qRes = send(get("/api/reception/queue").param("workShiftId", String.valueOf(allDayShiftId)), letan, null);
+            assertThat(qRes.getStatus()).as(body(qRes)).isEqualTo(200);
+            assertThat(body(qRes)).contains("\"callCount\":2").contains("\"noShowCount\":0");
+
+            // 1. Khóa cứng IN_PROGRESS
+            var lock1 = send(post("/api/reception/appointments/" + id1 + "/reorder-queue"), letan, Map.of("action", "DOWN"));
+            assertThat(lock1.getStatus()).isEqualTo(409);
+            assertThat(json.readTree(body(lock1)).get("code").asText()).isEqualTo("CANNOT_REORDER_QUEUE");
+
+            var lockTarget = send(post("/api/reception/appointments/" + id4 + "/reorder-queue"), letan,
+                    Map.of("action", "SET", "targetQueueNumber", q1));
+            assertThat(lockTarget.getStatus()).isEqualTo(400);
+            assertThat(json.readTree(body(lockTarget)).get("code").asText()).isEqualTo("QUEUE_TARGET_INVALID");
+
+            // 2. id2 đang được bác sĩ gọi loa (call_count = 2): chèn đè lên q2 làm id2 bị lùi sẽ bị chặn 409 PATIENT_BEING_CALLED
+            var blockedByCalling = send(post("/api/reception/appointments/" + id4 + "/reorder-queue"), letan,
+                    Map.of("action", "SET", "targetQueueNumber", q2));
+            assertThat(blockedByCalling.getStatus()).isEqualTo(409);
+            assertThat(json.readTree(body(blockedByCalling)).get("code").asText()).isEqualTo("PATIENT_BEING_CALLED");
+
+            // Chèn id4 vào q3 (ngay sau ca đang gọi loa id2): id2 giữ nguyên q2, id4=q3, id3=q4 → hợp lệ 200 OK
+            var moveAfterCalling = send(post("/api/reception/appointments/" + id4 + "/reorder-queue"), letan,
+                    Map.of("action", "SET", "targetQueueNumber", q3));
+            assertThat(moveAfterCalling.getStatus()).as(body(moveAfterCalling)).isEqualTo(200);
+            assertThat(json.readTree(body(moveAfterCalling)).get("queueNumber").asInt()).isEqualTo(q3);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id1)).isEqualTo(q1);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id2)).isEqualTo(q2);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id4)).isEqualTo(q3);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id3)).isEqualTo(q4);
+
+            // 3. Thông báo QUEUE_REORDERED cho bệnh nhân và bác sĩ
+            long patNotif = jdbc.queryForObject(
+                    "SELECT count(*) FROM notification WHERE user_id = ? AND type = 'QUEUE_REORDERED' AND ref_id = ?",
+                    Long.class, patientUserId, id4);
+            long docNotif = jdbc.queryForObject(
+                    "SELECT count(*) FROM notification WHERE user_id = ? AND type = 'QUEUE_REORDERED' AND ref_id = ?",
+                    Long.class, doctorAUserId, id4);
+            assertThat(patNotif).isEqualTo(1L);
+            assertThat(docNotif).isEqualTo(1L);
+
+            // 4. Đẩy xuống 1 bậc (DOWN) từ id4 (q3 → q4, id3 q4 → q3)
+            var down = send(post("/api/reception/appointments/" + id4 + "/reorder-queue"), letan, Map.of("action", "DOWN"));
+            assertThat(down.getStatus()).as(body(down)).isEqualTo(200);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id4)).isEqualTo(q4);
+            assertThat(jdbc.queryForObject("SELECT queue_number FROM appointment WHERE id = ?", Short.class, id3)).isEqualTo(q3);
+
+            // 5. Bác sĩ đọc thông báo qua /api/notifications nhưng bị 403 khi gọi reorder-queue
+            if (doctorLogin != null) {
+                var docLoginRes = mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                                .content(json.writeValueAsString(Map.of("login", doctorLogin, "password", DEMO_PASSWORD))))
+                        .andReturn().getResponse();
+                if (docLoginRes.getStatus() == 200) {
+                    String docBearer = "Bearer " + json.readTree(body(docLoginRes)).get("accessToken").asText();
+                    var forbidden = send(post("/api/reception/appointments/" + id4 + "/reorder-queue"),
+                            docBearer, Map.of("action", "UP"));
+                    assertThat(forbidden.getStatus()).isEqualTo(403);
+
+                    var docInbox = send(get("/api/notifications"), docBearer, null);
+                    assertThat(docInbox.getStatus()).as(body(docInbox)).isEqualTo(200);
+                    assertThat(body(docInbox)).contains("QUEUE_REORDERED");
+                }
+            }
+        } finally {
+            for (Long aid : createdApptIds) {
+                jdbc.update("DELETE FROM notification WHERE ref_id = ? AND type = 'QUEUE_REORDERED'", aid);
+                jdbc.update("DELETE FROM appointment WHERE id = ?", aid);
+            }
+            for (Long pid : createdPatientIds) {
+                jdbc.update("DELETE FROM patient WHERE id = ?", pid);
+            }
+        }
     }
 
     private MockHttpServletResponse send(MockHttpServletRequestBuilder req, String auth, Map<String, Object> body) throws Exception {

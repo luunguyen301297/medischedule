@@ -37,11 +37,19 @@ export interface WalkInRequest {
   patientId?: number
   newPatient?: ReceptionPatientRequest
   patientPatch?: ReceptionPatientRequest
+  symptoms?: string | null
 }
 
 export interface ReassignRequest {
   doctorUserId: number
   startTime?: string
+}
+
+export type ReorderQueueAction = 'UP' | 'DOWN' | 'TOP' | 'SET'
+
+export interface ReorderQueueRequest {
+  action: ReorderQueueAction
+  targetQueueNumber?: number
 }
 
 export interface ShiftDoctorLoad {
@@ -76,6 +84,9 @@ export interface QueueItem {
   waitedMinutes: number
   waitWarning: boolean
   status: AppointmentStatus
+  symptoms: string | null
+  callCount: number
+  lastCalledAt: string | null
 }
 
 export interface DoctorQueueCard {
@@ -91,6 +102,7 @@ export interface DoctorQueueCard {
   waitingCount: number
   inProgressCount: number
   doneCount: number
+  noShowCount: number
   items: QueueItem[]
 }
 
@@ -135,6 +147,8 @@ export const receptionDeskApi = {
     http.post<AppointmentRow>(`/reception/appointments/${id}/no-show`).then((r) => r.data),
   reassign: (id: number, body: ReassignRequest) =>
     http.post<AppointmentRow>(`/reception/appointments/${id}/reassign`, body).then((r) => r.data),
+  reorderQueue: (id: number, body: ReorderQueueRequest) =>
+    http.post<AppointmentRow>(`/reception/appointments/${id}/reorder-queue`, body).then((r) => r.data),
   shiftDoctors: (workShiftId: number, specialtyId?: number, date?: string) =>
     http.get<ShiftDoctorLoad[]>('/reception/shift-doctors', { params: { workShiftId, specialtyId, date } }).then((r) => r.data),
   queue: (workShiftId?: number, specialtyId?: number) =>
@@ -149,6 +163,20 @@ export const receptionDeskApi = {
     }).then((r) => r.data),
   pendingDoctorRequestsCount: () =>
     http.get<{ count: number }>('/reception/doctor-requests/pending-count').then((r) => r.data.count),
+  patientsSearch: (q: string, page = 0, size = 20) =>
+    http
+      .get<Page<PatientLite>>('/reception/patients/search', {
+        params: { q: q || undefined, page, size },
+      })
+      .then((r) => r.data),
+  createPatient: (body: ReceptionPatientRequest) =>
+    http.post<PatientLite>('/reception/patients', body).then((r) => r.data),
+  patientAppointments: (id: number, page = 0, size = 10) =>
+    http
+      .get<Page<AppointmentRow>>(`/reception/patients/${id}/appointments`, {
+        params: { page, size },
+      })
+      .then((r) => r.data),
   scheduleDoctorRequest: (id: number, body: ScheduleDoctorRequestBody) =>
     http.post<StaffDoctorRequestRow>(`/reception/doctor-requests/${id}/schedule`, body).then((r) => r.data),
   rejectDoctorRequest: (id: number, reason: string) =>

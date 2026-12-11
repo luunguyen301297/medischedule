@@ -43,7 +43,14 @@ public final class AppointmentDtos {
             @NotBlank(message = "Nhập số điện thoại")
             @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại gồm 10 số, bắt đầu bằng 0") String phone,
             Long patientId,
-            @Valid NewPatient newPatient) {}
+            @Valid NewPatient newPatient,
+            @Size(max = 500, message = "Mô tả triệu chứng tối đa 500 ký tự") String symptoms) {
+
+        public StaffBookingRequest(LocalDate date, Long workShiftId, Long specialtyId, Long doctorUserId,
+                                   LocalTime startTime, String phone, Long patientId, NewPatient newPatient) {
+            this(date, workShiftId, specialtyId, doctorUserId, startTime, phone, patientId, newPatient, null);
+        }
+    }
 
     public record NewPatient(
             @NotBlank(message = "Nhập họ và tên") @Size(max = 120, message = "Họ tên tối đa 120 ký tự") String fullName,
@@ -52,6 +59,17 @@ public final class AppointmentDtos {
 
     public record CancelRequest(
             @NotBlank(message = "Nhập lý do hủy") @Size(max = 255, message = "Lý do tối đa 255 ký tự") String reason) {}
+
+    /**
+     * Lễ tân đổi lịch hẹn hộ khách (trạng thái BOOKED): đổi ngày, buổi, chuyên khoa, bác sĩ + giờ hẹn cụ thể (hoặc bỏ
+     * bác sĩ về chờ xếp ca).
+     */
+    public record StaffRescheduleRequest(
+            @NotNull(message = "Chọn ngày khám") LocalDate date,
+            @NotNull(message = "Chọn buổi khám") Long workShiftId,
+            Long specialtyId,
+            Long doctorUserId,
+            LocalTime startTime) {}
 
     /** Check-in lịch hẹn hôm nay: lịch chưa chỉ định bắt buộc doctorUserId + startTime; patient (tùy chọn) cập nhật hồ sơ. */
     public record CheckInRequest(
@@ -67,12 +85,27 @@ public final class AppointmentDtos {
             @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại gồm 10 số, bắt đầu bằng 0") String phone,
             Long patientId,
             @Valid ReceptionPatientRequest newPatient,
-            @Valid ReceptionPatientRequest patientPatch) {}
+            @Valid ReceptionPatientRequest patientPatch,
+            @Size(max = 500, message = "Mô tả triệu chứng tối đa 500 ký tự") String symptoms) {
+
+        public WalkInRequest(Long workShiftId, Long doctorUserId, String phone, Long patientId,
+                             ReceptionPatientRequest newPatient, ReceptionPatientRequest patientPatch) {
+            this(workShiftId, doctorUserId, phone, patientId, newPatient, patientPatch, null);
+        }
+    }
 
     /** Đổi bác sĩ cho bệnh nhân đang CHECKED_IN; lịch đặt trước bắt buộc startTime, WALK_IN không cần startTime. */
     public record ReassignRequest(
             @NotNull(message = "Chọn bác sĩ mới") Long doctorUserId,
             LocalTime startTime) {}
+
+    /** Hành động điều phối / đổi STT thủ công trên hàng đợi chờ (CHECKED_IN). */
+    public enum ReorderQueueAction { UP, DOWN, TOP, SET }
+
+    /** Yêu cầu điều phối STT thủ công; targetQueueNumber chỉ bắt buộc khi action = SET. */
+    public record ReorderQueueRequest(
+            @NotNull(message = "Chọn thao tác điều phối STT") ReorderQueueAction action,
+            Short targetQueueNumber) {}
 
     /** Bác sĩ trực trong buổi kèm thông tin tải ca và cờ cảnh báo quá tải / sắp hết ca (AC-09). */
     public record ShiftDoctorLoad(
@@ -80,18 +113,18 @@ public final class AppointmentDtos {
             int waitingCount, int inProgressCount, int doneCount, int activeTotal, int maxPatients,
             long minutesRemaining, boolean endingSoon, boolean overloaded) {}
 
-    /** Một bệnh nhân trong hàng đợi của bác sĩ; waitedMinutes tính theo giờ máy chủ. */
+    /** Một bệnh nhân trong hàng đợi của bác sĩ; waitedMinutes tính theo giờ máy chủ, callCount/lastCalledAt đồng bộ từ D3. */
     public record QueueItem(
             Long appointmentId, String bookingCode, Short queueNumber, Long patientId, String patientCode,
             String patientName, String phone, String allergyNote, String channel, boolean designated,
             OffsetDateTime startAt, OffsetDateTime checkedInAt, long waitedMinutes, boolean waitWarning,
-            String status) {}
+            String status, String symptoms, int callCount, OffsetDateTime lastCalledAt) {}
 
     /** Thẻ hàng đợi của một bác sĩ / phòng khám trong một buổi hôm nay. */
     public record DoctorQueueCard(
             Long doctorUserId, String doctorName, Long specialtyId, String specialtyName, String roomName,
             Long workShiftId, String workShiftName, String workShiftStart, String workShiftEnd,
-            int waitingCount, int inProgressCount, int doneCount, List<QueueItem> items) {}
+            int waitingCount, int inProgressCount, int doneCount, int noShowCount, List<QueueItem> items) {}
 
     // ---------- Đặt lịch từ trang chủ ----------
 

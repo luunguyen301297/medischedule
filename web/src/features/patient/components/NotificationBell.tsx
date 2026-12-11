@@ -11,6 +11,14 @@ import './notification-bell.css'
 const isFollowUp = (n: NotificationItem): n is NotificationItem & { payload: FollowUpPayload } =>
   n.type === 'FOLLOW_UP' && !!n.payload && typeof (n.payload as FollowUpPayload).followUpDate === 'string'
 
+const APPOINTMENT_TYPES = new Set([
+  'APPOINTMENT_RESCHEDULED',
+  'APPOINTMENT_REASSIGNED',
+  'APPOINTMENT_CANCELLED',
+  'DOCTOR_REQUEST_SCHEDULED',
+  'QUEUE_REORDERED',
+])
+
 /**
  * Chuông ở header khu /me/*: huy hiệu số chưa đọc (quá 9 hiện "9+"), cập nhật khi chuyển trang hoặc quay lại tab
  * (AC-22, AC-28). Mở danh sách là đánh dấu đã đọc các thông báo đang hiện (AC-24, GĐ-07).
@@ -83,6 +91,31 @@ export default function NotificationBell() {
                   {isFollowUp(n) && (
                     <Button size="small" type="primary" icon={<CalendarOutlined />} onClick={() => book(n.payload)}>
                       Đặt lịch
+                    </Button>
+                  )}
+                  {n.type != null && APPOINTMENT_TYPES.has(n.type) && (
+                    <Button
+                      size="small"
+                      type="primary"
+                      icon={<CalendarOutlined />}
+                      onClick={() => {
+                        setOpen(false)
+                        navigate('/me/appointments')
+                      }}
+                    >
+                      Xem lịch hẹn
+                    </Button>
+                  )}
+                  {n.type === 'DOCTOR_REQUEST_REJECTED' && (
+                    <Button
+                      size="small"
+                      icon={<CalendarOutlined />}
+                      onClick={() => {
+                        setOpen(false)
+                        navigate('/')
+                      }}
+                    >
+                      Đặt lịch mới
                     </Button>
                   )}
                 </div>

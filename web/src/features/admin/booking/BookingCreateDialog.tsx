@@ -24,6 +24,7 @@ interface FormValues {
   phone?: string
   patientId?: number
   fullName?: string
+  symptoms?: string
 }
 
 const hm = (t: string) => t.slice(0, 5)
@@ -47,8 +48,29 @@ function useUserOnlyDropdown() {
   }
 }
 
+export interface BookingCreatePrefill {
+  recordId?: number
+  phone?: string | null
+  patientId?: number | null
+  fullName?: string | null
+  /** YYYY-MM-DD: nếu nằm trong [hôm nay, hôm nay + 6] thì chọn sẵn, ngược lại mặc định hôm nay kèm cảnh báo */
+  date?: string | null
+  specialtyName?: string | null
+  symptoms?: string | null
+}
+
 /** Nhân viên đặt lịch hộ khách: ngày → buổi → bác sĩ trực → giờ trống → SĐT → hồ sơ bệnh nhân. */
-export default function BookingCreateDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function BookingCreateDialog({
+  open,
+  onClose,
+  initial,
+  onCreated,
+}: {
+  open: boolean
+  onClose: () => void
+  initial?: BookingCreatePrefill | null
+  onCreated?: () => void
+}) {
   const { message } = App.useApp()
   const qc = useQueryClient()
   const [form] = Form.useForm<FormValues>()
@@ -93,8 +115,12 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
   const create = useMutation({
     mutationFn: (body: StaffBookingRequest) => receptionApi.create(body),
     onSuccess: (a) => {
-      message.success(`Đã đặt lịch ${a.bookingCode} cho ${a.patientName}, ${dayjs(a.startAt).format('HH:mm DD/MM/YYYY')}`)
+      const when = a.startAt
+        ? dayjs(a.startAt).format('HH:mm DD/MM/YYYY')
+        : `${a.workShiftName ? `${a.workShiftName} ` : ''}${dayjs(a.visitDate).format('DD/MM/YYYY')}`
+      message.success(`Đã đặt lịch ${a.bookingCode} cho ${a.patientName}, ${when}`)
       qc.invalidateQueries({ queryKey: ['reception'] })
+      onCreated?.()
       close()
     },
     onError: (e) => {
@@ -143,6 +169,52 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
   // Kết quả tìm theo SĐT về sau khi đã gõ họ tên
   useEffect(autoPick, [patients.data])
 
+  const basePrefilledRef = useRef(false)
+  const specialtyPrefilledRef = useRef(false)
+  const todayStr = today.format('YYYY-MM-DD')
+  const maxStr = today.add(DAYS_AHEAD, 'day').format('YYYY-MM-DD')
+  const outOfWindowNotice = open && initial?.date
+    ? initial.date < todayStr
+      ? `Ngày hẹn tái khám (${dayjs(initial.date).format('DD/MM/YYYY')}) đã quá hạn — hệ thống đang chọn tạm Hôm nay, vui lòng thống nhất ngày khám mới với bệnh nhân.`
+      : initial.date > maxStr
+        ? `Ngày hẹn tái khám (${dayjs(initial.date).format('DD/MM/YYYY')}) nằm ngoài khung 7 ngày đặt trước (tối đa tới ${dayjs(maxStr).format('DD/MM/YYYY')}) — hệ thống đang chọn tạm Hôm nay.`
+        : null
+    : null
+
+  // Điền sẵn thông tin cơ bản đúng 1 lần khi mở từ màn Nhắc tái khám
+  useEffect(() => {
+    if (!open) {
+      basePrefilledRef.current = false
+      specialtyPrefilledRef.current = false
+      return
+    }
+    if (!initial || basePrefilledRef.current) return
+    basePrefilledRef.current = true
+    const pickedDate = initial.date && initial.date >= todayStr && initial.date <= maxStr
+      ? initial.date
+      : todayStr
+    form.setFieldsValue({
+      date: pickedDate,
+      phone: initial.phone ?? undefined,
+      patientId: initial.patientId ?? undefined,
+      fullName: initial.fullName ?? undefined,
+      symptoms: initial.symptoms ?? undefined,
+    })
+  }, [open, initial, todayStr, maxStr, form])
+
+  // Điền sẵn chuyên khoa đúng 1 lần khi danh sách chuyên khoa tải xong mà không đè các trường khác
+  useEffect(() => {
+    if (!open || !initial?.specialtyName || specialtyPrefilledRef.current || !specialties.data) return
+    specialtyPrefilledRef.current = true
+    if (form.getFieldValue('specialtyId') != null) return
+    const matchedSpecialty = specialties.data.find(
+      (s) => normalizeName(s.name) === normalizeName(initial.specialtyName),
+    )
+    if (matchedSpecialty) {
+      form.setFieldValue('specialtyId', matchedSpecialty.id)
+    }
+  }, [open, initial?.specialtyName, specialties.data, form])
+
   const submit = (v: FormValues) => {
     const isNew = !v.patientId
     create.mutate({
@@ -156,6 +228,7 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
       newPatient: isNew
         ? { fullName: v.fullName!.trim() }
         : undefined,
+      symptoms: v.symptoms?.trim() || undefined,
     })
   }
 
@@ -216,6 +289,9 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
         onFinish={submit}
       >
         <section className="booking-section">
+          {outOfWindowNotice && (
+            <Alert type="warning" showIcon message={outOfWindowNotice} style={{ marginBottom: 12 }} />
+          )}
           <h3>Thời gian khám</h3>
           <Form.Item name="date" rules={[{ required: true, message: 'Chọn ngày khám' }]}>
             <Radio.Group
@@ -355,6 +431,19 @@ export default function BookingCreateDialog({ open, onClose }: { open: boolean; 
               />
             </div>
           )}
+          <Form.Item
+            name="symptoms"
+            label="Mô tả triệu chứng (tùy chọn)"
+            rules={[{ max: 500, message: 'Mô tả triệu chứng tối đa 500 ký tự' }]}
+          >
+            <Input.TextArea
+              id="booking-symptoms"
+              rows={2}
+              maxLength={500}
+              showCount
+              placeholder="Ví dụ: Ho, sốt nhẹ 2 ngày..."
+            />
+          </Form.Item>
         </section>
       </Form>
     </Modal>

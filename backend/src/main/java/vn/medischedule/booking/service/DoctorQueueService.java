@@ -326,6 +326,7 @@ public class DoctorQueueService {
                 "fromDoctorId", oldDoctorId,
                 "toDoctorId", target.staffId(),
                 "reason", req.reason().trim()));
+        appointmentService.notifyDoctorTransferred(a, doctorUserId);
         publishAfterCommit(a.getId());
         return itemById(target.staffId(), today, a.getId());
     }

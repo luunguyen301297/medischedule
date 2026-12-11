@@ -22,9 +22,11 @@ import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.CheckInRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.DoctorQueueCard;
 import vn.medischedule.booking.dto.AppointmentDtos.ReassignRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.ReorderQueueRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.ShiftDoctorLoad;
 import vn.medischedule.booking.dto.AppointmentDtos.SlotGrid;
 import vn.medischedule.booking.dto.AppointmentDtos.StaffBookingRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.StaffRescheduleRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.WalkInRequest;
 import vn.medischedule.booking.dto.DoctorRequestDtos.RejectDoctorRequest;
 import vn.medischedule.booking.dto.DoctorRequestDtos.ScheduleDoctorRequest;
@@ -87,13 +89,27 @@ public class ReceptionAppointmentController {
     }
 
     @PostMapping("/appointments/{id}/cancel")
-    public AppointmentRow cancel(@PathVariable Long id, @Valid @RequestBody CancelRequest req) {
-        return service.cancel(id, req);
+    public AppointmentRow cancel(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                 @Valid @RequestBody CancelRequest req) {
+        return service.cancel(id, req, me.id());
+    }
+
+    @PostMapping("/appointments/{id}/reschedule")
+    public AppointmentRow reschedule(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                     @Valid @RequestBody StaffRescheduleRequest req) {
+        return service.rescheduleByStaff(id, req, me.id());
     }
 
     @PostMapping("/appointments/{id}/reassign")
-    public AppointmentRow reassign(@PathVariable Long id, @Valid @RequestBody ReassignRequest req) {
-        return service.reassignDoctor(id, req);
+    public AppointmentRow reassign(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                   @Valid @RequestBody ReassignRequest req) {
+        return service.reassignDoctor(id, req, me.id());
+    }
+
+    @PostMapping("/appointments/{id}/reorder-queue")
+    public AppointmentRow reorderQueue(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                       @Valid @RequestBody ReorderQueueRequest req) {
+        return service.reorderQueue(id, req, me.id());
     }
 
     @GetMapping("/slots")
@@ -123,6 +139,19 @@ public class ReceptionAppointmentController {
         return patients.findByPhone(phone);
     }
 
+    @GetMapping("/patients/search")
+    public Page<PatientLite> searchPatients(@RequestParam(required = false) String q,
+                                            @RequestParam(defaultValue = "0") int page,
+                                            @RequestParam(defaultValue = "20") int size) {
+        return patients.searchForReception(q, page, size);
+    }
+
+    @PostMapping("/patients")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PatientLite createPatient(@Valid @RequestBody ReceptionPatientRequest req) {
+        return patients.createAtReceptionFull(req);
+    }
+
     @GetMapping("/patients/{id}")
     public PatientLite getPatient(@PathVariable Long id) {
         return patients.getForReception(id);
@@ -131,6 +160,13 @@ public class ReceptionAppointmentController {
     @PutMapping("/patients/{id}")
     public PatientLite updatePatient(@PathVariable Long id, @Valid @RequestBody ReceptionPatientRequest req) {
         return patients.updateAtReception(id, req);
+    }
+
+    @GetMapping("/patients/{id}/appointments")
+    public Page<AppointmentRow> patientAppointments(@PathVariable Long id,
+                                                    @RequestParam(defaultValue = "0") int page,
+                                                    @RequestParam(defaultValue = "10") int size) {
+        return service.listByPatient(id, page, size);
     }
 
     @GetMapping("/doctor-requests")

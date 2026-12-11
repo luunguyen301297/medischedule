@@ -15,6 +15,7 @@ import { authApi, ROLE_LABEL } from '@/features/auth'
 import { contentApi } from '@/features/landing'
 import { tokenStore } from '@/shared/api/http'
 import { doctorApi } from '../api'
+import DoctorNotificationBell from '../components/DoctorNotificationBell'
 import '../doctor.css'
 
 const QUEUE_PATH = '/doctor/queue'
@@ -113,6 +114,7 @@ export default function DoctorLayout() {
         />
 
         <div className="doc-user">
+          <DoctorNotificationBell collapsed={collapsed} />
           <Tooltip title="Mở màn hình gọi số khu chờ" placement="right">
             <Button
               size="small"

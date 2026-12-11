@@ -1,6 +1,6 @@
 package vn.medischedule.booking.service;
 
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -8,6 +8,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.medischedule.auth.dto.AuthDtos.UserResponse;
 import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.billing.service.PriceListService;
@@ -26,10 +28,12 @@ import vn.medischedule.booking.dto.AppointmentDtos.PatientRescheduleRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientBookingRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.QueueItem;
 import vn.medischedule.booking.dto.AppointmentDtos.ReassignRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.ReorderQueueRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.ShiftDoctorLoad;
 import vn.medischedule.booking.dto.AppointmentDtos.Slot;
 import vn.medischedule.booking.dto.AppointmentDtos.SlotGrid;
 import vn.medischedule.booking.dto.AppointmentDtos.StaffBookingRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.StaffRescheduleRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.WalkInRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.WebBookingResponse;
 import vn.medischedule.booking.repository.AppointmentRepository;
@@ -41,6 +45,8 @@ import vn.medischedule.clinic.dto.ClinicDtos.BookingDoctorInfo;
 import vn.medischedule.clinic.dto.ClinicDtos.DoctorOption;
 import vn.medischedule.clinic.service.ClinicCatalogService;
 import vn.medischedule.common.exception.ApiException;
+import vn.medischedule.notification.domain.Notification;
+import vn.medischedule.notification.service.NotificationService;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.service.PatientService;
 import vn.medischedule.schedule.dto.ScheduleDtos.ClinicShift;
@@ -56,10 +62,12 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -76,7 +84,6 @@ import java.util.stream.Collectors;
  * Ca khám (bảng shift) sinh lười từ phân ca làm việc khi có lịch đầu tiên. Thiết kế: docs/design/admin-booking-tech-design.md
  */
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class AppointmentService {
 
@@ -87,8 +94,8 @@ public class AppointmentService {
     static final int MAX_PAGE_SIZE = 100;
     static final String MAX_PENDING_KEY = "booking.max_pending_per_phone";
     static final int MAX_PENDING_DEFAULT = 2;
-    private static final java.time.format.DateTimeFormatter DAY_FORMAT =
-            java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DAY_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
     static final String CANCEL_BEFORE_KEY = "booking.cancel_before_hours";
     static final int CANCEL_BEFORE_DEFAULT = 2;
     /** Tab Đã qua / Đã hủy của "Lịch hẹn của tôi" chỉ lấy lịch trong 24 tháng gần nhất (GĐ-13). */
@@ -112,9 +119,39 @@ public class AppointmentService {
     private final SystemSettingService settings;
     private final AuthService auth;
     private final PriceListService prices;
+    private final NotificationService notifications;
+    private final QueueEventHub hub;
 
     /** Đổi được trong test. */
     Clock clock = Clock.system(CLINIC_ZONE);
+
+    @Autowired
+    public AppointmentService(AppointmentRepository appointments, WorkScheduleService schedule,
+                              ClinicCatalogService catalog, PatientService patients, SystemSettingService settings,
+                              AuthService auth, PriceListService prices, NotificationService notifications,
+                              QueueEventHub hub) {
+        this.appointments = appointments;
+        this.schedule = schedule;
+        this.catalog = catalog;
+        this.patients = patients;
+        this.settings = settings;
+        this.auth = auth;
+        this.prices = prices;
+        this.notifications = notifications;
+        this.hub = hub;
+    }
+
+    public AppointmentService(AppointmentRepository appointments, WorkScheduleService schedule,
+                              ClinicCatalogService catalog, PatientService patients, SystemSettingService settings,
+                              AuthService auth, PriceListService prices, NotificationService notifications) {
+        this(appointments, schedule, catalog, patients, settings, auth, prices, notifications, null);
+    }
+
+    public AppointmentService(AppointmentRepository appointments, WorkScheduleService schedule,
+                              ClinicCatalogService catalog, PatientService patients, SystemSettingService settings,
+                              AuthService auth, PriceListService prices) {
+        this(appointments, schedule, catalog, patients, settings, auth, prices, null, null);
+    }
 
     // ---------- Danh sách ----------
 
@@ -159,6 +196,19 @@ public class AppointmentService {
                     .stream().map(AppointmentService::toRow).toList();
             total = appointments.countRowsByShift(start, end, workShiftId, doctor, st, term, like, prefix, code);
         }
+        return new PageImpl<>(rows, PageRequest.of(pageNo, pageSize), total);
+    }
+
+    /** Lịch sử các lượt khám của một hồ sơ bệnh nhân tại quầy lễ tân (mới nhất trước). */
+    @Transactional(readOnly = true)
+    public Page<AppointmentRow> listByPatient(Long patientId, int page, int size) {
+        patients.requireActive(patientId);
+        int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        int pageNo = Math.max(page, 0);
+        long offset = (long) pageNo * pageSize;
+        List<AppointmentRow> rows = appointments.searchRowsByPatient(patientId, pageSize, offset)
+                .stream().map(AppointmentService::toRow).toList();
+        long total = appointments.countRowsByPatient(patientId);
         return new PageImpl<>(rows, PageRequest.of(pageNo, pageSize), total);
     }
 
@@ -218,7 +268,7 @@ public class AppointmentService {
             return patients.findOrCreateAtReception(np.fullName(), phone, np.dateOfBirth(), np.gender());
         };
         return row(place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), req.startTime(),
-                phone, Appointment.Channel.STAFF, staffUserId, null, null), patient));
+                phone, Appointment.Channel.STAFF, staffUserId, req.symptoms(), null), patient));
     }
 
     // ---------- Khách / bệnh nhân tự đặt trên trang chủ ----------
@@ -277,7 +327,8 @@ public class AppointmentService {
                     c.doctor.roomId(), c.doctor.slotMinutes());
             boolean today = date.equals(LocalDate.now(clock));
             LocalTime now = LocalTime.now(clock);
-            boolean full = appointments.countByShiftIdAndStatusNot(shift.id(), Appointment.Status.CANCELLED)
+            boolean sameShift = shift.id().equals(a.getShiftId());
+            boolean full = !sameShift && appointments.countByShiftIdAndStatusNot(shift.id(), Appointment.Status.CANCELLED)
                     >= shift.maxPatients();
             LocalTime time;
             if (startTime != null) {
@@ -364,6 +415,10 @@ public class AppointmentService {
      * hồ sơ độc lập, không tự gộp hay ghi đè hồ sơ cũ cùng SĐT.
      */
     public AppointmentRow createFromDoctorRequest(Long staffUserId, StaffBookingRequest req) {
+        return createFromDoctorRequest(staffUserId, req, null);
+    }
+
+    public AppointmentRow createFromDoctorRequest(Long staffUserId, StaffBookingRequest req, Long bookedByUserId) {
         if (req.doctorUserId() == null || req.startTime() == null) {
             throw ApiException.badRequest("SLOT_REQUIRED", "Chọn bác sĩ và giờ khám để xếp lịch");
         }
@@ -408,9 +463,13 @@ public class AppointmentService {
         a.setDoctorId(c.doctor.staffId());
         a.setStartAt(req.date().atTime(time).atZone(CLINIC_ZONE).toOffsetDateTime());
         a.setDesignated(true);
+        a.setDesignationFee(prices.designationFee(c.doctor.specialtyId()));
         a.setChannel(Appointment.Channel.STAFF);
         a.setCreatedByUserId(staffUserId);
+        a.setBookedByUserId(bookedByUserId);
+        a.setSymptoms(req.symptoms() == null || req.symptoms().isBlank() ? null : req.symptoms().trim());
         a = saveFlushCatchingSlotTaken(a);
+        publishQueueAfterCommit(a.getId());
         return row(a.getId());
     }
 
@@ -481,6 +540,7 @@ public class AppointmentService {
         a.setCheckedInAt(OffsetDateTime.now(clock));
         a.setQueueNumber(nextQueue);
         saveFlushCatchingSlotTaken(a);
+        publishQueueAfterCommit(id);
         return row(id);
     }
 
@@ -537,7 +597,9 @@ public class AppointmentService {
         a.setQueueNumber(nextQueue);
         a.setCheckedInAt(now);
         a.setCreatedByUserId(staffUserId);
+        a.setSymptoms(req.symptoms() == null || req.symptoms().isBlank() ? null : req.symptoms().trim());
         a = saveFlushCatchingSlotTaken(a);
+        publishQueueAfterCommit(a.getId());
         return row(a.getId());
     }
 
@@ -577,17 +639,98 @@ public class AppointmentService {
 
     /** Hủy lịch Đã đặt hoặc Đã check-in (khách chờ lâu/bận xin về — AC-15). */
     public AppointmentRow cancel(Long id, CancelRequest req) {
+        return cancel(id, req, null);
+    }
+
+    public AppointmentRow cancel(Long id, CancelRequest req, Long staffUserId) {
         Appointment a = appointments.lockById(id)
                 .orElseThrow(() -> ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lịch hẹn không tồn tại"));
         if (a.getStatus() != Appointment.Status.BOOKED && a.getStatus() != Appointment.Status.CHECKED_IN) {
             throw new ApiException(HttpStatus.CONFLICT, "NOT_CANCELLABLE",
                     "Chỉ hủy được lịch đang ở trạng thái Đã đặt hoặc Đã check-in");
         }
+        boolean wasCheckedIn = a.getStatus() == Appointment.Status.CHECKED_IN;
+        String reason = req.reason().trim();
         a.setStatus(Appointment.Status.CANCELLED);
-        a.setCancelReason(req.reason().trim());
+        a.setCancelReason(reason);
         a.setCancelledAt(OffsetDateTime.now(clock));
         appointments.flush();
-        return row(id);
+        if (wasCheckedIn) {
+            publishQueueAfterCommit(id);
+        }
+        AppointmentRow saved = row(id);
+        notifyAppointmentRecipients(a, saved, Notification.Type.APPOINTMENT_CANCELLED,
+                () -> "Lịch hẹn mã %s ngày %s đã được phòng khám hủy. Lý do: %s."
+                        .formatted(saved.bookingCode(), saved.visitDate().format(DAY_FORMAT), reason),
+                staffUserId);
+        return saved;
+    }
+
+    /**
+     * Lễ tân đổi lịch hẹn hộ khách (trạng thái BOOKED): không bị giới hạn mốc 2 giờ và không bị chặn bởi trần 2 lần
+     * đổi của bệnh nhân. Nếu rescheduleCount &lt; 2 thì tăng +1, đạt 2 thì giữ nguyên 2 (khớp DB CHECK 0..2).
+     */
+    public AppointmentRow rescheduleByStaff(Long id, StaffRescheduleRequest req) {
+        return rescheduleByStaff(id, req, null);
+    }
+
+    public AppointmentRow rescheduleByStaff(Long id, StaffRescheduleRequest req, Long staffUserId) {
+        Appointment a = appointments.lockById(id)
+                .orElseThrow(() -> ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lịch hẹn không tồn tại"));
+        if (a.getStatus() != Appointment.Status.BOOKED) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_RESCHEDULABLE",
+                    "Chỉ đổi được lịch hẹn đang ở trạng thái Đã đặt");
+        }
+        if (req.doctorUserId() != null && req.startTime() == null) {
+            throw ApiException.badRequest("SLOT_REQUIRED", "Chọn giờ khám với bác sĩ đã chỉ định");
+        }
+        if (sameScheduleForStaff(a, req)) {
+            throw ApiException.badRequest("SAME_SCHEDULE", "Lịch mới trùng lịch hiện tại");
+        }
+
+        assignSchedule(a, req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), req.startTime());
+        try {
+            appointments.lockPhone(a.getBookerPhone());
+            checkPendingLimit(a.getBookerPhone(), req.date(), Appointment.Channel.STAFF, a.getId());
+            if (a.getRescheduleCount() < MAX_RESCHEDULES) {
+                a.setRescheduleCount((short) (a.getRescheduleCount() + 1));
+            }
+            appointments.saveAndFlush(a);
+        } catch (DataIntegrityViolationException e) {
+            throw translateConflict(e);
+        }
+        AppointmentRow saved = row(id);
+        notifyAppointmentRecipients(a, saved, Notification.Type.APPOINTMENT_RESCHEDULED, () -> {
+            String when = saved.startAt() != null
+                    ? "%s ngày %s".formatted(saved.startAt().format(TIME_FORMAT), saved.visitDate().format(DAY_FORMAT))
+                    : "%s ngày %s".formatted(saved.workShiftName() != null ? saved.workShiftName() : "Buổi khám",
+                            saved.visitDate().format(DAY_FORMAT));
+            String doctorNote = saved.doctorName() != null ? " với " + saved.doctorName() : " (chờ xếp bác sĩ)";
+            return "Lịch hẹn mã %s đã được phòng khám đổi sang %s%s.".formatted(saved.bookingCode(), when, doctorNote);
+        }, staffUserId);
+        return saved;
+    }
+
+    private boolean sameScheduleForStaff(Appointment a, StaffRescheduleRequest req) {
+        if (!req.date().equals(a.getVisitDate()) || !req.workShiftId().equals(a.getWorkShiftId())) {
+            return false;
+        }
+        if (req.doctorUserId() != null) {
+            if (a.getDoctorId() == null || a.getStartAt() == null) {
+                return false;
+            }
+            try {
+                if (!a.getDoctorId().equals(catalog.bookingDoctor(req.doctorUserId()).staffId())) {
+                    return false;
+                }
+            } catch (ApiException e) {
+                return false;
+            }
+            LocalTime currentSlot = a.getStartAt().atZoneSameInstant(CLINIC_ZONE).toLocalTime()
+                    .truncatedTo(ChronoUnit.MINUTES);
+            return currentSlot.equals(req.startTime().truncatedTo(ChronoUnit.MINUTES));
+        }
+        return a.getDoctorId() == null && Objects.equals(a.getSpecialtyId(), req.specialtyId());
     }
 
     // ---------- Khu bệnh nhân: Lịch hẹn của tôi ----------
@@ -793,6 +936,10 @@ public class AppointmentService {
 
     /** Đổi bác sĩ cùng buổi hôm nay cho bệnh nhân đang CHECKED_IN; cấp STT mới ở cuối hàng đợi bác sĩ đích (AC-19, AC-20). */
     public AppointmentRow reassignDoctor(Long id, ReassignRequest req) {
+        return reassignDoctor(id, req, null);
+    }
+
+    public AppointmentRow reassignDoctor(Long id, ReassignRequest req, Long staffUserId) {
         Appointment a = appointments.lockById(id)
                 .orElseThrow(() -> ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lượt khám không tồn tại"));
         LocalDate today = LocalDate.now(clock);
@@ -835,7 +982,227 @@ public class AppointmentService {
         // Phòng khám đổi bác sĩ thì không thu phụ phí chỉ định (price-list AC-13)
         a.setDesignationFee(BigDecimal.ZERO);
         saveFlushCatchingSlotTaken(a);
-        return row(id);
+        AppointmentRow saved = row(id);
+        notifyAppointmentRecipients(a, saved, Notification.Type.APPOINTMENT_REASSIGNED, () -> {
+            String roomPart = saved.roomName() != null ? " (Phòng %s)".formatted(saved.roomName()) : "";
+            return "Lượt khám mã %s đã được chuyển sang %s%s · STT #%s."
+                    .formatted(saved.bookingCode(), saved.doctorName(), roomPart, nextQueue);
+        }, staffUserId);
+        publishQueueAfterCommit(id);
+        return saved;
+    }
+
+    /** Gửi thông báo in-app cho bệnh nhân khi Bác sĩ chuyển phòng khám (D3 transferDoctor). */
+    void notifyDoctorTransferred(Appointment a, Long doctorUserId) {
+        if (notifications == null) {
+            return;
+        }
+        AppointmentRow saved = row(a.getId());
+        notifyAppointmentRecipients(a, saved, Notification.Type.APPOINTMENT_REASSIGNED, () -> {
+            String roomPart = saved.roomName() != null ? " (Phòng %s)".formatted(saved.roomName()) : "";
+            return "Lượt khám mã %s đã được chuyển sang %s%s · STT #%s."
+                    .formatted(saved.bookingCode(), saved.doctorName(), roomPart, saved.queueNumber());
+        }, doctorUserId);
+    }
+
+    /**
+     * Điều phối / đổi STT thủ công trong hàng đợi ca khám (chỉ áp dụng với lượt đang chờ CHECKED_IN; khóa cứng
+     * IN_PROGRESS và DONE). Áp dụng cơ chế Chèn & Dịch chuyển (Insert/Shift) trên tập STT hiện hữu của nhóm đang chờ,
+     * đồng thời gửi thông báo in-app cho từng bệnh nhân có STT thay đổi, 1 thông báo tổng hợp cho bác sĩ phụ trách ca
+     * và phát SSE cập nhật màn hình gọi số công khai.
+     */
+    public AppointmentRow reorderQueue(Long id, ReorderQueueRequest req, Long staffUserId) {
+        if (req == null || req.action() == null) {
+            throw ApiException.badRequest("REORDER_ACTION_REQUIRED", "Chọn thao tác điều phối STT");
+        }
+        Appointment target = appointments.findById(id)
+                .orElseThrow(() -> ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lịch hẹn không tồn tại"));
+        if (target.getStatus() != Appointment.Status.CHECKED_IN) {
+            throw new ApiException(HttpStatus.CONFLICT, "CANNOT_REORDER_QUEUE",
+                    "Chỉ đổi STT được cho bệnh nhân đang chờ khám (CHECKED_IN); không thể tác động lượt đang khám hoặc đã khám");
+        }
+        if (target.getShiftId() == null || target.getQueueNumber() == null) {
+            throw ApiException.badRequest("QUEUE_NOT_ASSIGNED", "Lượt khám chưa được cấp số thứ tự trong ca");
+        }
+
+        schedule.lockClinicShift(target.getShiftId());
+
+        List<Appointment> waiting = appointments.findCheckedInByShiftOrderByQueue(target.getShiftId());
+        int fromIdx = -1;
+        for (int i = 0; i < waiting.size(); i++) {
+            if (waiting.get(i).getId().equals(id)) {
+                fromIdx = i;
+                break;
+            }
+        }
+        if (fromIdx < 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "CANNOT_REORDER_QUEUE",
+                    "Trạng thái lượt khám vừa thay đổi, vui lòng tải lại hàng đợi");
+        }
+        if (waiting.size() < 2) {
+            throw ApiException.badRequest("QUEUE_CANNOT_REORDER",
+                    "Ca khám hiện chỉ có 1 bệnh nhân đang chờ, không thể thay đổi thứ tự");
+        }
+
+        short[] slots = new short[waiting.size()];
+        for (int i = 0; i < waiting.size(); i++) {
+            slots[i] = waiting.get(i).getQueueNumber();
+        }
+
+        int toIdx = resolveReorderTargetIndex(req, fromIdx, slots);
+
+        List<Appointment> reordered = new ArrayList<>(waiting);
+        Appointment moved = reordered.remove(fromIdx);
+        reordered.add(toIdx, moved);
+
+        record QueueChange(Appointment appt, short oldQueue, short newQueue) {}
+        List<QueueChange> changes = new ArrayList<>();
+        for (int i = 0; i < reordered.size(); i++) {
+            Appointment item = reordered.get(i);
+            short oldQ = item.getQueueNumber();
+            short newQ = slots[i];
+            if (oldQ != newQ) {
+                if (item.getCallCount() > 0 && newQ > oldQ) {
+                    throw new ApiException(HttpStatus.CONFLICT, "PATIENT_BEING_CALLED",
+                            "Bệnh nhân ở STT #%d đang được bác sĩ gọi loa vào phòng, không thể đẩy lùi số thứ tự"
+                                    .formatted(oldQ));
+                }
+                changes.add(new QueueChange(item, oldQ, newQ));
+            }
+        }
+
+        if (!changes.isEmpty()) {
+            List<Long> changedIds = changes.stream().map(c -> c.appt().getId()).toList();
+            appointments.clearQueueNumbers(changedIds);
+            List<Appointment> toSave = new ArrayList<>(changes.size());
+            for (QueueChange ch : changes) {
+                ch.appt().setQueueNumber(ch.newQueue());
+                toSave.add(ch.appt());
+            }
+            appointments.saveAllAndFlush(toSave);
+            publishQueueAfterCommit(id);
+        }
+
+        AppointmentRow saved = row(id);
+        short movedOldQueue = slots[fromIdx];
+        short movedNewQueue = slots[toIdx];
+
+        if (notifications != null && !changes.isEmpty()) {
+            String roomPart = saved.roomName() != null ? " (Phòng %s)".formatted(saved.roomName()) : "";
+            String doctorPart = saved.doctorName() != null ? saved.doctorName() : "bác sĩ phụ trách";
+
+            for (QueueChange ch : changes) {
+                AppointmentRow itemRow = ch.appt().getId().equals(id) ? saved : row(ch.appt().getId());
+                notifyAppointmentRecipients(ch.appt(), itemRow, Notification.Type.QUEUE_REORDERED, () ->
+                        "Số thứ tự lượt khám mã %s tại %s%s đã được điều phối từ #%s thành #%s."
+                                .formatted(itemRow.bookingCode(), doctorPart, roomPart, ch.oldQueue(), ch.newQueue()),
+                        staffUserId);
+            }
+
+            if (saved.doctorUserId() != null) {
+                Appointment firstWaiting = reordered.get(0);
+                AppointmentRow firstRow = firstWaiting.getId().equals(id) ? saved : row(firstWaiting.getId());
+                String doctorContent = "Lễ tân vừa điều phối STT ca khám%s: %s chuyển từ #%s thành #%s. "
+                        .formatted(roomPart, saved.patientName(), movedOldQueue, movedNewQueue)
+                        + "Người chờ đầu tiên hiện tại: #%s (%s)."
+                        .formatted(slots[0], firstRow.patientName());
+                Map<String, Object> doctorPayload = new LinkedHashMap<>();
+                doctorPayload.put("appointmentId", saved.id());
+                doctorPayload.put("bookingCode", saved.bookingCode());
+                doctorPayload.put("oldQueueNumber", movedOldQueue);
+                doctorPayload.put("newQueueNumber", movedNewQueue);
+                doctorPayload.put("firstQueueNumber", slots[0]);
+                doctorPayload.put("firstPatientName", firstRow.patientName());
+                notifications.sendInApp(saved.doctorUserId(), Notification.Type.QUEUE_REORDERED,
+                        saved.id(), doctorContent, doctorPayload, staffUserId);
+            }
+        }
+
+        return saved;
+    }
+
+    private static int resolveReorderTargetIndex(ReorderQueueRequest req, int fromIdx, short[] slots) {
+        return switch (req.action()) {
+            case UP -> {
+                if (fromIdx == 0) {
+                    throw ApiException.badRequest("QUEUE_ALREADY_FIRST", "Bệnh nhân đã ở vị trí đầu hàng đợi chờ");
+                }
+                yield fromIdx - 1;
+            }
+            case DOWN -> {
+                if (fromIdx == slots.length - 1) {
+                    throw ApiException.badRequest("QUEUE_ALREADY_LAST", "Bệnh nhân đã ở vị trí cuối hàng đợi chờ");
+                }
+                yield fromIdx + 1;
+            }
+            case TOP -> {
+                if (fromIdx == 0) {
+                    throw ApiException.badRequest("QUEUE_ALREADY_FIRST", "Bệnh nhân đã ở vị trí đầu hàng đợi chờ");
+                }
+                yield 0;
+            }
+            case SET -> {
+                Short targetNum = req.targetQueueNumber();
+                if (targetNum == null || targetNum <= 0) {
+                    throw ApiException.badRequest("QUEUE_TARGET_INVALID", "Nhập số thứ tự đích hợp lệ (> 0)");
+                }
+                if (targetNum == slots[fromIdx]) {
+                    throw ApiException.badRequest("QUEUE_UNCHANGED", "Số thứ tự đích trùng với số thứ tự hiện tại");
+                }
+                int idx = -1;
+                for (int i = 0; i < slots.length; i++) {
+                    if (slots[i] == targetNum) {
+                        idx = i;
+                        break;
+                    }
+                }
+                if (idx < 0) {
+                    throw ApiException.badRequest("QUEUE_TARGET_INVALID",
+                            "STT #%d không thuộc nhóm bệnh nhân đang chờ (CHECKED_IN) trong ca này".formatted(targetNum));
+                }
+                yield idx;
+            }
+        };
+    }
+
+    private void publishQueueAfterCommit(Long appointmentId) {
+        if (hub == null) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    hub.broadcastRefresh(appointmentId);
+                }
+            });
+        } else {
+            hub.broadcastRefresh(appointmentId);
+        }
+    }
+
+    private void notifyAppointmentRecipients(Appointment a, AppointmentRow saved, Notification.Type type,
+                                             Supplier<String> contentSupplier, Long staffUserId) {
+        if (notifications == null) {
+            return;
+        }
+        Set<Long> userIds = new LinkedHashSet<>();
+        patients.ownerUserIdOf(a.getPatientId()).ifPresent(userIds::add);
+        if (a.getBookedByUserId() != null) {
+            userIds.add(a.getBookedByUserId());
+        }
+        if (userIds.isEmpty()) {
+            return;
+        }
+        String content = contentSupplier.get();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("appointmentId", saved.id());
+        if (saved.bookingCode() != null) {
+            payload.put("bookingCode", saved.bookingCode());
+        }
+        for (Long uid : userIds) {
+            notifications.sendInApp(uid, type, a.getId(), content, payload, staffUserId);
+        }
     }
 
     /** Bác sĩ đang trực trong buổi kèm số lượng chờ, sức chứa và cờ cảnh báo quá tải / sắp hết ca (AC-09, O(1) SQL). */
@@ -922,7 +1289,7 @@ public class AppointmentService {
                 cards.put(new CardKey(ws.id(), d.userId()), new DoctorQueueCard(
                         d.userId(), d.fullName(), info.specialtyId(), info.specialtyName(), actualRoom,
                         ws.id(), ws.name(), ws.startTime().toString().substring(0, 5),
-                        ws.endTime().toString().substring(0, 5), 0, 0, 0, new ArrayList<>()));
+                        ws.endTime().toString().substring(0, 5), 0, 0, 0, 0, new ArrayList<>()));
             }
         }
 
@@ -933,14 +1300,14 @@ public class AppointmentService {
                 card = new DoctorQueueCard(
                         r.getDoctorUserId(), r.getDoctorName(), r.getSpecialtyId(), r.getSpecialtyName(), r.getRoomName(),
                         r.getWorkShiftId(), r.getWorkShiftName(), r.getWorkShiftStart(), r.getWorkShiftEnd(),
-                        0, 0, 0, new ArrayList<>());
+                        0, 0, 0, 0, new ArrayList<>());
                 cards.put(key, card);
             } else if (r.getRoomName() != null && !r.getRoomName().equals(card.roomName())) {
                 // Ưu tiên tên phòng thực tế của ca khám (shift) đã mở nếu khác phòng mặc định hiện tại của khoa
                 card = new DoctorQueueCard(
                         card.doctorUserId(), card.doctorName(), card.specialtyId(), card.specialtyName(), r.getRoomName(),
                         card.workShiftId(), card.workShiftName(), card.workShiftStart(), card.workShiftEnd(),
-                        0, 0, 0, card.items());
+                        0, 0, 0, 0, card.items());
                 cards.put(key, card);
             }
             long waited = r.getCheckedInAt() == null ? 0
@@ -951,16 +1318,18 @@ public class AppointmentService {
                     r.getAppointmentId(), r.getBookingCode(), r.getQueueNumber(), r.getPatientId(), r.getPatientCode(),
                     r.getPatientName(), r.getPhone(), r.getAllergyNote(), r.getChannel(),
                     Boolean.TRUE.equals(r.getDesignated()), clinicTime(r.getStartAt()), clinicTime(r.getCheckedInAt()),
-                    waited, warn, r.getStatus()));
+                    waited, warn, r.getStatus(), r.getSymptoms(),
+                    r.getCallCount() == null ? 0 : r.getCallCount(), clinicTime(r.getLastCalledAt())));
         }
 
         return cards.values().stream().map(c -> {
             int w = (int) c.items().stream().filter(i -> "CHECKED_IN".equals(i.status())).count();
             int ip = (int) c.items().stream().filter(i -> "IN_PROGRESS".equals(i.status())).count();
             int dn = (int) c.items().stream().filter(i -> "DONE".equals(i.status())).count();
+            int ns = (int) c.items().stream().filter(i -> "NO_SHOW".equals(i.status())).count();
             return new DoctorQueueCard(c.doctorUserId(), c.doctorName(), c.specialtyId(), c.specialtyName(),
                     c.roomName(), c.workShiftId(), c.workShiftName(), c.workShiftStart(), c.workShiftEnd(),
-                    w, ip, dn, List.copyOf(c.items()));
+                    w, ip, dn, ns, List.copyOf(c.items()));
         }).toList();
     }
 

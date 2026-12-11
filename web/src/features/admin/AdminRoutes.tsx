@@ -6,6 +6,7 @@ import HomepageSettingsPage from './homepage/HomepageSettingsPage'
 import AdminLayout from './layout/AdminLayout'
 import PriceListPage from './pricing/PriceListPage'
 import ReceptionPage from './reception/ReceptionPage'
+import ReceptionPatientsPage from './reception/ReceptionPatientsPage'
 import SpecialtyPage from './specialty/SpecialtyPage'
 import StaffPage from './staff/StaffPage'
 import WorkSchedulePage from './workshift/WorkSchedulePage'
@@ -20,6 +21,7 @@ export default function AdminRoutes() {
         <Route index element={<Navigate to="bookings" replace />} />
         <Route path="bookings" element={<BookingPage />} />
         <Route path="reception" element={<ReceptionPage />} />
+        <Route path="reception-patients" element={<ReceptionPatientsPage />} />
         <Route path="doctor" element={<Navigate to="/doctor" replace />} />
         <Route path="pharmacy" element={<PharmacyPage />} />
         <Route path="staff" element={<StaffPage key="staff" group="staff" />} />
