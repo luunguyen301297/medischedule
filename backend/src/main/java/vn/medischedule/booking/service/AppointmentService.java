@@ -23,6 +23,7 @@ import vn.medischedule.booking.dto.AppointmentDtos.MyAppointment;
 import vn.medischedule.booking.dto.AppointmentDtos.MyAppointments;
 import vn.medischedule.booking.dto.AppointmentDtos.MyPerson;
 import vn.medischedule.booking.dto.AppointmentDtos.NewPatient;
+import vn.medischedule.booking.dto.AppointmentDtos.PastDoctor;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientCancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientRescheduleRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientBookingRequest;
@@ -151,6 +152,33 @@ public class AppointmentService {
                               ClinicCatalogService catalog, PatientService patients, SystemSettingService settings,
                               AuthService auth, PriceListService prices) {
         this(appointments, schedule, catalog, patients, settings, auth, prices, null, null);
+    }
+
+    // ---------- Bác sĩ từng khám ----------
+
+    /**
+     * Bác sĩ đã khám xong cho hồ sơ chính của tài khoản, kèm ngày khám gần nhất; không đọc chẩn đoán hay hồ sơ người thân.
+     * ponytail: chỉ gồm bác sĩ đang đặt lịch được (hoạt động, có khoa và phòng); cần cả người khác thì thêm hàm ở catalog.
+     */
+    @Transactional(readOnly = true)
+    public List<PastDoctor> pastDoctorsOf(Long userId) {
+        var mine = patients.ownedBy(userId);
+        if (mine.isEmpty()) {
+            return List.of();
+        }
+        List<Long> done = appointments.findDoneIdsByPatientIdOrderByVisitDateDescIdDesc(mine.get().id());
+        if (done.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, LocalDate> lastByStaff = appointments.findAllById(done).stream()
+                .filter(a -> a.getDoctorId() != null)
+                .collect(Collectors.toMap(Appointment::getDoctorId, Appointment::getVisitDate,
+                        (a, b) -> a.isAfter(b) ? a : b));
+        return catalog.bookingDoctorsByUser().values().stream()
+                .filter(d -> lastByStaff.containsKey(d.staffId()))
+                .map(d -> new PastDoctor(d.userId(), d.fullName(), d.specialtyId(), d.specialtyName(),
+                        lastByStaff.get(d.staffId())))
+                .toList();
     }
 
     // ---------- Danh sách ----------

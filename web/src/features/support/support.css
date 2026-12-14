@@ -62,6 +62,18 @@
 .sc-fab.ai-fab .ant-btn:not(:disabled):hover { border: 3px solid var(--ms-primary); color: var(--ms-primary); }
 .ai-turn { display: flex; flex-direction: column; }
 .ai-alert { margin-top: 6px; }
+/* Bác sĩ đề xuất (bấm để đặt) và thẻ xác nhận đặt lịch trong khung chat */
+.ai-doctors { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.ai-doctors button {
+  width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--ms-primary); border-radius: 8px;
+  background: var(--ms-surface); color: var(--ms-ink); font: inherit; font-size: 13px; cursor: pointer;
+}
+.ai-doctors button:disabled { cursor: default; opacity: .6; }
+.ai-doctors span { display: block; color: var(--ms-ink-soft); }
+.ai-card { flex: none; margin-top: 6px; padding: 10px; border: 1px solid var(--ms-primary); border-radius: 8px; background: var(--ms-surface); }
+.ai-card .ant-form-item { margin-bottom: 8px; }
+.ai-card-hint { margin-bottom: 6px; font-size: 12.5px; color: var(--ms-ink-soft); }
+.ai-card-actions { display: flex; gap: 8px; margin-top: 8px; }
 /* Ảnh da khách gửi: trong bong bóng của khách (canh phải) và bản xem trước trên ô nhập */
 .ai-photo { align-self: flex-end; max-width: 180px; max-height: 180px; margin-top: 8px; border-radius: 8px; object-fit: cover; }
 .ai-attach {

@@ -139,6 +139,10 @@ public final class AppointmentDtos {
             @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại gồm 10 số, bắt đầu bằng 0") String phone,
             @Size(max = 500, message = "Mô tả triệu chứng tối đa 500 ký tự") String symptoms) {}
 
+    /** Bác sĩ đã từng khám (lịch DONE) cho hồ sơ chính của tài khoản; chỉ tên, khoa, ngày (trợ lý AI). */
+    public record PastDoctor(Long doctorUserId, String fullName, Long specialtyId, String specialtyName,
+                             LocalDate lastVisit) {}
+
     /** Bệnh nhân đã đăng nhập; other null = đặt cho mình (họ tên, SĐT lấy từ tài khoản). */
     public record PatientBookingRequest(
             @NotNull(message = "Chọn ngày khám") LocalDate date,

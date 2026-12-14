@@ -7,6 +7,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,6 +16,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import vn.medischedule.ai.dto.AiChatDtos.ChatReply;
 import vn.medischedule.ai.dto.AiChatDtos.ChatRequest;
 import vn.medischedule.ai.service.AiChatService;
+import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.common.exception.ApiException;
 
 import java.io.IOException;
@@ -39,18 +41,20 @@ public class AiChatController {
 
     /** Trả cả câu một lần (dùng cho scripts/ai_eval.py). */
     @PostMapping("/chat")
-    public ChatReply chat(@Valid @RequestBody ChatRequest body, HttpServletRequest http) {
+    public ChatReply chat(@Valid @RequestBody ChatRequest body, HttpServletRequest http,
+                          @AuthenticationPrincipal AuthUser me) {
         // remoteAddr, không đọc X-Forwarded-For do client tự gửi được
-        return service.chat(body.messages(), body.image(), http.getRemoteAddr());
+        return service.chat(body.messages(), body.image(), http.getRemoteAddr(), me);
     }
 
     /**
-     * Hiện chữ dần: event {@code delta {text}} nhiều lần rồi {@code done {reply, specialty, emergency}}; lỗi khi đang sinh
+     * Hiện chữ dần: event {@code delta {text}} nhiều lần rồi {@code done {reply, specialty, emergency, doctors, booking}}; lỗi khi đang sinh
      * → {@code error {code, message}}. Lỗi đầu vào / rate limit ném trước khi mở stream nên vẫn là JSON 400 / 429.
      */
     @PostMapping(path = "/chat/stream", produces = {MediaType.TEXT_EVENT_STREAM_VALUE, MediaType.APPLICATION_JSON_VALUE})
-    public ResponseEntity<SseEmitter> stream(@Valid @RequestBody ChatRequest body, HttpServletRequest http) {
-        AiChatService.Turn turn = service.prepare(body.messages(), body.image(), http.getRemoteAddr());
+    public ResponseEntity<SseEmitter> stream(@Valid @RequestBody ChatRequest body, HttpServletRequest http,
+                                             @AuthenticationPrincipal AuthUser me) {
+        AiChatService.Turn turn = service.prepare(body.messages(), body.image(), http.getRemoteAddr(), me);
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
         WORKERS.execute(() -> {
             try {

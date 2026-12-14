@@ -15,14 +15,21 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 import vn.medischedule.ai.dto.AiChatDtos.ChatMessage;
+import vn.medischedule.ai.dto.AiChatDtos.BookingDraft;
 import vn.medischedule.ai.dto.AiChatDtos.ChatReply;
+import vn.medischedule.ai.dto.AiChatDtos.SuggestedDoctor;
+import vn.medischedule.auth.domain.RoleCode;
+import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.billing.dto.BillingDtos.SpecialtyFeeRow;
 import vn.medischedule.billing.service.PriceListService;
+import vn.medischedule.booking.dto.AppointmentDtos.PastDoctor;
+import vn.medischedule.booking.service.AppointmentService;
 import vn.medischedule.clinic.dto.ClinicDtos.PublicDoctor;
 import vn.medischedule.clinic.dto.ClinicDtos.SpecialtyOption;
 import vn.medischedule.clinic.service.ClinicCatalogService;
 import vn.medischedule.cms.service.SiteContentService;
 import vn.medischedule.common.exception.ApiException;
+import vn.medischedule.schedule.dto.ScheduleDtos.DutyRow;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
 import vn.medischedule.schedule.service.WorkScheduleService;
 
@@ -37,18 +44,29 @@ import java.nio.charset.StandardCharsets;
 
 import java.text.Normalizer;
 import java.time.Clock;
+import java.time.DateTimeException;
+import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -82,12 +100,37 @@ public class AiChatService {
     static final int MAX_IMAGE_BYTES = 1_500_000;
     private static final String TAG_START = "[[";
     private static final Pattern TAG = Pattern.compile(
-            "\\[\\[\\s*KHOA\\s*:\\s*([^;\\]]*?)\\s*;\\s*CAP_CUU\\s*:\\s*(CO|KHONG)\\s*]]", Pattern.CASE_INSENSITIVE);
+            "\\[\\[\\s*KHOA\\s*:\\s*([^;\\]]*?)\\s*;\\s*CAP_CUU\\s*:\\s*(CO|KHONG)\\s*(?:;\\s*DAT\\s*:\\s*([^\\]]*?)\\s*)?]]",
+            Pattern.CASE_INSENSITIVE);
+    private static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+    /** Cửa sổ đặt lịch: hôm nay + 6 ngày (giống form trang chủ). */
+    static final int WINDOW_DAYS = 7;
+    private static final int MAX_SCHEDULE_CHARS = 4_500;
+    private static final int MAX_SUGGESTIONS = 3;
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final Pattern PHONE = Pattern.compile("0\\d{9}");
+    private static final Pattern DATE = Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})|(\\d{1,2})/(\\d{1,2})/(\\d{4})");
+    /** Model nhỏ đôi khi chép mảnh thẻ ra ngoài [[...]] (B-05): cắt trước khi hiện cho khách. Chỉ khớp chữ HOA. */
+    private static final Pattern LEAK = Pattern.compile(
+            "(?:[;,]\\s*)?\\b(?:DAT\\s*:[^\\n]*|(?:KHOA|CAP_CUU)\\s*:\\s*[^;,.\\n\\[\\]]*[.;,]?)");
+    private static final Pattern BLANK_LINES = Pattern.compile("\\n(?:[ \\t\\r]*\\n){2,}");
+    /** Câu AI khẳng định lịch đã đặt: không bao giờ đúng, lịch chỉ được tạo khi khách bấm nút trên thẻ (B-13). */
+    private static final Pattern CLAIM = Pattern.compile(
+            "(?:đã|vừa) (?:được )?(?:\\p{L}+ (?:\\p{L}+ )?(?:và|,) )?(?:đặt|xác nhận|ghi nhận|tiếp nhận|nhận|tạo|giữ|lên)(?!\\p{L})"
+                    + "|(?:phòng khám|hệ thống|tôi|mình) (?:xin )?(?:xác nhận|ghi nhận) (?:lại )?lịch|đặt lịch thành công");
+    private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?…:]\\s|\\n)(?<!(?:BS|TS|ThS)\\.\\s)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ASKED_WEEKDAY = Pattern.compile(
+            "(?<!\\p{L})(?:thứ (2|3|4|5|6|7|hai|ba|tư|năm|sáu|bảy)|chủ nhật)(?![\\p{L}\\d])");
+    private static final Pattern ASKED_TOMORROW = Pattern.compile("(?<!\\p{L})(?:ngày|sáng|chiều|tối) mai(?!\\p{L})");
+    private static final Pattern ASKED_DAY_MONTH = Pattern.compile("(?<![\\d/])(\\d{1,2})/(\\d{1,2})(?![\\d])");
+    private static final Pattern LOOSE_EMERGENCY = Pattern.compile("\\bCAP_CUU\\s*:\\s*CO\\b");
+    private static final String[] WEEKDAYS = {"Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy", "Chủ nhật"};
 
     private final ClinicCatalogService catalog;
     private final PriceListService prices;
     private final WorkScheduleService schedule;
     private final SiteContentService siteContent;
+    private final AppointmentService appointments;
     private final ObjectMapper json;
     private final RestClient http;
     private final String model;
@@ -101,7 +144,7 @@ public class AiChatService {
     Clock clock = Clock.systemUTC();
 
     public AiChatService(ClinicCatalogService catalog, PriceListService prices, WorkScheduleService schedule,
-                         SiteContentService siteContent, ObjectMapper json,
+                         SiteContentService siteContent, AppointmentService appointments, ObjectMapper json,
                          @Value("${app.ai.base-url:http://localhost:11440/v1}") String baseUrl,
                          @Value("${app.ai.model:gemma4:e4b}") String model) {
         // ponytail: RestClient dựng tại chỗ vì chỉ module này gọi ra ngoài; thêm client khác thì tách bean cấu hình chung
@@ -109,6 +152,7 @@ public class AiChatService {
         this.prices = prices;
         this.schedule = schedule;
         this.siteContent = siteContent;
+        this.appointments = appointments;
         this.json = json;
         this.model = model;
         SimpleClientHttpRequestFactory rf = new SimpleClientHttpRequestFactory();
@@ -134,13 +178,21 @@ public class AiChatService {
     }
 
     /** Một lượt hỏi đã qua kiểm tra: request gửi Ollama + dữ liệu để đọc thẻ cuối câu trả lời. */
-    public record Turn(List<Map<String, Object>> messages, List<SpecialtyOption> specialties, String lastQuestion) {}
+    public record Turn(List<Map<String, Object>> messages, List<SpecialtyOption> specialties, String lastQuestion,
+                       Context context) {}
+
+    /**
+     * Dữ liệu thật đọc một lần cho cả lượt hỏi: dựng prompt, rồi kiểm lại những gì model trả về. {@code duty} đã bỏ ca
+     * đã kết thúc và bác sĩ ngừng hoạt động; {@code patient} = người chat là Bệnh nhân đã đăng nhập.
+     */
+    record Context(LocalDateTime now, List<WorkShiftResponse> shifts, List<DutyRow> duty, List<PublicDoctor> doctors,
+                   List<SpecialtyFeeRow> fees, List<PastDoctor> past, boolean patient) {}
 
     /**
      * Kiểm tin cuối + ảnh + rate limit + dựng prompt. Ném ApiException TRƯỚC khi mở stream, để lỗi vẫn là JSON 400 / 429.
      * {@code image}: base64 (không tiền tố) gắn vào câu hỏi cuối; chỉ nằm trong request gửi Ollama, không lưu, không log.
      */
-    public Turn prepare(List<ChatMessage> messages, String image, String ip) {
+    public Turn prepare(List<ChatMessage> messages, String image, String ip, AuthUser me) {
         String last = messages.get(messages.size() - 1).content();
         if (!"user".equals(messages.get(messages.size() - 1).role())) {
             throw ApiException.badRequest("VALIDATION", "Tin cuối phải là câu hỏi của bạn");
@@ -149,21 +201,267 @@ public class AiChatService {
         String imageUrl = image == null || image.isBlank() ? null : imageDataUrl(image);
         List<SpecialtyOption> specialties = catalog.activeSpecialtyOptions();
         List<Map<String, Object>> msgs = new ArrayList<>();
-        String system = systemPrompt(specialties, symptomGuide(symptomGuide, specialties), clinicInfo());
-        // Hướng dẫn xem ảnh chỉ gửi khi có ảnh: gửi cả cho câu chữ thì prompt gần chạm giới hạn 4096 token và câu đầu
-        // sau khởi động quá read timeout trên CPU
-        if (imageUrl != null) system += "\n\n" + imageGuide;
+        Context context = context(me);
+        String system = fullPrompt(specialties, context);
         msgs.add(Map.of("role", "system", "content", system));
         for (int i = 0; i < messages.size(); i++) {
             ChatMessage m = messages.get(i);
-            Object content = imageUrl != null && i == messages.size() - 1
-                    // Dạng nhiều phần của OpenAI: Ollama chuyển ảnh cho model có khả năng vision
-                    ? List.of(Map.of("type", "text", "text", m.content()),
-                              Map.of("type", "image_url", "image_url", Map.of("url", imageUrl)))
-                    : m.content();
+            Object content = m.content();
+            if (i == messages.size() - 1) {
+                // Giờ hiện tại và hướng dẫn xem ảnh đi kèm tin cuối, KHÔNG nằm trong system prompt: đổi một ký tự ở đó
+                // là Ollama (gemma, sliding window) bỏ cache và đọc lại cả ~4.000 token (~100 s trên CPU)
+                String text = m.content() + "\n\n" + nowNote(context.now()) + lookup(m.content(), specialties, context);
+                if (imageUrl != null) text += "\n\n" + imageGuide;
+                content = imageUrl == null ? text
+                        // Dạng nhiều phần của OpenAI: Ollama chuyển ảnh cho model có khả năng vision
+                        : List.of(Map.of("type", "text", "text", text),
+                                  Map.of("type", "image_url", "image_url", Map.of("url", imageUrl)));
+            }
             msgs.add(Map.of("role", m.role(), "content", content));
         }
-        return new Turn(msgs, specialties, last);
+        return new Turn(msgs, specialties, last, context);
+    }
+
+    /**
+     * System prompt chỉ đổi khi dữ liệu đổi (lịch trực, ca kết thúc, sang ngày) để Ollama dùng lại cache; phần riêng theo
+     * người chat nằm cuối cùng.
+     */
+    private String fullPrompt(List<SpecialtyOption> specialties, Context context) {
+        return systemPrompt(specialties, symptomGuide(symptomGuide, specialties), clinicInfo())
+                + "\n\n" + scheduleBlock(context);
+    }
+
+    static boolean claimsBooked(String text) {
+        return SENTENCE_END.splitAsStream(nameKeyKeepLines(text))
+                .anyMatch(s -> (s.contains("lịch") || s.contains("chỗ")) && CLAIM.matcher(s).find());
+    }
+
+    private static String nameKeyKeepLines(String s) {
+        return Normalizer.normalize(s, Normalizer.Form.NFC).toLowerCase(Locale.ROOT).replace("bs.", "bs");
+    }
+
+    /** Phần được stream: các câu đã trọn, trừ câu khẳng định đã đặt lịch (câu cuối dở dang đợi event done). */
+    static String streamable(String visible) {
+        StringBuilder out = new StringBuilder();
+        int from = 0;
+        for (Matcher m = SENTENCE_END.matcher(visible); m.find(); ) {
+            String sentence = visible.substring(from, m.start());
+            if (!claimsBooked(sentence)) out.append(sentence);
+            from = m.start();
+        }
+        return out.toString();
+    }
+
+    /**
+     * Tra sẵn lịch cho đúng ngày / ca / bác sĩ khách vừa nhắc rồi đính vào tin của khách: model nhỏ đọc bảng 7 ngày hay
+     * sai (B-14, B-15), đọc vài dòng đã lọc thì đúng. Không nhận ra gì và không có ca đang diễn ra → rỗng.
+     * ponytail: bắt từ khoá ("mai", "thứ ba", "15/12", tên ca, tên khoa, tên bác sĩ), không phải bộ hiểu ngày tháng.
+     */
+    static String lookup(String question, List<SpecialtyOption> specialties, Context c) {
+        String q = nameKey(question);
+        LocalDate today = c.now().toLocalDate();
+        Set<LocalDate> dates = new LinkedHashSet<>();
+        if (q.contains("hôm nay") || q.contains("bây giờ")) dates.add(today);
+        if (ASKED_TOMORROW.matcher(q).find()) dates.add(today.plusDays(1));
+        if (q.contains("ngày mốt") || q.contains("ngày kia")) dates.add(today.plusDays(2));
+        for (Matcher m = ASKED_WEEKDAY.matcher(q); m.find(); ) {
+            DayOfWeek day = DayOfWeek.of(m.group(1) == null ? 7 : switch (m.group(1)) {
+                case "2", "hai" -> 1;
+                case "3", "ba" -> 2;
+                case "4", "tư" -> 3;
+                case "5", "năm" -> 4;
+                case "6", "sáu" -> 5;
+                default -> 6;
+            });
+            dates.add(q.contains("tuần sau") ? today.with(DayOfWeek.MONDAY).plusWeeks(1).with(day)
+                    : today.with(TemporalAdjusters.nextOrSame(day)));
+        }
+        for (Matcher m = ASKED_DAY_MONTH.matcher(q); m.find(); ) {
+            String dayMonth = "%02d/%02d".formatted(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)));
+            today.datesUntil(today.plusDays(WINDOW_DAYS))
+                    .filter(d -> DAY.format(d).startsWith(dayMonth)).forEach(dates::add);
+        }
+        dates.removeIf(d -> !d.isBefore(today.plusDays(WINDOW_DAYS)));
+
+        List<WorkShiftResponse> shifts = c.shifts().stream()
+                .filter(s -> hasWord(q, nameKey(s.name())))
+                .toList();
+        List<SpecialtyOption> asked = specialties.stream().filter(s -> q.contains(nameKey(s.name()))).toList();
+        if (dates.isEmpty() && !shifts.isEmpty() && !q.contains("tuần sau")) dates.add(today);
+
+        List<String> lines = new ArrayList<>();
+        for (LocalDate date : dates) {
+            (shifts.isEmpty() ? c.shifts() : shifts).forEach(s -> lines.add(slot(date, s, asked, c)));
+        }
+        c.duty().stream().filter(r -> hasWord(q, doctorKey(r.fullName())))
+                .collect(Collectors.groupingBy(DutyRow::fullName, LinkedHashMap::new, Collectors.toList()))
+                .forEach((name, rows) -> lines.add(name + " (" + rows.get(0).specialtyName() + ") chỉ trực: " + rows.stream()
+                        .map(r -> r.shiftName() + " " + dayLabel(r.date(), today))
+                        .collect(Collectors.joining("; "))));
+        c.shifts().stream()
+                .filter(s -> !c.now().toLocalTime().isBefore(s.startTime()) && c.now().toLocalTime().isBefore(s.endTime()))
+                .findFirst().ifPresent(s -> {
+                    String line = slot(today, s, asked, c);
+                    lines.remove(line);
+                    lines.add("Ca đang diễn ra, vẫn đặt được. " + line);
+                });
+        if (lines.isEmpty()) return "";
+        return "\n(Hệ thống đã tra lịch cho câu này, dùng đúng như ghi, đừng tự suy:\n- " + String.join("\n- ", lines) + ")";
+    }
+
+    /** Khớp nguyên từ: tên "An" không khớp vào "an toàn"... hay "lan". */
+    private static boolean hasWord(String text, String word) {
+        return Pattern.compile("(?<!\\p{L})" + Pattern.quote(word) + "(?!\\p{L})").matcher(text).find();
+    }
+
+    private static String slot(LocalDate date, WorkShiftResponse shift, List<SpecialtyOption> asked, Context c) {
+        String label = shift.name() + " " + dayLabel(date, c.now().toLocalDate()) + ": ";
+        if (ended(date, shift.endTime(), c.now())) return label + "ca đã kết thúc";
+        Map<String, List<String>> bySpecialty = c.duty().stream()
+                .filter(r -> r.date().equals(date) && r.workShiftId().equals(shift.id()))
+                .collect(Collectors.groupingBy(r -> String.valueOf(r.specialtyName()), LinkedHashMap::new,
+                        Collectors.mapping(DutyRow::fullName, Collectors.toList())));
+        if (asked.isEmpty()) {
+            return label + (bySpecialty.isEmpty() ? "không có bác sĩ trực" : bySpecialty.entrySet().stream()
+                    .map(e -> e.getKey() + ": " + String.join(", ", e.getValue()))
+                    .collect(Collectors.joining("; ")));
+        }
+        return label + asked.stream()
+                .map(s -> bySpecialty.containsKey(s.name())
+                        ? s.name() + " CÓ " + String.join(", ", bySpecialty.get(s.name()))
+                        : s.name() + " không có bác sĩ trực")
+                .collect(Collectors.joining("; "));
+    }
+
+    /**
+     * Bác sĩ khách chỉ định: ô bác sĩ trong thẻ phải là tên một bác sĩ có thật. Mọi thứ khác model ghi ("KHONG",
+     * "Không chỉ định", tên khoa, "A hoặc B") = không chỉ định, đặt theo khoa (B-16). Trùng tên thì lấy người trực ca đó;
+     * cả hai cùng trực thì không đoán (đặt theo khoa).
+     */
+    private static PublicDoctor designated(String field, LocalDate date, WorkShiftResponse shift, Context c) {
+        List<PublicDoctor> match = c.doctors().stream()
+                .filter(d -> doctorKey(d.fullName()).equals(doctorKey(field))).toList();
+        if (match.size() > 1 && shift != null) {
+            List<PublicDoctor> onSlot = match.stream().filter(d -> c.duty().stream().anyMatch(r ->
+                    r.date().equals(date) && r.workShiftId().equals(shift.id()) && r.doctorUserId().equals(d.userId())))
+                    .toList();
+            if (onSlot.size() > 1) return null;
+            if (onSlot.size() == 1) return onSlot.get(0);
+        }
+        return match.isEmpty() ? null : match.get(0);
+    }
+
+    /** Câu thay cho chữ của model khi không có thẻ mà model tưởng đã đặt được: nói thật là chưa đặt, vì sao. */
+    static String notBooked(String dat, SpecialtyOption specialty, Context c) {
+        String[] f = dat == null ? new String[0] : dat.split("\\|", -1);
+        if (specialty != null && f.length >= 3) {
+            LocalDate date = date(f[0]);
+            WorkShiftResponse shift = c.shifts().stream().filter(s -> nameKey(s.name()).equals(nameKey(f[1])))
+                    .findFirst().orElse(null);
+            PublicDoctor wanted = designated(f[2], date, shift, c);
+            java.util.function.Predicate<DutyRow> fits = r -> specialty.id().equals(r.specialtyId())
+                    && (wanted == null || r.doctorUserId().equals(wanted.userId()));
+            if (date != null && shift != null && c.duty().stream()
+                    .noneMatch(fits.and(r -> r.date().equals(date) && r.workShiftId().equals(shift.id())))) {
+                LocalDate today = c.now().toLocalDate();
+                String next = c.duty().stream().filter(fits).limit(3)
+                        .map(r -> "ca " + r.shiftName() + " " + dayLabel(r.date(), today)).distinct()
+                        .collect(Collectors.joining(", "));
+                return "Lịch chưa được đặt: ca %s ngày %s không có %s trực.".formatted(shift.name(), DAY.format(date),
+                        wanted != null ? wanted.fullName() : "bác sĩ khoa " + specialty.name())
+                        + (next.isEmpty() ? " Bạn chọn ca khác hoặc gọi hotline giúp nhé."
+                        : "\n\nCác ca gần nhất: " + next + ". Bạn muốn chọn ca nào?");
+            }
+        }
+        return "Lịch chưa được đặt. Bạn cho tôi biết lại ngày, ca và khoa muốn khám"
+                + (c.patient() ? "" : " (kèm họ tên và số điện thoại)") + " nhé?";
+    }
+
+    static String nowNote(LocalDateTime now) {
+        return "(Ghi chú hệ thống, không phải lời khách, đừng nhắc lại: bây giờ là %02d:%02d, %s.)"
+                .formatted(now.getHour(), now.getMinute(), dayLabel(now.toLocalDate(), now.toLocalDate()));
+    }
+
+    private Context context(AuthUser me) {
+        LocalDateTime now = LocalDateTime.ofInstant(clock.instant(), CLINIC_ZONE);
+        boolean patient = me != null && RoleCode.PATIENT.equals(me.role());
+        List<WorkShiftResponse> shifts = List.of();
+        List<DutyRow> duty = List.of();
+        List<PublicDoctor> doctors = List.of();
+        List<SpecialtyFeeRow> fees = List.of();
+        List<PastDoctor> past = List.of();
+        try {
+            shifts = schedule.activeShifts();
+            doctors = catalog.publicDoctors();
+            fees = prices.bySpecialty();
+            Set<Long> working = doctors.stream().map(PublicDoctor::userId).collect(Collectors.toSet());
+            duty = schedule.duty(now.toLocalDate(), now.toLocalDate().plusDays(WINDOW_DAYS - 1)).stream()
+                    .filter(r -> working.contains(r.doctorUserId()) && !ended(r.date(), r.end(), now))
+                    .toList();
+            if (patient) past = appointments.pastDoctorsOf(me.id());
+        } catch (RuntimeException e) {
+            log.warn("Không đọc được lịch trực cho AI: {}", e.getMessage());
+        }
+        return new Context(now, shifts, duty, doctors, fees, past, patient);
+    }
+
+    private static boolean ended(LocalDate date, java.time.LocalTime end, LocalDateTime now) {
+        return !date.atTime(end).isAfter(now);
+    }
+
+    /** Nhãn đầy đủ để model tra "mai", "thứ X", "tuần sau" thay vì tự tính (B-01). */
+    static String dayLabel(LocalDate date, LocalDate today) {
+        String prefix = date.equals(today) ? "Hôm nay — " : date.equals(today.plusDays(1)) ? "Ngày mai — " : "";
+        boolean nextWeek = date.with(DayOfWeek.MONDAY).isAfter(today.with(DayOfWeek.MONDAY));
+        return prefix + WEEKDAYS[date.getDayOfWeek().getValue() - 1] + " " + DAY.format(date)
+                + (nextWeek ? " (tuần sau)" : "");
+    }
+
+    /** Lịch trực 7 ngày: mỗi ca một dòng, bác sĩ nhóm theo khoa (B-02). */
+    static String scheduleBlock(Context c) {
+        LocalDate today = c.now().toLocalDate();
+        LocalDate sunday = today.with(DayOfWeek.SUNDAY);
+        StringBuilder sb = new StringBuilder("Tuần này kết thúc Chủ nhật %s.\n".formatted(DAY.format(sunday)));
+        if (!today.plusDays(WINDOW_DAYS - 1).isAfter(sunday)) {
+            sb.append("Tuần sau: chưa có lịch, mời khách xem form đặt lịch hoặc gọi hotline.\n");
+        }
+        c.duty().stream().findFirst().ifPresent(r -> sb.append("Ca gần nhất có bác sĩ tính từ bây giờ: ")
+                .append(r.shiftName()).append(", ").append(dayLabel(r.date(), today)).append(".\n"));
+        sb.append("Lịch trực 7 ngày tới (ca đã kết thúc không ghi):\n");
+        List<String> days = new ArrayList<>();
+        for (int i = 0; i < WINDOW_DAYS; i++) {
+            LocalDate date = today.plusDays(i);
+            Map<String, Map<String, List<String>>> byShift = new LinkedHashMap<>();
+            c.duty().stream().filter(r -> r.date().equals(date)).forEach(r -> byShift
+                    .computeIfAbsent(r.shiftName(), k -> new LinkedHashMap<>())
+                    .computeIfAbsent(r.specialtyName() == null ? "Chưa rõ khoa" : r.specialtyName(), k -> new ArrayList<>())
+                    .add(r.fullName()));
+            StringBuilder day = new StringBuilder(dayLabel(date, today)).append(':');
+            if (byShift.isEmpty()) day.append(" không có bác sĩ");
+            byShift.forEach((shift, specialties) -> day.append("\n- ").append(shift).append(": ")
+                    .append(specialties.entrySet().stream()
+                            .map(e -> e.getKey() + ": " + String.join(", ", e.getValue()))
+                            .collect(Collectors.joining("; "))));
+            days.add(day.append('\n').toString());
+        }
+        // Context của model chỉ 8192 token: lịch dày thì chỉ đưa 3 ngày (bác sĩ đề xuất vẫn tính đủ 7 ngày bằng code)
+        if (days.stream().mapToInt(String::length).sum() > MAX_SCHEDULE_CHARS) {
+            days.subList(0, 3).forEach(sb::append);
+            sb.append("(Ngày xa hơn không ghi ở đây: mời khách xem form đặt lịch hoặc gọi hotline.)\n");
+        } else {
+            days.forEach(sb::append);
+        }
+        sb.append(c.patient()
+                ? "Khách đã đăng nhập: không hỏi họ tên, số điện thoại (trong DAT ghi KHONG).\n"
+                : "Khách chưa đăng nhập: đặt lịch cần thêm họ tên và số điện thoại.\n");
+        if (!c.past().isEmpty()) {
+            Set<Long> onDuty = c.duty().stream().map(DutyRow::doctorUserId).collect(Collectors.toSet());
+            sb.append("Bác sĩ đã khám cho khách: ").append(c.past().stream()
+                    .map(p -> "%s (%s) ngày %s%s".formatted(p.fullName(), p.specialtyName(), DAY.format(p.lastVisit()),
+                            onDuty.contains(p.doctorUserId()) ? "" : " - hiện chưa có lịch trực 7 ngày tới"))
+                    .collect(Collectors.joining("; "))).append('\n');
+        }
+        return sb.toString().strip();
     }
 
     /**
@@ -205,7 +503,7 @@ public class AiChatService {
         Thread.ofVirtual().name("ai-warmup").start(() -> {
             try {
                 List<SpecialtyOption> specialties = catalog.activeSpecialtyOptions();
-                String system = systemPrompt(specialties, symptomGuide(symptomGuide, specialties), clinicInfo());
+                String system = fullPrompt(specialties, context(null));
                 Map<String, Object> req = Map.of("model", model, "max_tokens", 1, "stream", false,
                         "reasoning_effort", "none",
                         "messages", List.of(Map.of("role", "system", "content", system),
@@ -220,8 +518,8 @@ public class AiChatService {
         });
     }
 
-    public ChatReply chat(List<ChatMessage> messages, String image, String ip) {
-        Turn turn = prepare(messages, image, ip);
+    public ChatReply chat(List<ChatMessage> messages, String image, String ip, AuthUser me) {
+        Turn turn = prepare(messages, image, ip, me);
         try {
             JsonNode res = http.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON)
                     .body(request(turn, false)).retrieve().body(JsonNode.class);
@@ -256,7 +554,7 @@ public class AiChatService {
                                 String data = line.substring(5).trim();
                                 if (data.equals("[DONE]")) break;
                                 sb.append(json.readTree(data).path("choices").path(0).path("delta").path("content").asText(""));
-                                String visible = visiblePart(sb);
+                                String visible = streamable(visiblePart(sb));
                                 if (visible.length() > sent) {
                                     onDelta.accept(visible.substring(sent));
                                     sent = visible.length();
@@ -281,12 +579,144 @@ public class AiChatService {
                 "stream", stream);
     }
 
-    private ChatReply finish(String text, Turn turn) {
+    ChatReply finish(String text, Turn turn) {
         ChatReply parsed = parse(text, turn.specialties());
         // Chỉ quét tin cuối: quét cả lịch sử thì mọi câu sau một lần "đau ngực" đều bị gắn cảnh báo. Hỏi tiếp có ngữ cảnh
         // ("vậy khám khoa nào") thì model thấy lịch sử và tự báo cấp cứu.
         boolean emergency = parsed.emergency() || hasRedFlag(turn.lastQuestion());
-        return new ChatReply(parsed.reply(), parsed.specialty(), emergency);
+        if (emergency) return new ChatReply(orFallback(parsed.reply(), true, parsed.specialty()), parsed.specialty(), true);
+        SpecialtyOption specialty = turn.specialties().stream()
+                .filter(s -> s.name().equals(parsed.specialty())).findFirst().orElse(null);
+        String dat = datTag(text);
+        String reply = parsed.reply();
+        boolean asking = reply.contains("?");
+        // Model còn đang hỏi thì khách chưa chốt: không hiện thẻ xác nhận (B-03)
+        BookingDraft booking = specialty == null || asking ? null : draft(dat, specialty, turn.context());
+        if (booking != null) {
+            // Có thẻ thì luôn dùng câu của server: chữ của model hay nói "đã xác nhận", nêu sai bác sĩ / phí (B-07, B-13)
+            reply = summary(booking);
+        } else if (claimsBooked(reply) || (!asking && dat != null && dat.contains("|"))) {
+            reply = notBooked(dat, specialty, turn.context());
+        }
+        return new ChatReply(orFallback(reply, false, parsed.specialty()), parsed.specialty(), false,
+                specialty == null ? List.of() : suggest(specialty, turn.context()), booking);
+    }
+
+    /** Không bao giờ trả bong bóng rỗng (model đôi khi chỉ viết dòng thẻ) (B-12). */
+    private static String orFallback(String reply, boolean emergency, String specialty) {
+        if (!reply.isBlank()) return reply;
+        if (emergency) return "Bạn hãy gọi 115 hoặc tới cơ sở cấp cứu gần nhất ngay.";
+        if (specialty != null) return "Bạn nên khám chuyên khoa %s. Bạn có muốn đặt lịch không?".formatted(specialty);
+        return "Xin lỗi, tôi chưa trả lời được câu này. Bạn hỏi lại rõ hơn hoặc gọi hotline giúp nhé.";
+    }
+
+    static String summary(BookingDraft b) {
+        String who = b.note() != null ? ". " + b.note()
+                : b.doctorName() != null ? ", bác sĩ " + b.doctorName() : ", phòng khám sẽ xếp bác sĩ";
+        return "Lịch bạn chọn: ca %s %s %s, khoa %s%s. Lịch chưa được đặt, bạn kiểm tra thông tin rồi bấm xác nhận giúp nhé.".formatted(
+                b.shiftName(), WEEKDAYS[b.date().getDayOfWeek().getValue() - 1].toLowerCase(Locale.ROOT),
+                DAY.format(b.date()), b.specialtyName(), who);
+    }
+
+    /** Tối đa 3 bác sĩ của khoa, mỗi người một ca gần nhất; người từng khám đứng trước. */
+    static List<SuggestedDoctor> suggest(SpecialtyOption specialty, Context c) {
+        Map<Long, LocalDate> visited = c.past().stream()
+                .collect(Collectors.toMap(PastDoctor::doctorUserId, PastDoctor::lastVisit));
+        // duty đã xếp theo ngày, giờ: dòng đầu tiên của mỗi bác sĩ là ca gần nhất
+        Map<Long, DutyRow> nearest = c.duty().stream()
+                .filter(r -> specialty.id().equals(r.specialtyId()))
+                .collect(Collectors.toMap(DutyRow::doctorUserId, Function.identity(), (a, b) -> a, LinkedHashMap::new));
+        return nearest.values().stream()
+                .sorted(Comparator.comparing(r -> !visited.containsKey(r.doctorUserId())))
+                .limit(MAX_SUGGESTIONS)
+                .map(r -> new SuggestedDoctor(r.doctorUserId(), r.fullName(), r.specialtyName(), r.date(),
+                        r.workShiftId(), r.shiftName(), r.start(), r.end(), visited.get(r.doctorUserId())))
+                .toList();
+    }
+
+    static String datTag(String content) {
+        Matcher m = TAG.matcher(content);
+        return m.find() ? m.group(3) : null;
+    }
+
+    /**
+     * Đọc {@code yyyy-MM-dd|ca|bác sĩ|họ tên|SĐT} và ánh xạ lại bằng dữ liệu thật; bất cứ phần nào không khớp (ngày ngoài
+     * cửa sổ, ca đã tắt / đã qua, bác sĩ sai khoa hoặc không trực ca đó) → null, không đoán. Bác sĩ không nhận
+     * chỉ định → lịch theo khoa (không kèm bác sĩ).
+     */
+    static BookingDraft draft(String dat, SpecialtyOption specialty, Context c) {
+        if (dat == null) return null;
+        String[] f = dat.split("\\|", -1);
+        if (f.length < 4 || f.length > 5) return null;
+        if (f.length == 4) f = new String[]{f[0], f[1], f[2], f[3], ""}; // model hay bỏ ô SĐT cuối
+        LocalDate date = date(f[0]);
+        if (date == null) return null;
+        LocalDate today = c.now().toLocalDate();
+        if (date.isBefore(today) || !date.isBefore(today.plusDays(WINDOW_DAYS))) return null;
+        String shiftName = f[1];
+        WorkShiftResponse shift = c.shifts().stream().filter(s -> nameKey(s.name()).equals(nameKey(shiftName)))
+                .findFirst().orElse(null);
+        if (shift == null || ended(date, shift.endTime(), c.now())) return null;
+
+        Long doctorId = null;
+        String doctorName = null;
+        BigDecimal fee = null;
+        String note = null;
+        PublicDoctor wanted = designated(f[2], date, shift, c);
+        if (wanted != null) {
+            DutyRow r = c.duty().stream()
+                    .filter(x -> x.date().equals(date) && x.workShiftId().equals(shift.id())
+                            && x.doctorUserId().equals(wanted.userId()))
+                    .findFirst().orElse(null);
+            // Bác sĩ có thật nhưng không trực ca đó hoặc khác khoa: không đoán
+            if (r == null || !specialty.id().equals(r.specialtyId())) return null;
+            // Không nhận chỉ định: vẫn đặt, theo khoa (GĐ-04)
+            if (wanted.acceptsDesignation()) {
+                doctorId = r.doctorUserId();
+                doctorName = r.fullName();
+                fee = c.fees().stream().filter(x -> specialty.id().equals(x.specialtyId()))
+                        .map(SpecialtyFeeRow::designationFee).filter(Objects::nonNull).findFirst().orElse(null);
+            } else {
+                String title = nameKey(r.fullName()).startsWith("bs") ? "" : "BS. ";
+                note = "%s%s không nhận khám chỉ định, phòng khám sẽ xếp bác sĩ khoa %s cho bạn (không tính phí chỉ định)"
+                        .formatted(title, r.fullName(), specialty.name());
+            }
+        }
+        String fullName = c.patient() ? null : blankToNull(f[3]);
+        String phone = c.patient() ? null : blankToNull(f[4]);
+        if (fullName != null && (fullName.length() > 120 || !fullName.matches(".*\\p{L}.*"))) fullName = null;
+        if (phone != null) phone = phone.replaceAll("[\\s.]", "");
+        if (phone != null && !PHONE.matcher(phone).matches()) phone = null;
+        return new BookingDraft(date, shift.id(), shift.name(), shift.startTime(), shift.endTime(), specialty.id(),
+                specialty.name(), doctorId, doctorName, fee, fullName, phone, note);
+    }
+
+    /** Ngày yyyy-MM-dd hoặc dd/MM/yyyy (kèm nhãn thứ cũng được, chỉ lấy phần ngày); không đọc được → null. */
+    private static LocalDate date(String s) {
+        Matcher m = DATE.matcher(s);
+        if (!m.find()) return null;
+        boolean iso = m.group(1) != null;
+        try {
+            return LocalDate.of(Integer.parseInt(m.group(iso ? 1 : 6)), Integer.parseInt(m.group(iso ? 2 : 5)),
+                    Integer.parseInt(m.group(iso ? 3 : 4)));
+        } catch (DateTimeException e) {
+            return null;
+        }
+    }
+
+    /** "-", "KHONG", "<họ tên>" để nguyên mẫu hay chuỗi rỗng = chưa có. */
+    private static String blankToNull(String s) {
+        String t = s.strip();
+        return t.isEmpty() || t.equals("-") || t.equalsIgnoreCase("KHONG") || t.startsWith("<") ? null : t;
+    }
+
+    private static String doctorKey(String name) {
+        return nameKey(name).replaceFirst("^(bs\\.?|bác sĩ) ", "");
+    }
+
+    /** So tên do model viết: cùng dạng Unicode (NFC), một khoảng trắng, không phân biệt hoa thường. */
+    private static String nameKey(String name) {
+        return Normalizer.normalize(name, Normalizer.Form.NFC).toLowerCase(Locale.ROOT).replaceAll("\\s+", " ").strip();
     }
 
     static ApiException unavailable(RuntimeException e) {
@@ -337,34 +767,61 @@ public class AiChatService {
     static String visiblePart(CharSequence full) {
         String s = full.toString();
         int tag = s.indexOf(TAG_START);
-        if (tag >= 0) return s.substring(0, tag);
-        return s.endsWith("[") ? s.substring(0, s.length() - 1) : s;
+        if (tag >= 0) s = s.substring(0, tag);
+        else if (s.endsWith("[")) s = s.substring(0, s.length() - 1);
+        Matcher leak = LEAK.matcher(s);
+        if (leak.find()) s = leak.replaceAll("").replaceAll("[ \\t]{2,}", " ").stripTrailing();
+        // Gộp dòng trống thừa; kết quả của phần đầu không đổi khi stream thêm chữ nên delta vẫn khớp
+        return BLANK_LINES.matcher(s).replaceAll("\n\n");
     }
 
     static String systemPrompt(List<SpecialtyOption> specialties, String symptomGuide, String clinicInfo) {
         String names = specialties.stream().map(SpecialtyOption::name).collect(Collectors.joining(", "));
         return """
-                Bạn là trợ lý của phòng khám MediSchedule, trả lời bằng tiếng Việt, thân thiện, ngắn gọn (tối đa 5 câu).
+                Bạn là trợ lý của phòng khám MediSchedule, trả lời bằng tiếng Việt, thân thiện, ngắn gọn (tối đa 6 câu).
 
                 Nhiệm vụ 1 — khách mô tả triệu chứng:
                 - Chọn MỘT chuyên khoa CHỈ trong danh sách: %s. Dựa vào "Hướng dẫn triệu chứng" bên dưới.
                 - Người bệnh là trẻ em (dưới 16 tuổi, "con tôi", "bé") thì chọn Nhi nếu có trong danh sách.
                 - Câu trả lời gồm: vì sao hợp khoa đó (một câu, không chẩn đoán tên bệnh chắc chắn), nên khám sớm cỡ nào theo
-                  "Mức độ khẩn", và dấu hiệu nặng hơn thì cần đi cấp cứu. Kết bằng lời mời đặt lịch.
-                - Chỉ khi triệu chứng quá mơ hồ (theo mục "Khi nào hỏi lại") thì hỏi lại đúng một câu, KHOA: KHONG.
+                  "Mức độ khẩn", và dấu hiệu nặng hơn thì cần đi cấp cứu. Nhắc ngắn một bác sĩ của khoa đó và ca gần nhất theo
+                  "Lịch trực" (khoa không có ai trực thì nói chưa có lịch trong 7 ngày tới, vẫn đặt theo khoa được hoặc gọi
+                  hotline). Câu cuối hỏi khách có muốn đặt lịch không và muốn khám lúc nào.
+                - Chỉ khi triệu chứng quá mơ hồ (theo mục "Khi nào hỏi lại") thì hỏi lại đúng một câu và chưa chọn khoa.
                 Nhiệm vụ 2 — câu hỏi về phòng khám (địa chỉ, giờ, ca khám, giá, bác sĩ): CHỈ dựa vào "Thông tin phòng khám";
                 không có thì nói không rõ và mời gọi hotline. Không bịa giá hay tên bác sĩ.
+                Giờ hiện tại nằm ở "Ghi chú hệ thống" cuối tin của khách. Nếu dưới đó có phần "Hệ thống đã tra lịch" thì trả
+                lời đúng theo phần đó (nó đúng hơn việc bạn tự đọc bảng).
+                Ngày tháng: quy "mai", "thứ X", "tuần sau" bằng cách tra đúng nhãn ngày trong "Lịch trực", KHÔNG tự tính
+                thứ hay ngày. "Tuần sau" chỉ gồm các ngày có nhãn (tuần sau).
+                Nhiệm vụ 3 — hỏi bác sĩ trực (CHỈ dựa vào "Lịch trực"): quy thời điểm khách hỏi về ngày + ca chứa giờ đó
+                ("bây giờ" = ca đang diễn ra, đang giữa hai ca thì ca kế tiếp), liệt kê bác sĩ kèm khoa (khách hỏi một khoa thì
+                CHỈ liệt kê bác sĩ ghi sau tên khoa đó). Ca đó không có ai
+                (hoặc không có khoa khách hỏi) thì nói rõ và nêu ca gần nhất sau đó. Ngày ngoài 7 ngày, đã qua hoặc giờ
+                ngoài mọi ca thì nói chưa có lịch / ngoài giờ khám, nêu các ca trong ngày và mời gọi hotline.
+                Nhiệm vụ 4 — khách muốn đặt lịch: đặt được ngay trong khung chat này. Cần đủ ngày, ca, khoa; hỏi khách có
+                muốn chỉ định bác sĩ không (nêu phí chỉ định; phí này CHỈ có khi chọn bác sĩ ghi "(nhận chỉ định)"). Khách chọn
+                bác sĩ ghi "(không nhận chỉ định)" thì KHÔNG nói đặt với bác sĩ đó, không nêu phí chỉ định; nói rõ bác sĩ
+                không nhận chỉ định, lịch đặt theo khoa và phòng khám xếp bác sĩ. Khách nói thời gian mơ hồ ("tuần sau", "lúc nào rảnh") thì đề xuất 2-3 ca gần nhất có bác sĩ
+                khoa đó để khách chọn, không tự chọn. Bạn KHÔNG tự đặt được: không bao giờ viết "đã đặt", "đã xác nhận", "đã ghi nhận" lịch, và không bao giờ nhắc
+                tới thẻ, nút hay khung xác nhận (hệ thống tự hiện). Khách đã từ chối đặt lịch thì không hỏi lại.
+                Khi cấp cứu hoặc đang hỏi lại cho rõ triệu chứng thì không mời đặt lịch, không nêu bác sĩ.
 
                 Không khẳng định chắc chắn khách mắc bệnh gì, không kê thuốc hay liều thuốc.
                 Khách ĐANG có dấu hiệu nguy hiểm (đau ngực dữ dội, khó thở, co giật, ngất, méo miệng / yếu nửa người, chảy máu
-                nhiều, hoặc các ca "Cấp cứu ngay" trong "Mức độ khẩn") thì CAP_CUU: CO, KHOA: KHONG và khuyên gọi 115 hoặc tới cơ sở cấp cứu gần nhất ngay.
-                Ca chỉ cần "khám trong hôm nay hoặc ngày mai", hay câu trả lời chỉ dặn "nếu nặng hơn thì đi cấp cứu", vẫn là
-                CAP_CUU: KHONG và vẫn chọn khoa.
+                nhiều, hoặc các ca "Cấp cứu ngay" trong "Mức độ khẩn") thì đánh dấu cấp cứu ở dòng cuối, không chọn khoa, và khuyên gọi 115 hoặc tới cơ sở cấp cứu gần nhất ngay.
+                Ca chỉ cần "khám trong hôm nay hoặc ngày mai", hay câu trả lời chỉ dặn "nếu nặng hơn thì đi cấp cứu", thì KHÔNG
+                phải cấp cứu và vẫn chọn khoa.
                 Câu hỏi không liên quan sức khoẻ hay phòng khám thì từ chối lịch sự.
 
-                Định dạng: viết như một tin nhắn bình thường, đúng chính tả, viết hoa đầu câu (văn xuôi; không JSON, không
-                markdown, không gạch đầu dòng). Dòng CUỐI CÙNG bắt buộc đúng mẫu, không thêm gì sau nó:
+                Định dạng: viết như một tin nhắn bình thường, đúng chính tả, viết hoa đầu câu; không JSON, không markdown,
+                không gạch đầu dòng. Chia thành 2-3 đoạn ngắn, mỗi đoạn một ý (vd. vì sao hợp khoa / mức khẩn và dấu hiệu
+                cấp cứu / bác sĩ, ca gần nhất và câu hỏi đặt lịch), giữa hai đoạn là MỘT dòng trống. Dòng CUỐI CÙNG bắt buộc đúng mẫu, không thêm gì sau nó:
                 [[KHOA: <tên khoa đúng như danh sách, hoặc KHONG>; CAP_CUU: <CO hoặc KHONG>]]
+                Chỉ thêm phần DAT khi khách đã trả lời đủ: ngày, ca, có chỉ định bác sĩ không, và họ tên + số điện thoại
+                (khách chưa đăng nhập); khi đó câu trả lời tóm tắt lại lịch và KHÔNG còn câu hỏi nào. KHOA ghi khoa đặt,
+                ngày ghi như trong nhãn (dd/MM/yyyy), phần không có (kể cả khách không chỉ định bác sĩ) ghi đúng chữ KHONG:
+                [[KHOA: <khoa>; CAP_CUU: KHONG; DAT: <dd/MM/yyyy>|<tên ca>|<tên bác sĩ>|<họ tên>|<SĐT>]]
 
                 Hướng dẫn triệu chứng:
                 %s
@@ -417,12 +874,12 @@ public class AiChatService {
         line(sb, "Ca khám", shifts.stream()
                 .map(s -> "%s %s–%s".formatted(s.name(), hhmm(s.startTime()), hhmm(s.endTime())))
                 .collect(Collectors.joining(", ")));
-        line(sb, "Đặt lịch", "trên trang chủ (form \"Đặt lịch khám\") hoặc gọi hotline; không thu phí đặt lịch");
+        line(sb, "Đặt lịch", "ngay trong khung chat này, trên form \"Đặt lịch khám\" ở trang chủ, hoặc gọi hotline; không thu phí đặt lịch");
 
         Map<String, List<String>> bySpecialty = new LinkedHashMap<>();
         doctors.stream().filter(d -> d.specialtyName() != null).forEach(d -> bySpecialty
                 .computeIfAbsent(d.specialtyName(), k -> new ArrayList<>())
-                .add(d.fullName() + (d.acceptsDesignation() ? " (nhận chỉ định)" : "")));
+                .add(d.fullName() + (d.acceptsDesignation() ? " (nhận chỉ định)" : " (không nhận chỉ định)")));
         List<SpecialtyFeeRow> active = fees.stream().filter(SpecialtyFeeRow::specialtyActive).toList();
         if (!active.isEmpty()) {
             sb.append("Theo chuyên khoa (phí khám; phí chỉ định bác sĩ khi khách chọn đích danh bác sĩ; bác sĩ):\n");
@@ -465,7 +922,7 @@ public class AiChatService {
             String lower = reply.toLowerCase(Locale.ROOT);
             List<String> named = specialties.stream().map(SpecialtyOption::name)
                     .filter(n -> lower.contains(n.toLowerCase(Locale.ROOT))).toList();
-            return new ChatReply(reply, named.size() == 1 ? named.get(0) : null, false);
+            return new ChatReply(reply, named.size() == 1 ? named.get(0) : null, LOOSE_EMERGENCY.matcher(content).find());
         }
         String want = m.group(1).strip();
         String specialty = specialties.stream().map(SpecialtyOption::name)

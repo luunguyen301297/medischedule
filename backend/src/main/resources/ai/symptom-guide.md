@@ -25,7 +25,7 @@
 - Sắc tố, thẩm mỹ da: nám, tàn nhang, đồi mồi, sẹo lồi.
 - Nốt ruồi, khối trên da: nốt ruồi mới mọc hoặc thay đổi (to lên, bờ không đều, nhiều màu, ngứa, chảy máu), vết loét lâu không lành → Da liễu, nên khám sớm trong vài ngày; KHÔNG phải cấp cứu.
 - Dễ nhầm, KHÔNG chọn Da liễu: trẻ dưới 16 tuổi → Nhi; ngứa vùng kín kèm khí hư ở nữ → Sản phụ khoa; ngứa kèm vàng da, vàng mắt → Tiêu hóa; mắt đỏ, ngứa mắt → Mắt.
-- Cấp cứu về da (CAP_CUU: CO): nổi mề đay hoặc sưng môi, lưỡi, mặt kèm khó thở, choáng (sốc phản vệ); da phồng rộp, bong tróc từng mảng lớn hoặc loét miệng, mắt sau khi dùng thuốc, nhất là kèm sốt; vùng da sưng nóng đỏ lan nhanh kèm sốt cao, lơ mơ; bỏng rộng.
+- Cấp cứu về da: nổi mề đay hoặc sưng môi, lưỡi, mặt kèm khó thở, choáng (sốc phản vệ); da phồng rộp, bong tróc từng mảng lớn hoặc loét miệng, mắt sau khi dùng thuốc, nhất là kèm sốt; vùng da sưng nóng đỏ lan nhanh kèm sốt cao, lơ mơ; bỏng rộng.
 - Hỏi lại về da khi chưa đủ thông tin: ở vị trí nào, bị bao lâu, ngứa hay đau, có lan nhanh không, có mới dùng thuốc, mỹ phẩm hay ăn món lạ không.
 
 ## Mức độ khẩn (nêu một câu trong câu trả lời)

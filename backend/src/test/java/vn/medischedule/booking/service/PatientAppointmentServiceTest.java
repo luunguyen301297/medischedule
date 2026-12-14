@@ -74,6 +74,33 @@ class PatientAppointmentServiceTest {
         when(appointments.findMyRow(eq(ME), anyLong())).thenReturn(Optional.of(cancelled));
     }
 
+    // ---------- Bác sĩ từng khám (trợ lý AI) ----------
+
+    @Test
+    void pastDoctorsOfReadsOnlyDoneVisitsOfOwnProfileKeepingLatestDate() {
+        var mine = mock(vn.medischedule.patient.dto.PatientDtos.PatientProfile.class);
+        when(patients.ownedBy(ME)).thenReturn(Optional.empty());
+        assertThat(service.pastDoctorsOf(ME)).isEmpty();
+
+        // record không mock được thuộc tính trước khi stub
+        when(mine.id()).thenReturn(44L);
+        when(patients.ownedBy(ME)).thenReturn(Optional.of(mine));
+        when(appointments.findDoneIdsByPatientIdOrderByVisitDateDescIdDesc(44L)).thenReturn(List.of(3L, 2L));
+        Appointment older = booked(44L, null);
+        older.setDoctorId(7L);
+        older.setVisitDate(TODAY.minusDays(30));
+        Appointment newer = booked(44L, null);
+        newer.setDoctorId(7L);
+        newer.setVisitDate(TODAY.minusDays(3));
+        when(appointments.findAllById(List.of(3L, 2L))).thenReturn(List.of(newer, older));
+        when(catalog.bookingDoctorsByUser()).thenReturn(java.util.Map.of(
+                10L, new vn.medischedule.clinic.dto.ClinicDtos.BookingDoctorInfo(7L, 10L, "An", 1L, "Nội", 15, 1L, "P1"),
+                11L, new vn.medischedule.clinic.dto.ClinicDtos.BookingDoctorInfo(8L, 11L, "Bình", 1L, "Nội", 15, 1L, "P1")));
+
+        assertThat(service.pastDoctorsOf(ME)).containsExactly(
+                new vn.medischedule.booking.dto.AppointmentDtos.PastDoctor(10L, "An", 1L, "Nội", TODAY.minusDays(3)));
+    }
+
     // ---------- Hạn hủy (một hàm duy nhất) ----------
 
     @Test

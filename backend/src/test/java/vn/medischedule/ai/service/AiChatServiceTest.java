@@ -3,7 +3,17 @@ package vn.medischedule.ai.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import vn.medischedule.ai.dto.AiChatDtos.ChatMessage;
+import vn.medischedule.ai.dto.AiChatDtos.BookingDraft;
 import vn.medischedule.ai.dto.AiChatDtos.ChatReply;
+import vn.medischedule.ai.dto.AiChatDtos.SuggestedDoctor;
+import vn.medischedule.auth.security.AuthUser;
+import vn.medischedule.billing.service.PriceListService;
+import vn.medischedule.booking.service.AppointmentService;
+import vn.medischedule.clinic.service.ClinicCatalogService;
+import vn.medischedule.cms.service.SiteContentService;
+import vn.medischedule.schedule.service.WorkScheduleService;
+import vn.medischedule.booking.dto.AppointmentDtos.PastDoctor;
+import vn.medischedule.schedule.dto.ScheduleDtos.DutyRow;
 import vn.medischedule.billing.dto.BillingDtos.SpecialtyFeeRow;
 import vn.medischedule.clinic.dto.ClinicDtos.PublicDoctor;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
@@ -16,6 +26,8 @@ import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.Base64;
@@ -29,6 +41,11 @@ import org.springframework.web.client.RestClientException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class AiChatServiceTest {
 
@@ -36,7 +53,7 @@ class AiChatServiceTest {
             List.of(new SpecialtyOption(1L, "Tim mạch"), new SpecialtyOption(2L, "Da liễu"));
 
     // catalog null: các case dưới không gọi tới danh sách chuyên khoa / Ollama
-    private final AiChatService service = new AiChatService(null, null, null, null, new ObjectMapper(), "http://localhost:1", "m");
+    private final AiChatService service = new AiChatService(null, null, null, null, null, new ObjectMapper(), "http://localhost:1", "m");
 
     @Test
     void parse_readsTrailingTag_keepsSpecialtyOnlyWhenInActiveList() {
@@ -84,7 +101,7 @@ class AiChatServiceTest {
 
     @Test
     void chat_rejectsHistoryNotEndingWithUser() {
-        assertThatThrownBy(() -> service.chat(List.of(new ChatMessage("assistant", "Chào bạn")), null, "1.1.1.1"))
+        assertThatThrownBy(() -> service.chat(List.of(new ChatMessage("assistant", "Chào bạn")), null, "1.1.1.1", null))
                 .isInstanceOf(ApiException.class);
     }
 
@@ -213,6 +230,442 @@ class AiChatServiceTest {
                 .isEqualTo(AiChatService.Cause.OTHER);
         assertThat(AiChatService.unavailable(new RestClientException("x")).getMessage())
                 .isEqualTo("Trợ lý AI đang bận, vui lòng thử lại sau ít phút");
+    }
+
+    // ---------- Bác sĩ đề xuất + đặt lịch qua chat ---------- (bây giờ = T2 14/12/2026 12:00)
+
+    private static final LocalDate TODAY = LocalDate.of(2026, 12, 14);
+    private static final SpecialtyOption HEART = SPECIALTIES.get(0);
+    private static final WorkShiftResponse MORNING =
+            new WorkShiftResponse(1L, "Sáng", LocalTime.of(7, 0), LocalTime.of(11, 30), "#000", true);
+    private static final WorkShiftResponse AFTERNOON =
+            new WorkShiftResponse(2L, "Chiều", LocalTime.of(13, 0), LocalTime.of(17, 0), "#000", true);
+
+    private static DutyRow duty(int plusDays, WorkShiftResponse s, long userId, String name, long specialtyId) {
+        return new DutyRow(TODAY.plusDays(plusDays), s.id(), s.name(), s.startTime(), s.endTime(), userId, name,
+                specialtyId, specialtyId == 1 ? "Tim mạch" : "Da liễu");
+    }
+
+    private static AiChatService.Context context(boolean patient, List<PastDoctor> past) {
+        // duty đã xếp theo ngày, giờ (như WorkScheduleService.duty sau khi bỏ ca đã qua)
+        var duty = List.of(
+                duty(0, AFTERNOON, 10, "BS. An", 1), duty(1, MORNING, 11, "Bình", 1), duty(1, MORNING, 20, "Dung", 2),
+                duty(2, MORNING, 10, "BS. An", 1), duty(2, MORNING, 12, "Chi", 1), duty(3, MORNING, 13, "Giang", 1),
+                duty(4, MORNING, 14, "Trùng", 1), duty(4, MORNING, 15, "Trùng", 1));
+        var doctors = List.of(
+                new PublicDoctor(10L, "BS. An", null, "Tim mạch", null, null, true),
+                new PublicDoctor(11L, "Bình", null, "Tim mạch", null, null, false),
+                new PublicDoctor(12L, "Chi", null, "Tim mạch", null, null, true),
+                new PublicDoctor(13L, "Giang", null, "Tim mạch", null, null, true),
+                new PublicDoctor(20L, "Dung", null, "Da liễu", null, null, true),
+                new PublicDoctor(14L, "Trùng", null, "Tim mạch", null, null, true),
+                new PublicDoctor(15L, "Trùng", null, "Tim mạch", null, null, true));
+        var fees = List.of(new SpecialtyFeeRow(1L, "Tim mạch", true, null, new BigDecimal("50000")));
+        return new AiChatService.Context(LocalDateTime.of(TODAY, LocalTime.of(12, 0)), List.of(MORNING, AFTERNOON),
+                duty, doctors, fees, past, patient);
+    }
+
+    @Test
+    void suggest_pastDoctorFirstThenNearest_maxThree_onlyThatSpecialty() {
+        var past = List.of(new PastDoctor(13L, "Giang", 1L, "Tim mạch", LocalDate.of(2026, 11, 2)));
+
+        assertThat(AiChatService.suggest(HEART, context(true, past)))
+                .extracting(SuggestedDoctor::userId, SuggestedDoctor::date, SuggestedDoctor::lastVisit)
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(13L, TODAY.plusDays(3), LocalDate.of(2026, 11, 2)),
+                        org.assertj.core.groups.Tuple.tuple(10L, TODAY, null),
+                        org.assertj.core.groups.Tuple.tuple(11L, TODAY.plusDays(1), null));
+    }
+
+    @Test
+    void draft_mapsNamesToServerIds() {
+        BookingDraft d = AiChatService.draft("2026-12-16|sáng|bác sĩ An|Nguyễn Văn A|0901 234 567", HEART, context(false, List.of()));
+        assertThat(d).isEqualTo(new BookingDraft(TODAY.plusDays(2), 1L, "Sáng", MORNING.startTime(), MORNING.endTime(),
+                1L, "Tim mạch", 10L, "BS. An", new BigDecimal("50000"), "Nguyễn Văn A", "0901234567", null));
+
+        BookingDraft byClinic = AiChatService.draft("2026-12-20|Chiều|KHONG|-|123", HEART, context(false, List.of()));
+        assertThat(byClinic.doctorUserId()).isNull();
+        assertThat(byClinic.designationFee()).isNull();
+        assertThat(byClinic.fullName()).isNull();
+        assertThat(byClinic.phone()).isNull();
+        // Bệnh nhân: họ tên / SĐT lấy từ tài khoản, không nhận từ model
+        assertThat(AiChatService.draft("2026-12-15|Sáng|KHONG|B|0901234567", HEART, context(true, List.of())).phone()).isNull();
+    }
+
+    @Test
+    void draft_doctorNotAcceptingDesignationBooksBySpecialty() {
+        BookingDraft d = AiChatService.draft("2026-12-15|Sáng|Bình|-|-", HEART, context(false, List.of()));
+        assertThat(d).isEqualTo(new BookingDraft(TODAY.plusDays(1), 1L, "Sáng", MORNING.startTime(), MORNING.endTime(),
+                1L, "Tim mạch", null, null, null, null, null, 
+                "BS. Bình không nhận khám chỉ định, phòng khám sẽ xếp bác sĩ khoa Tim mạch cho bạn (không tính phí chỉ định)"));
+    }
+
+    @Test
+    void draft_matchesDecomposedUnicodeAndExtraSpaces() {
+        String dat = java.text.Normalizer.normalize("2026-12-16| Sáng |Bác  sĩ   An|-|-", java.text.Normalizer.Form.NFD);
+        assertThat(AiChatService.draft(dat, HEART, context(false, List.of())).doctorUserId()).isEqualTo(10L);
+    }
+
+    @Test
+    void prepare_readsPastVisitsOnlyForPatient() {
+        var f = new Prepared();
+        f.prepare(null);
+        f.prepare(new AuthUser(5L, "d@x", "DOCTOR"));
+        f.prepare(new AuthUser(6L, "a@x", "ADMIN"));
+        verify(f.appointments, never()).pastDoctorsOf(any());
+
+        f.prepare(new AuthUser(7L, "p@x", "PATIENT"));
+        verify(f.appointments).pastDoctorsOf(7L);
+    }
+
+    @Test
+    void prepare_usesClinicTime_dropsEndedShiftsAndUnknownDoctors() {
+        var f = new Prepared();
+        AiChatService.Context c = f.prepare(null).context();
+
+        assertThat(c.now()).isEqualTo(LocalDateTime.of(TODAY, LocalTime.of(13, 0))); // 06:00Z
+        // Ca Sáng hôm nay đã kết thúc; bác sĩ 99 không còn trong publicDoctors
+        assertThat(c.duty()).extracting(DutyRow::shiftName, DutyRow::doctorUserId)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("Chiều", 10L));
+    }
+
+    /** Service với mọi nguồn dữ liệu giả, giờ = 14/12/2026 06:00Z. */
+    private static final class Prepared {
+        final AppointmentService appointments = mock(AppointmentService.class);
+        final WorkScheduleService schedule = mock(WorkScheduleService.class);
+        private final AiChatService service;
+
+        Prepared() {
+            var catalog = mock(ClinicCatalogService.class);
+            when(catalog.activeSpecialtyOptions()).thenReturn(SPECIALTIES);
+            when(catalog.publicDoctors())
+                    .thenReturn(List.of(new PublicDoctor(10L, "BS. An", null, "Tim mạch", null, null, true)));
+            when(schedule.activeShifts()).thenReturn(List.of(MORNING, AFTERNOON));
+            when(schedule.duty(TODAY, TODAY.plusDays(6))).thenReturn(List.of(
+                    duty(0, MORNING, 10, "BS. An", 1), duty(0, AFTERNOON, 10, "BS. An", 1),
+                    duty(0, AFTERNOON, 99, "Đã nghỉ", 1)));
+            service = new AiChatService(catalog, mock(PriceListService.class), schedule,
+                    mock(SiteContentService.class), appointments, new ObjectMapper(), "http://localhost:1", "m");
+            service.clock = Clock.fixed(Instant.parse("2026-12-14T06:00:00Z"), ZoneOffset.UTC);
+        }
+
+        AiChatService.Turn prepare(AuthUser me) {
+            return service.prepare(List.of(new ChatMessage("user", "xin chào")), null, "1.1.1.1", me);
+        }
+    }
+
+    @Test
+    void dayLabel_marksTodayTomorrowAndNextWeek() {
+        LocalDate sunday = LocalDate.of(2026, 12, 13);
+        assertThat(AiChatService.dayLabel(sunday, sunday)).isEqualTo("Hôm nay — Chủ nhật 13/12/2026");
+        assertThat(AiChatService.dayLabel(sunday.plusDays(1), sunday))
+                .isEqualTo("Ngày mai — Thứ hai 14/12/2026 (tuần sau)");
+        assertThat(AiChatService.dayLabel(sunday.plusDays(6), sunday)).isEqualTo("Thứ bảy 19/12/2026 (tuần sau)");
+    }
+
+    @Test
+    void draft_readsDateAsWrittenInLabelAndIgnoresWeekdayWords() {
+        // Model ghi nhãn thứ sai: chỉ tin phần ngày, thứ hiện trên thẻ do web tính
+        for (String date : new String[]{"16/12/2026", "Thứ hai 16/12/2026", "2026-12-16"}) {
+            assertThat(AiChatService.draft(date + "|Sáng|KHONG|KHONG|KHONG", HEART, context(false, List.of())).date())
+                    .as(date).isEqualTo(TODAY.plusDays(2));
+        }
+    }
+
+    @Test
+    void draft_dropsNameWithoutLetters() {
+        for (String name : new String[]{"->", "-'", "-", "KHONG", "123"}) {
+            assertThat(AiChatService.draft("2026-12-16|Sáng|KHONG|" + name + "|-", HEART, context(false, List.of())).fullName())
+                    .as(name).isNull();
+        }
+    }
+
+    @Test
+    void parse_stripsTagFragmentsLeakedOutsideBrackets() {
+        ChatReply r = AiChatService.parse("Gọi 115 ngay. CAP_CUU: CO, KHOA: KHONG.", SPECIALTIES);
+        assertThat(r).isEqualTo(new ChatReply("Gọi 115 ngay.", null, true));
+        assertThat(AiChatService.visiblePart("Mời bạn.\nDAT: 16/12/2026|Sáng|BS. An|A|0901234567")).isEqualTo("Mời bạn.");
+        assertThat(AiChatService.visiblePart("Khoa: Da liễu nhé")).isEqualTo("Khoa: Da liễu nhé");
+    }
+
+    @Test
+    void parse_keepsParagraphsAndCollapsesExtraBlankLines() {
+        ChatReply r = AiChatService.parse(
+                "\nNên khám Da liễu.\n\n\n \n\nBạn muốn đặt lịch không?\n\n[[KHOA: Da liễu; CAP_CUU: KHONG]]", SPECIALTIES);
+        assertThat(r.reply()).isEqualTo("Nên khám Da liễu.\n\nBạn muốn đặt lịch không?");
+        assertThat(AiChatService.parse("Gọi 115 ngay.\n\nCAP_CUU: CO, KHOA: KHONG.\n\nĐừng tự lái xe.", SPECIALTIES))
+                .isEqualTo(new ChatReply("Gọi 115 ngay.\n\nĐừng tự lái xe.", null, true));
+        assertThat(AiChatService.visiblePart("Một.\nHai.")).isEqualTo("Một.\nHai.");
+    }
+
+    @Test
+    void scheduleBlock_midWeekHasNextWeekDaysAndStaysSameAcrossMinutes() {
+        var c = context(false, List.of());
+        var wednesday = new AiChatService.Context(LocalDateTime.of(2026, 12, 16, 9, 5), c.shifts(), c.duty(),
+                c.doctors(), c.fees(), List.of(), false);
+        var later = new AiChatService.Context(wednesday.now().plusMinutes(1), c.shifts(), c.duty(), c.doctors(),
+                c.fees(), List.of(), false);
+
+        assertThat(AiChatService.scheduleBlock(wednesday))
+                .contains("Tuần này kết thúc Chủ nhật 20/12/2026", "Thứ hai 21/12/2026 (tuần sau)")
+                .doesNotContain("Tuần sau: chưa có lịch")
+                .isEqualTo(AiChatService.scheduleBlock(later));
+        assertThat(AiChatService.nowNote(wednesday.now())).contains("09:05, Hôm nay — Thứ tư 16/12/2026");
+    }
+
+    @Test
+    void finish_neverReturnsEmptyReplyAndRewordsNonDesignation() {
+        var turn = new AiChatService.Turn(List.of(), SPECIALTIES, "đặt lịch", context(false, List.of()));
+        ChatReply card = service.finish("[[KHOA: Tim mạch; CAP_CUU: KHONG; DAT: 16/12/2026|Sáng|KHONG|A|-]]", turn);
+        assertThat(card.reply()).startsWith("Lịch bạn chọn: ca Sáng thứ tư 16/12/2026, khoa Tim mạch, phòng khám sẽ xếp");
+        assertThat(service.finish("[[KHOA: Da liễu; CAP_CUU: KHONG]]", turn).reply()).contains("Da liễu");
+        assertThat(service.finish("[[KHOA: KHONG; CAP_CUU: KHONG]]", turn).reply()).startsWith("Xin lỗi");
+        assertThat(service.finish("[[KHOA: KHONG; CAP_CUU: CO]]", turn).reply()).contains("115");
+
+        ChatReply noDesignation = service.finish("Đặt với bác sĩ Bình, phí 50.000đ.\n"
+                + "[[KHOA: Tim mạch; CAP_CUU: KHONG; DAT: 15/12/2026|Sáng|Bình|A|-]]", turn);
+        assertThat(noDesignation.reply())
+                .contains("BS. Bình không nhận khám chỉ định, phòng khám sẽ xếp bác sĩ khoa Tim mạch cho bạn (không tính phí chỉ định)")
+                .doesNotContain("50.000");
+    }
+
+    // ---------- B-13..B-16 ----------
+
+    private ChatReply reply(String text) {
+        return service.finish(text, new AiChatService.Turn(List.of(), SPECIALTIES, "đặt lịch", context(false, List.of())));
+    }
+
+    @Test
+    void finish_claimOfBookingIsReplaced_withCardAndWithout() {
+        ChatReply card = reply("Lịch khám của anh đã được xác nhận vào sáng Thứ tư.\n"
+                + "[[KHOA: Tim mạch; CAP_CUU: KHONG; DAT: 16/12/2026|Sáng|KHONG|A|0901234567]]");
+        assertThat(card.booking()).isNotNull();
+        assertThat(card.reply()).contains("Lịch chưa được đặt", "bấm xác nhận").doesNotContain("đã được xác nhận");
+
+        // Bác sĩ không trực ca đó: không thẻ, nói thật và gợi ý ca gần nhất
+        ChatReply none = reply("Lịch khám của anh đã được xác nhận vào sáng Thứ ba.\n"
+                + "[[KHOA: Tim mạch; CAP_CUU: KHONG; DAT: 15/12/2026|Sáng|BS. An|A|0901234567]]");
+        assertThat(none.booking()).isNull();
+        assertThat(none.reply()).contains("Lịch chưa được đặt: ca Sáng ngày 15/12/2026 không có BS. An trực",
+                "ca Chiều Hôm nay").doesNotContain("đã được xác nhận");
+
+        // Không có DAT mà vẫn nói đã ghi nhận
+        assertThat(reply("Phòng khám đã ghi nhận lịch hẹn của anh.\n[[KHOA: KHONG; CAP_CUU: KHONG]]").reply())
+                .startsWith("Lịch chưa được đặt. Bạn cho tôi biết lại ngày, ca và khoa");
+        assertThat(AiChatService.claimsBooked("BS. An đã khám cho bạn. Bạn muốn đặt lịch không?")).isFalse();
+        for (String claim : new String[]{"Phòng khám đã kiểm tra và xác nhận lịch khám cho anh.",
+                "Phòng khám xác nhận lịch khám cho anh.", "Lịch của bạn đã được đặt."}) {
+            assertThat(AiChatService.claimsBooked(claim)).as(claim).isTrue();
+        }
+        assertThat(AiChatService.claimsBooked("Bạn kiểm tra rồi bấm xác nhận lịch giúp nhé.")).isFalse();
+    }
+
+    @Test
+    void draft_readsNoDesignationWordingAndMissingPhoneField() {
+        for (String dat : new String[]{"16/12/2026|Sáng|Không chỉ định|A|0901234567", "16/12/2026|Sáng|không|A|",
+                "16/12/2026|Sáng|Tim mạch|A", "16/12/2026|Sáng||A|0901234567", "16/12/2026|Sáng|Phòng khám sắp xếp|A|-"}) {
+            BookingDraft d = AiChatService.draft(dat, HEART, context(false, List.of()));
+            assertThat(d).as(dat).isNotNull();
+            assertThat(d.doctorUserId()).as(dat).isNull();
+            assertThat(d.fullName()).as(dat).isEqualTo("A");
+        }
+    }
+
+    @Test
+    void lookup_putsAskedSlotAndDoctorInFrontOfTheModel() {
+        var c = context(false, List.of()); // T2 14/12 12:00
+        assertThat(AiChatService.lookup("Sáng thứ ba có bác sĩ Tim mạch nào trực không?", SPECIALTIES, c))
+                .contains("Sáng Ngày mai — Thứ ba 15/12/2026: Tim mạch CÓ Bình").doesNotContain("Dung");
+        assertThat(AiChatService.lookup("chiều mai khoa Da liễu", SPECIALTIES, c))
+                .contains("Chiều Ngày mai — Thứ ba 15/12/2026: Da liễu không có bác sĩ trực");
+        assertThat(AiChatService.lookup("đặt BS. An ngày 16/12", SPECIALTIES, c))
+                .contains("BS. An (Tim mạch) chỉ trực: Chiều Hôm nay — Thứ hai 14/12/2026; Sáng Thứ tư 16/12/2026");
+        assertThat(AiChatService.lookup("tôi bị đau đầu", SPECIALTIES, c)).isEmpty(); // 12:00 không có ca nào
+    }
+
+    @Test
+    void draft_fieldNotMatchingExactlyOneRealDoctorBooksBySpecialty() {
+        // Đúng chuỗi lỗi: model liệt kê hai bác sĩ; cùng ca đó khoa có người trực
+        for (String field : new String[]{"BS. An hoặc Bình", "Không Ai"}) {
+            BookingDraft d = AiChatService.draft("15/12/2026|Sáng|" + field + "|A|0901234567", HEART, context(false, List.of()));
+            assertThat(d).as(field).isNotNull();
+            assertThat(d.doctorUserId()).as(field).isNull();
+        }
+    }
+
+    @Test
+    void draft_twoDoctorsSameNameBothOnDutyBooksBySpecialty() {
+        // Ngày +4 cả hai "Trùng" cùng trực: không đoán; ngày khác không ai trong hai người trực: không tạo thẻ
+        assertThat(AiChatService.draft("18/12/2026|Sáng|Trùng|A|-", HEART, context(false, List.of())).doctorUserId()).isNull();
+        assertThat(AiChatService.draft("15/12/2026|Sáng|Trùng|A|-", HEART, context(false, List.of()))).isNull();
+    }
+
+    @Test
+    void notBooked_deniesOnlyRealDoctorOrEmptySpecialtySlot() {
+        var c = context(false, List.of());
+        // Ca Sáng 15/12 khoa Tim mạch có người trực: không được phủ nhận vì ô bác sĩ là "A hoặc B"
+        assertThat(AiChatService.notBooked("15/12/2026|Sáng|BS. An hoặc Bình|A|-", HEART, c))
+                .doesNotContain("không có").startsWith("Lịch chưa được đặt. Bạn cho tôi biết");
+        assertThat(AiChatService.notBooked("15/12/2026|Sáng|BS. An|A|-", HEART, c)).contains("không có BS. An trực");
+        assertThat(AiChatService.notBooked("15/12/2026|Chiều|BS. An hoặc Bình|A|-", HEART, c))
+                .contains("không có bác sĩ khoa Tim mạch trực");
+    }
+
+    @Test
+    void lookup_matchesDoctorNameAsWholeWordOnly() {
+        var c = context(false, List.of());
+        assertThat(AiChatService.lookup("tôi muốn gặp bác sĩ An", SPECIALTIES, c)).contains("BS. An (Tim mạch) chỉ trực");
+        assertThat(AiChatService.lookup("uống lan man, giang hồ, Bìnhh", SPECIALTIES, c)).doesNotContain("Bình (");
+        assertThat(AiChatService.lookup("tình hình chian", SPECIALTIES, c)).isEmpty();
+    }
+
+    @Test
+    void claimsBooked_keepsAbbreviationsInsideOneSentence() {
+        for (String title : new String[]{"BS.", "TS.", "ThS."}) {
+            assertThat(AiChatService.claimsBooked("Lịch với " + title + " An đã được xác nhận.")).as(title).isTrue();
+        }
+    }
+
+    @Test
+    void streamable_holdsUnfinishedSentenceAndDropsBookingClaims() {
+        assertThat(AiChatService.streamable("Chào BS. An. Lịch của bạn đã được xác nhận. Phí 100.000đ. Bạn"))
+                .isEqualTo("Chào BS. An. Phí 100.000đ. ");
+    }
+
+    @Test
+    void finish_hidesCardWhileStillAsking() {
+        var turn = new AiChatService.Turn(List.of(), SPECIALTIES, "đặt lịch", context(false, List.of()));
+        assertThat(service.finish("Bạn muốn đặt buổi này không?\n[[KHOA: Tim mạch; CAP_CUU: KHONG; DAT: 16/12/2026|Sáng|KHONG|A|-]]", turn)
+                .booking()).isNull();
+    }
+
+    @Test
+    void draft_rejectsAnythingNotMatchingRealData() {
+        var c = context(false, List.of());
+        for (String dat : new String[]{
+                null, "KHONG", "2026-12-16|Sáng|KHONG",        // thiếu phần
+                "16/12|Sáng|KHONG|-|-",                         // thiếu năm
+                "31/02/2027|Sáng|KHONG|-|-",                    // ngày không tồn tại
+                "2026-12-13|Sáng|KHONG|-|-",                    // đã qua
+                "2026-12-21|Sáng|KHONG|-|-",                    // ngoài cửa sổ 7 ngày
+                "2026-12-14|Sáng|KHONG|-|-",                    // ca hôm nay đã kết thúc
+                "2026-12-15|Tối|KHONG|-|-",                     // không có ca này
+                "2026-12-15|Sáng|BS. An|-|-",                   // không trực ca đó
+                "2026-12-15|Sáng|Dung|-|-"}) {                       // khoa khác                 // trùng tên
+            assertThat(AiChatService.draft(dat, HEART, c)).as(dat).isNull();
+        }
+    }
+
+    @Test
+    void datTag_readsExtendedTag_parseStillWorks_emergencyHasNothing() {
+        String text = "Mời bạn kiểm tra.\n[[KHOA: Tim mạch; CAP_CUU: KHONG; DAT: 2026-12-16|Sáng|KHONG|-|-]]";
+        assertThat(AiChatService.datTag(text)).isEqualTo("2026-12-16|Sáng|KHONG|-|-");
+        assertThat(AiChatService.parse(text, SPECIALTIES))
+                .isEqualTo(new ChatReply("Mời bạn kiểm tra.", "Tim mạch", false));
+        assertThat(AiChatService.datTag("[[KHOA: Tim mạch; CAP_CUU: KHONG]]")).isNull();
+
+        var turn = new AiChatService.Turn(List.of(), SPECIALTIES, "tôi muốn đặt", context(false, List.of()));
+        ChatReply ok = service.finish(text, turn);
+        assertThat(ok.doctors()).hasSize(3);
+        assertThat(ok.booking().date()).isEqualTo(TODAY.plusDays(2));
+        ChatReply urgent = service.finish(text,
+                new AiChatService.Turn(List.of(), SPECIALTIES, "tôi khó thở", turn.context()));
+        assertThat(urgent.emergency()).isTrue();
+        assertThat(urgent.doctors()).isEmpty();
+        assertThat(urgent.booking()).isNull();
+    }
+
+    @Test
+    void scheduleBlock_listsSevenDaysAndPastDoctorWithoutDuty() {
+        var past = List.of(new PastDoctor(99L, "Hà", 1L, "Tim mạch", LocalDate.of(2026, 11, 2)));
+        String block = AiChatService.scheduleBlock(context(true, past));
+        assertThat(block).doesNotContain("12:00"); // giờ không nằm trong system prompt (cache Ollama)
+        assertThat(block).contains("Tuần này kết thúc Chủ nhật 20/12/2026", "Tuần sau: chưa có lịch", "không hỏi họ tên",
+                        "Hôm nay — Thứ hai 14/12/2026:\n- Chiều: Tim mạch: BS. An",
+                        "Ngày mai — Thứ ba 15/12/2026:\n- Sáng: Tim mạch: Bình; Da liễu: Dung",
+                        "Chủ nhật 20/12/2026: không có bác sĩ",
+                        "Hà (Tim mạch) ngày 02/11/2026 - hiện chưa có lịch trực 7 ngày tới");
+    }
+
+    @Test
+    void scheduleBlock_denseRosterKeepsOnlyThreeDays() {
+        var dense = java.util.stream.IntStream.range(0, 7 * 30)
+                .mapToObj(i -> duty(i / 30, MORNING, i, "Nguyễn Thị Hạnh " + i, 1)).toList();
+        var c = context(false, List.of());
+        String block = AiChatService.scheduleBlock(new AiChatService.Context(
+                c.now(), c.shifts(), dense, c.doctors(), c.fees(), List.of(), false));
+        assertThat(block).contains("Thứ tư 16/12/2026", "Ngày xa hơn không ghi").doesNotContain("17/12/2026");
+    }
+
+    // ---------- QA: biên thời gian, cấp cứu / hỏi lại, lịch trống, lỗi đọc dữ liệu ----------
+
+    @Test
+    void prepare_shiftEndingExactlyNowIsGone_oneMinuteBeforeIsStillThere() {
+        var f = new Prepared();
+        f.service.clock = Clock.fixed(Instant.parse("2026-12-14T04:29:00Z"), ZoneOffset.UTC); // 11:29 VN
+        assertThat(f.prepare(null).context().duty()).extracting(DutyRow::shiftName).containsExactly("Sáng", "Chiều");
+        f.service.clock = Clock.fixed(Instant.parse("2026-12-14T04:30:00Z"), ZoneOffset.UTC); // 11:30 VN
+        assertThat(f.prepare(null).context().duty()).extracting(DutyRow::shiftName).containsExactly("Chiều");
+    }
+
+    @Test
+    void prepare_windowFollowsClinicDateNotUtcDate() {
+        var f = new Prepared();
+        f.service.clock = Clock.fixed(Instant.parse("2026-12-13T17:30:00Z"), ZoneOffset.UTC); // 00:30 ngày 14 ở VN
+        assertThat(f.prepare(null).context().now()).isEqualTo(LocalDateTime.of(TODAY, LocalTime.of(0, 30)));
+        verify(f.schedule).duty(TODAY, TODAY.plusDays(6));
+    }
+
+    @Test
+    void prepare_stillAnswersWhenRosterCannotBeRead() {
+        var f = new Prepared();
+        when(f.schedule.duty(any(), any())).thenThrow(new IllegalStateException("db"));
+        AiChatService.Turn turn = f.prepare(null);
+        assertThat(turn.context().duty()).isEmpty();
+        assertThat((String) turn.messages().get(0).get("content")).contains("không có bác sĩ");
+    }
+
+    @Test
+    void finish_emptyRoster_noDoctorsButSpecialtyKept() {
+        var c = context(false, List.of());
+        var empty = new AiChatService.Context(c.now(), c.shifts(), List.of(), c.doctors(), c.fees(), List.of(), false);
+        ChatReply r = service.finish("Chưa có lịch.\n[[KHOA: Tim mạch; CAP_CUU: KHONG]]",
+                new AiChatService.Turn(List.of(), SPECIALTIES, "đau đầu", empty));
+        assertThat(r.specialty()).isEqualTo("Tim mạch");
+        assertThat(r.doctors()).isEmpty();
+        assertThat(r.booking()).isNull();
+    }
+
+    @Test
+    void finish_modelEmergencyOrAskingBack_offersNothingEvenWithDat() {
+        var turn = new AiChatService.Turn(List.of(), SPECIALTIES, "tôi muốn đặt", context(false, List.of()));
+        for (String tag : new String[]{
+                "[[KHOA: Tim mạch; CAP_CUU: CO; DAT: 2026-12-16|Sáng|KHONG|-|-]]",
+                "[[KHOA: KHONG; CAP_CUU: KHONG; DAT: 2026-12-16|Sáng|KHONG|-|-]]",
+                "[[KHOA: KHONG; CAP_CUU: KHONG]]"}) {
+            ChatReply r = service.finish("Trả lời.\n" + tag, turn);
+            assertThat(r.doctors()).as(tag).isEmpty();
+            assertThat(r.booking()).as(tag).isNull();
+        }
+        assertThat(AiChatService.visiblePart("Ok.\n[[KHOA: Tim mạch; CAP_CUU: KHONG; DAT: 2026-12-16|Sá"))
+                .isEqualTo("Ok.\n");
+    }
+
+    @Test
+    void draft_stripsDoctorTitleWithOrWithoutDot() {
+        for (String name : new String[]{"An", "BS An", "bs. An", "BÁC SĨ AN"}) {
+            assertThat(AiChatService.draft("2026-12-16|SÁNG|" + name + "|-|-", HEART, context(false, List.of()))
+                    .doctorUserId()).as(name).isEqualTo(10L);
+        }
+    }
+
+    @Test
+    void systemPrompt_instructsDutyLookupAndChatBooking() {
+        assertThat(AiChatService.systemPrompt(SPECIALTIES, "", ""))
+                .contains("muốn đặt lịch không và muốn khám lúc nào", "ca gần nhất sau đó", "ngoài giờ khám",
+                        "mời gọi hotline", "chỉ định bác sĩ không", "nêu phí chỉ định", "đề xuất 2-3 ca",
+                        "Khách đã từ chối đặt lịch thì không hỏi lại", "không mời đặt lịch, không nêu bác sĩ",
+                        "DAT: <dd/MM/yyyy>", "KHÔNG tự tính");
     }
 
     private static AiChatService.Cause cause(RuntimeException e) {

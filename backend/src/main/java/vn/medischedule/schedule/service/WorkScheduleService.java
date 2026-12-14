@@ -17,6 +17,7 @@ import vn.medischedule.schedule.domain.WorkShift;
 import vn.medischedule.schedule.dto.ScheduleDtos.AssignRequest;
 import vn.medischedule.schedule.dto.ScheduleDtos.AssignmentResponse;
 import vn.medischedule.schedule.dto.ScheduleDtos.ClinicShift;
+import vn.medischedule.schedule.dto.ScheduleDtos.DutyRow;
 import vn.medischedule.schedule.dto.ScheduleDtos.StaffOption;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftRequest;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
@@ -173,6 +174,27 @@ public class WorkScheduleService {
         return catalog.doctorOptions().stream()
                 .filter(d -> onShift.contains(d.userId()))
                 .filter(d -> specialtyId == null || specialtyId.equals(d.specialtyId()))
+                .toList();
+    }
+
+    /** Bác sĩ đang hoạt động trực các ca đang bật trong khoảng ngày; xếp theo ngày, giờ ca, tên. */
+    @Transactional(readOnly = true)
+    public List<DutyRow> duty(LocalDate from, LocalDate to) {
+        Map<Long, WorkShiftResponse> open = activeShifts().stream()
+                .collect(Collectors.toMap(WorkShiftResponse::id, Function.identity()));
+        Map<Long, DoctorOption> doctors = catalog.doctorOptions().stream()
+                .collect(Collectors.toMap(DoctorOption::userId, Function.identity()));
+        Collator vi = Collator.getInstance(Locale.forLanguageTag("vi"));
+        return assignments.findByWorkDateBetween(from, to).stream()
+                .filter(a -> open.containsKey(a.getWorkShift().getId()) && doctors.containsKey(a.getUserId()))
+                .map(a -> {
+                    WorkShiftResponse s = open.get(a.getWorkShift().getId());
+                    DoctorOption d = doctors.get(a.getUserId());
+                    return new DutyRow(a.getWorkDate(), s.id(), s.name(), s.startTime(), s.endTime(),
+                            d.userId(), d.fullName(), d.specialtyId(), d.specialtyName());
+                })
+                .sorted(Comparator.comparing(DutyRow::date).thenComparing(DutyRow::start)
+                        .thenComparing(DutyRow::fullName, vi))
                 .toList();
     }
 

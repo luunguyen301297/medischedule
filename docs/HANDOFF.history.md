@@ -2020,3 +2020,45 @@ Hoàn tất Lô 1 khu Bác sĩ (D3 Hàng đợi + SSE màn hình gọi số, D1 
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Trợ lý AI: bác sĩ trực, gợi ý bác sĩ, đặt lịch qua chat (`ai-doctor-booking`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-14).
+
+Trợ lý AI trang chủ tra lịch trực 7 ngày, đề xuất bác sĩ + ca gần nhất (ưu tiên bác sĩ từng khám cho bệnh nhân), đặt lịch qua thẻ xác nhận dùng API form trang chủ; server chốt câu đặt lịch, cache prompt (13–58 s/câu), hiện theo câu + chia đoạn. QA: ai_eval 34/34, 109 unit/IT xanh; chấp nhận Minor B-18 và giới hạn tra sẵn ngày/ca. Seed phân ca V44.
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 8p | 0p | 8p |
+| tl-review | 1p | 0p | 1p |
+| dev | 18p | 0p | 18p |
+| code-review | 7p | 0p | 7p |
+| qa-run | 24g03 | 0p | 24g03 |
+| **Cộng** | 24g39 | 0p | 24g39 |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/ai-doctor-booking-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-doctor-booking-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ✅ | docs/reviews/design-review-ai-doctor-booking.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-doctor-booking-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-doctor-booking-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-doctor-booking-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+- vòng cuối 2 (chưa commit): sửa câu "không có bác sĩ trực" sai khi model ghi ô bác sĩ "A hoặc B" → đặt theo khoa. Test 109/109, typecheck sạch.
+- vòng cuối (chưa commit): B-19 (câu note mới), khớp tên bác sĩ nguyên từ, ts./ths. trong claimsBooked. Test 106/106, typecheck sạch.
+- qa-run vòng 3 (chưa commit): B-13..B-17. Test 104/104, typecheck sạch. Model thật (chat() mới + Ollama, dữ liệu DB dev, giờ giả 14/12 10:00): B-13 không còn báo đã đặt, nói đúng sáng mai không có bác sĩ CXK; B-15, B-14 đúng; B-16 có thẻ 3/3. Nguyên nhân B-16: model ghi ô bác sĩ "Không chỉ định" → server coi là tên bác sĩ; thiếu ô SĐT cũng bị loại. B-17 (ảnh) chưa đo.
+- qa-run vòng 2 (chưa commit): B-11, B-12, B-07, B-08. Test 100/100 (gồm AiChatIntegrationTest trên qa_ai_doctor_booking), typecheck sạch. B-11: trước = mỗi câu cached 0, đọc lại ~4.300 token (~100–140 s); nguyên nhân = dòng "Bây giờ HH:mm" đầu khối lịch đổi mỗi phút (đo: đổi 1 phút → cached 0, 79 s; y hệt → cached 4120, 0,4 s). Sau (gọi thẳng Ollama, cùng bố cục code mới): cached 4205, sinh trọn câu 38,4 / 13,4 / 26,4 s. Còn đọc lại cả prompt (~115 s) khi: sau khởi động (warm-up), ca kết thúc, admin sửa lịch/giá, sang ngày.
+- qa-run: sửa B-01..B-10 (chưa commit). Unit 89/89, typecheck sạch; prompt ảnh + 10 tin = 5.683 token (dữ liệu dựng theo 9 bác sĩ). CHƯA chạy lại trên model thật / ai_eval; backend :8085 cần khởi động lại mới nạp bản sửa.
+- code-review: theo yêu cầu phiên task, thêm `V43__seed_doctor_work_assignments.sql` (mock phân ca 14 ngày, ngoài phạm vi ban đầu). Đã chạy thử trong BEGIN/ROLLBACK trên DB dev (171 dòng, 9 bác sĩ); CHƯA áp qua Flyway, chưa chạy test tích hợp.
+- dev xong (chưa commit). Test unit 73/73 (AiChatService 21, WorkSchedule 12, PatientAppointment 14, Appointment 26); `npm run typecheck` sạch. CHƯA: đo token thật (AI1), `scripts/ai_eval.py`, chạy thật UI/endpoint — Docker không khởi động được. Khác design: PastDoctor kèm tên/khoa; "Triệu chứng" trên thẻ điền từ câu hỏi của khách (sửa được); lịch > 2.500 ký tự thì prompt chỉ ghi 3 ngày.
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
