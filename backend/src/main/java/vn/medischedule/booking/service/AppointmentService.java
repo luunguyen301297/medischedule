@@ -497,31 +497,40 @@ public class AppointmentService {
         }
 
         Long shiftId;
+        short nextQueue;
         if (a.getDoctorId() == null) {
             if (req == null || req.doctorUserId() == null) {
                 throw ApiException.badRequest("DOCTOR_REQUIRED", "Chọn bác sĩ trực để xếp cho lịch chưa chỉ định");
             }
-            if (req.startTime() == null) {
-                throw ApiException.badRequest("SLOT_REQUIRED", "Chọn một giờ trống trong ca của bác sĩ");
-            }
             Context c = context(today, a.getWorkShiftId(), req.doctorUserId());
             ClinicShift shift = schedule.lockOrCreateClinicShift(c.doctor.staffId(), today, c.workShift,
                     c.doctor.roomId(), c.doctor.slotMinutes());
-            LocalTime time = req.startTime().truncatedTo(ChronoUnit.MINUTES);
-            if (!grid(shift).contains(time) || !slotSelectableToday(time, shift.slotMinutes(), nowTime, true)) {
-                throw ApiException.badRequest("SLOT_INVALID", "Giờ khám không hợp lệ hoặc đã qua, vui lòng chọn lại");
-            }
-            if (appointments.countScheduledInShift(shift.id()) >= shift.maxPatients()) {
-                throw new ApiException(HttpStatus.CONFLICT, "SHIFT_FULL", "Buổi khám của bác sĩ đã kín lịch hẹn");
-            }
             shiftId = shift.id();
+            nextQueue = (short) (appointments.maxQueueNumber(shiftId) + 1);
+
+            OffsetDateTime startAt;
+            if (req.startTime() != null) {
+                LocalTime time = req.startTime().truncatedTo(ChronoUnit.MINUTES);
+                if (!grid(shift).contains(time) || !slotSelectableToday(time, shift.slotMinutes(), nowTime, true)) {
+                    throw ApiException.badRequest("SLOT_INVALID", "Giờ khám không hợp lệ hoặc đã qua, vui lòng chọn lại");
+                }
+                if (appointments.countScheduledInShift(shift.id()) >= shift.maxPatients()) {
+                    throw new ApiException(HttpStatus.CONFLICT, "SHIFT_FULL", "Buổi khám của bác sĩ đã kín lịch hẹn");
+                }
+                startAt = today.atTime(time).atZone(CLINIC_ZONE).toOffsetDateTime();
+            } else {
+                // Cấp STT trực tiếp vào hàng đợi ca (tương tự khách vãng lai), không ép chọn khung giờ 15 phút
+                startAt = OffsetDateTime.now(clock).plusNanos((long) nextQueue * 1_000_000L);
+            }
+
             a.setShiftId(shiftId);
             a.setDoctorId(c.doctor.staffId());
             a.setSpecialtyId(c.doctor.specialtyId());
-            a.setStartAt(today.atTime(time).atZone(CLINIC_ZONE).toOffsetDateTime());
+            a.setStartAt(startAt);
             a.setDesignated(false);
         } else {
             shiftId = schedule.lockClinicShift(a.getShiftId()).id();
+            nextQueue = (short) (appointments.maxQueueNumber(shiftId) + 1);
         }
 
         if (a.getPatientId() == null) {
@@ -535,7 +544,6 @@ public class AppointmentService {
             patients.updateAtReception(a.getPatientId(), req.patient());
         }
 
-        short nextQueue = (short) (appointments.maxQueueNumber(shiftId) + 1);
         a.setStatus(Appointment.Status.CHECKED_IN);
         a.setCheckedInAt(OffsetDateTime.now(clock));
         a.setQueueNumber(nextQueue);

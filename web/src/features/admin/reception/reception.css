@@ -380,16 +380,22 @@
 @media print {
 
   #root,
-  body>*:not(.ms-ticket-modal):not(:has(.ms-ticket-modal)),
-  .ant-modal-root:not(.ms-ticket-modal),
+  body>*:not(.ms-ticket-modal):not(:has(.ms-ticket-modal)):not(.ms-invoice-modal):not(:has(.ms-invoice-modal)),
+  .ant-modal-root:not(.ms-ticket-modal):not(.ms-invoice-modal),
   .ms-ticket-modal .ant-modal-mask,
   .ms-ticket-modal .ant-modal-close,
   .ms-ticket-modal .ant-modal-header,
-  .ms-ticket-modal .ant-modal-footer {
+  .ms-ticket-modal .ant-modal-footer,
+  .ms-invoice-modal .ant-modal-mask,
+  .ms-invoice-modal .ant-modal-close,
+  .ms-invoice-modal .ant-modal-header,
+  .ms-invoice-modal .ant-modal-footer,
+  .no-print {
     display: none !important;
   }
 
-  .ms-ticket-modal .ant-modal-wrap {
+  .ms-ticket-modal .ant-modal-wrap,
+  .ms-invoice-modal .ant-modal-wrap {
     position: static !important;
     overflow: visible !important;
     padding: 0 !important;
@@ -403,8 +409,18 @@
     top: 0 !important;
   }
 
+  .ms-invoice-modal .ant-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    top: 0 !important;
+  }
+
   .ms-ticket-modal .ant-modal-content,
-  .ms-ticket-modal .ant-modal-body {
+  .ms-ticket-modal .ant-modal-body,
+  .ms-invoice-modal .ant-modal-content,
+  .ms-invoice-modal .ant-modal-body {
     padding: 0 !important;
     border: none !important;
     box-shadow: none !important;
@@ -412,5 +428,232 @@
 
   .ms-ticket-paper {
     border: 1px dashed var(--ms-border);
+  }
+}
+
+/* ============ Check-out & Thanh toán ============ */
+
+.rcp-billing-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.rcp-stat-card {
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--ms-surface);
+}
+
+.rcp-stat-label {
+  font-size: 12px;
+  color: var(--ms-muted);
+  margin-bottom: 4px;
+}
+
+.rcp-stat-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ms-text);
+}
+
+.rcp-stat-value.is-primary {
+  color: var(--ms-primary);
+}
+
+.rcp-stat-value.is-ok {
+  color: var(--ms-primary);
+}
+
+.rcp-stat-value.is-warn {
+  color: var(--ms-danger);
+}
+
+.rcp-stat-sub {
+  font-size: 11px;
+  color: var(--ms-muted);
+  margin-top: 4px;
+}
+
+.rcp-prev-invoices {
+  border: 1px solid var(--ms-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--ms-bg);
+}
+
+.rcp-prev-invoice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.rcp-checkout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.rcp-checkout-panel {
+  border: 1px solid var(--ms-border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--ms-bg);
+}
+
+.rcp-field-label {
+  font-size: 12px;
+  color: var(--ms-muted);
+  margin-bottom: 4px;
+}
+
+.rcp-calc-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  font-size: 13px;
+}
+
+.rcp-calc-row.is-total {
+  border-top: 1px solid var(--ms-border);
+  margin-top: 6px;
+  padding-top: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ms-primary);
+}
+
+.rcp-refund-box {
+  border: 1px solid var(--ms-danger);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: var(--ms-bg);
+}
+
+.ms-invoice-sheet {
+  border: 1px solid var(--ms-border);
+  border-radius: 8px;
+  padding: 18px 20px;
+  background: var(--ms-surface);
+  color: var(--ms-text);
+}
+
+.ms-invoice-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--ms-border);
+  margin-bottom: 12px;
+}
+
+.ms-invoice-brand {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ms-primary);
+}
+
+.ms-invoice-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ms-muted);
+  margin-top: 2px;
+}
+
+.ms-invoice-meta {
+  font-size: 12px;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ms-invoice-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  font-size: 13px;
+  margin-bottom: 14px;
+}
+
+.ms-invoice-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ms-invoice-table th,
+.ms-invoice-table td {
+  border: 1px solid var(--ms-border);
+  padding: 7px 9px;
+  text-align: left;
+}
+
+.ms-invoice-table th {
+  background: var(--ms-bg);
+  font-weight: 600;
+}
+
+.ms-invoice-totals {
+  margin-top: 12px;
+  margin-left: auto;
+  max-width: 340px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.ms-invoice-total-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ms-invoice-total-row.is-grand {
+  border-top: 1px solid var(--ms-border);
+  padding-top: 6px;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ms-primary);
+}
+
+.ms-invoice-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--ms-border);
+  font-size: 12px;
+}
+
+.ms-invoice-sign {
+  text-align: center;
+  min-width: 160px;
+}
+
+.ms-invoice-sign-hint {
+  color: var(--ms-muted);
+  font-style: italic;
+  margin-top: 2px;
+}
+
+@media (max-width: 900px) {
+  .rcp-billing-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rcp-checkout-grid,
+  .ms-invoice-info-grid {
+    grid-template-columns: 1fr;
   }
 }

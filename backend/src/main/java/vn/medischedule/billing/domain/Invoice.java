@@ -68,4 +68,13 @@ public class Invoice {
 
     /** Thời điểm thanh toán. */
     private OffsetDateTime paidAt;
+
+    /** Ghi chú thu ngân khi xuất hóa đơn. */
+    private String note;
+
+    /** Lý do hoàn tiền nếu hóa đơn bị REFUNDED. */
+    private String refundReason;
+
+    /** Thời điểm tạo hóa đơn. */
+    private OffsetDateTime createdAt = OffsetDateTime.now();
 }

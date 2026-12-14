@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Tabs } from 'antd'
 import { useEffect, useState } from 'react'
 import { receptionDeskApi } from './api'
+import CheckoutBillingTab from './CheckoutBillingTab'
 import ClinicQueueTab from './ClinicQueueTab'
 import DoctorRequestsTab from './DoctorRequestsTab'
 import QueueDispatchTab from './QueueDispatchTab'
@@ -26,6 +27,7 @@ export default function ReceptionPage() {
     const refresh = () => {
       qc.invalidateQueries({ queryKey: ['reception', 'queue'] })
       qc.invalidateQueries({ queryKey: ['reception', 'today-appointments'] })
+      qc.invalidateQueries({ queryKey: ['reception', 'billing'] })
     }
     const connect = () => {
       if (es || document.visibilityState === 'hidden') return
@@ -61,7 +63,7 @@ export default function ReceptionPage() {
       <div className="admin-head">
         <div>
           <h1>Lễ tân</h1>
-          <p>Tiếp đón check-in, tiếp nhận khách vãng lai, theo dõi hàng đợi, điều phối STT và xử lý yêu cầu đặt bác sĩ</p>
+          <p>Tiếp đón check-in, tiếp nhận khách vãng lai, theo dõi hàng đợi, điều phối STT, check-out thanh toán và yêu cầu đặt bác sĩ</p>
         </div>
         <Button
           icon={<DesktopOutlined />}
@@ -93,6 +95,11 @@ export default function ReceptionPage() {
               key: 'dispatch',
               label: 'Điều phối STT',
               children: <QueueDispatchTab />,
+            },
+            {
+              key: 'checkout',
+              label: 'Check-out & Thanh toán',
+              children: <CheckoutBillingTab />,
             },
             {
               key: 'requests',
