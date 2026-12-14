@@ -1,19 +1,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Empty, Form, Modal, Radio, Select, Spin } from 'antd'
+import { Alert, App, Button, Empty, Form, Modal, Select, Spin, Tag } from 'antd'
 import dayjs from 'dayjs'
-import { useEffect } from 'react'
-import { errorCode, errorMessage } from '@/shared/api/http'
-import { receptionApi, type AppointmentRow } from '../booking/api'
+import { useEffect, useMemo } from 'react'
+import { errorMessage } from '@/shared/api/http'
+import { receptionApi, type AppointmentRow, type AppointmentStatus } from '../booking/api'
 import { receptionDeskApi } from './api'
 import PatientFormFields, { buildPatientRequest, toPatientFields, type PatientFieldsModel } from './PatientFormFields'
 
 interface FormValues extends PatientFieldsModel {
   specialtyId?: number
   doctorUserId?: number
-  startTime?: string
 }
 
-const hm = (t: string) => t.slice(0, 5)
+const QUEUE_STATUS_META: Record<AppointmentStatus, { label: string; color: string }> = {
+  BOOKED: { label: 'Đã đặt', color: 'default' },
+  CHECKED_IN: { label: 'Đang chờ', color: 'blue' },
+  IN_PROGRESS: { label: 'Đang khám', color: 'processing' },
+  DONE: { label: 'Đã khám', color: 'success' },
+  NO_SHOW: { label: 'Vắng mặt', color: 'orange' },
+  CANCELLED: { label: 'Đã hủy', color: 'default' },
+}
 
 interface Props {
   appointment: AppointmentRow | null
@@ -21,7 +27,7 @@ interface Props {
   onCheckedIn?: (appointment: AppointmentRow) => void
 }
 
-/** Hộp thoại Check-in lịch hẹn hôm nay: gán bác sĩ + giờ nếu chưa chỉ định, kiểm tra/cập nhật hồ sơ và cấp STT (AC-04..08, AC-11). */
+/** Hộp thoại Check-in lịch hẹn hôm nay: chọn bác sĩ theo tải ca & xem hàng đợi đã check-in, cập nhật hồ sơ và cấp STT tiếp theo. */
 export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Props) {
   const { message } = App.useApp()
   const qc = useQueryClient()
@@ -33,7 +39,7 @@ export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Pro
 
   const specialtyId = Form.useWatch('specialtyId', form)
   const doctorUserId = Form.useWatch('doctorUserId', form)
-  const today = dayjs().format('YYYY-MM-DD')
+  const activeDoctorUserId = unassigned ? doctorUserId : appointment?.doctorUserId ?? undefined
 
   const patientDetail = useQuery({
     queryKey: ['reception', 'patient-detail', appointment?.patientId],
@@ -49,17 +55,36 @@ export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Pro
   })
 
   const doctors = useQuery({
-    queryKey: ['reception', 'doctors-on-shift', today, appointment?.workShiftId, specialtyId],
-    queryFn: () => receptionApi.doctorsOnShift(today, appointment!.workShiftId!, specialtyId),
+    queryKey: ['reception', 'shift-doctors', appointment?.workShiftId, specialtyId],
+    queryFn: () => receptionDeskApi.shiftDoctors(appointment!.workShiftId!, specialtyId),
     enabled: open && unassigned && !!appointment?.workShiftId,
   })
 
-  const slots = useQuery({
-    queryKey: ['reception', 'slots-current', today, appointment?.workShiftId, doctorUserId],
-    queryFn: () => receptionApi.slots(today, appointment!.workShiftId!, doctorUserId!, true),
-    enabled: open && unassigned && !!appointment?.workShiftId && !!doctorUserId,
-    retry: false,
+  const shiftQueue = useQuery({
+    queryKey: ['reception', 'queue', appointment?.workShiftId],
+    queryFn: () => receptionDeskApi.queue(appointment!.workShiftId!),
+    enabled: open && !!appointment?.workShiftId,
   })
+
+  const pickedDoctor = useMemo(
+    () => doctors.data?.find((d) => d.userId === doctorUserId),
+    [doctors.data, doctorUserId],
+  )
+
+  const doctorQueueCard = useMemo(
+    () => shiftQueue.data?.find((c) => c.doctorUserId === activeDoctorUserId),
+    [shiftQueue.data, activeDoctorUserId],
+  )
+
+  const checkedInItems = useMemo(() => {
+    const items = doctorQueueCard?.items ?? []
+    return [...items].sort((a, b) => (a.queueNumber ?? 9999) - (b.queueNumber ?? 9999))
+  }, [doctorQueueCard])
+
+  const nextQueueNumber = useMemo(() => {
+    const maxQ = checkedInItems.reduce((acc, it) => Math.max(acc, it.queueNumber ?? 0), 0)
+    return maxQ + 1
+  }, [checkedInItems])
 
   useEffect(() => {
     form.resetFields()
@@ -67,7 +92,6 @@ export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Pro
       form.setFieldsValue({
         specialtyId: appointment.specialtyId ?? undefined,
         doctorUserId: undefined,
-        startTime: undefined,
         ...(appointment.patientId == null ? { fullName: appointment.patientName, phone: appointment.phone } : {}),
       })
     }
@@ -83,7 +107,6 @@ export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Pro
     mutationFn: (v: FormValues) =>
       receptionDeskApi.checkIn(appointment!.id, {
         doctorUserId: unassigned ? v.doctorUserId : undefined,
-        startTime: unassigned && v.startTime ? hm(v.startTime) : undefined,
         patient: buildPatientRequest(v, noProfile ? appointment!.phone : patientDetail.data!.phone),
       }),
     onSuccess: (a) => {
@@ -96,10 +119,6 @@ export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Pro
     },
     onError: (e) => {
       message.error(errorMessage(e))
-      if (errorCode(e) === 'SLOT_TAKEN' || errorCode(e) === 'SLOT_INVALID') {
-        form.setFieldValue('startTime', undefined)
-        slots.refetch()
-      }
     },
   })
 
@@ -112,7 +131,7 @@ export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Pro
     <Modal
       title={appointment ? `Check-in tiếp đón · ${appointment.bookingCode}` : 'Check-in'}
       open={open}
-      width={720}
+      width={760}
       centered
       rootClassName="booking-modal"
       onCancel={handleClose}
@@ -121,8 +140,10 @@ export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Pro
         <div className="booking-footer">
           <span className="booking-footer-summary">
             {appointment?.doctorName
-              ? `${appointment.doctorName}${appointment.roomName ? ` · Phòng ${appointment.roomName}` : ''}`
-              : 'Lịch chưa chỉ định bác sĩ — chọn bác sĩ và giờ bên dưới'}
+              ? `${appointment.doctorName}${appointment.roomName ? ` · Phòng ${appointment.roomName}` : ''} · Dự kiến STT #${nextQueueNumber}`
+              : pickedDoctor
+                ? `${pickedDoctor.fullName}${pickedDoctor.roomName ? ` · Phòng ${pickedDoctor.roomName}` : ''} · Dự kiến STT #${nextQueueNumber}`
+                : 'Chọn bác sĩ trực ca bên dưới để xem hàng đợi và cấp STT tiếp theo'}
           </span>
           <Button onClick={handleClose}>Đóng</Button>
           <Button
@@ -143,10 +164,7 @@ export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Pro
           requiredMark={false}
           onValuesChange={(changed) => {
             if ('specialtyId' in changed) {
-              form.setFieldsValue({ doctorUserId: undefined, startTime: undefined })
-            }
-            if ('doctorUserId' in changed) {
-              form.setFieldValue('startTime', undefined)
+              form.setFieldsValue({ doctorUserId: undefined })
             }
           }}
           onFinish={(v) => checkIn.mutate(v)}
@@ -157,17 +175,17 @@ export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Pro
             </div>
             {appointment.doctorName && (
               <div>
-                <b>Bác sĩ & Giờ hẹn:</b> {appointment.doctorName}
+                <b>Bác sĩ chỉ định:</b> {appointment.doctorName}
                 {appointment.specialtyName ? ` (${appointment.specialtyName})` : ''}
                 {appointment.roomName ? ` · Phòng ${appointment.roomName}` : ''}
-                {appointment.startAt ? ` · ${dayjs(appointment.startAt).format('HH:mm')}` : ''}
+                {appointment.startAt ? ` · Giờ hẹn ${dayjs(appointment.startAt).format('HH:mm')}` : ''}
               </div>
             )}
           </div>
 
           {unassigned && (
             <section className="booking-section">
-              <h3>Xếp bác sĩ & khung giờ khám</h3>
+              <h3>Chọn bác sĩ trực ca & xem hàng đợi</h3>
               <div className="rcp-form-grid-2">
                 <Form.Item name="specialtyId" label="Chuyên khoa (có thể đổi nếu khách yêu cầu)">
                   <Select
@@ -190,41 +208,102 @@ export default function CheckInDialog({ appointment, onClose, onCheckedIn }: Pro
                     showSearch
                     optionFilterProp="label"
                     loading={doctors.isFetching}
-                    placeholder="Chọn bác sĩ"
+                    placeholder="Chọn bác sĩ theo tải ca"
                     notFoundContent={doctors.isFetching ? <Spin size="small" /> : 'Không có bác sĩ trực buổi này'}
-                    options={doctors.data?.map((d) => ({
-                      value: d.userId,
-                      label: d.specialtyName && !specialtyId ? `${d.fullName} — ${d.specialtyName}` : d.fullName,
-                    }))}
+                    options={doctors.data?.map((d) => {
+                      const specPart = d.specialtyName && !specialtyId ? ` (${d.specialtyName})` : ''
+                      const roomPart = d.roomName ? ` · ${d.roomName}` : ''
+                      const checkedInCount = d.waitingCount + d.inProgressCount + d.doneCount
+                      return {
+                        value: d.userId,
+                        label: `${d.fullName}${specPart}${roomPart} — Đã check-in: ${checkedInCount} (Chờ ${d.waitingCount} · Khám ${d.inProgressCount}) · ${d.activeTotal}/${d.maxPatients}`,
+                      }
+                    })}
                   />
                 </Form.Item>
               </div>
 
-              {doctorUserId && (
-                <Form.Item
-                  name="startTime"
-                  label={
-                    slots.data
-                      ? `Chọn giờ khám · ${slots.data.slotMinutes} phút/lượt${slots.data.roomName ? ` · Phòng ${slots.data.roomName}` : ''}`
-                      : 'Chọn giờ khám'
+              {pickedDoctor && (pickedDoctor.overloaded || pickedDoctor.endingSoon) && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={{ marginBottom: 12 }}
+                  message={
+                    pickedDoctor.overloaded
+                      ? `Bác sĩ ${pickedDoctor.fullName} đã đạt hoặc vượt tải ca (${pickedDoctor.activeTotal}/${pickedDoctor.maxPatients} lượt). Bạn vẫn có thể xếp hoặc chọn bác sĩ khác ít chờ hơn.`
+                      : `Ca khám của ${pickedDoctor.fullName} chỉ còn khoảng ${pickedDoctor.minutesRemaining} phút.`
                   }
-                  rules={[{ required: true, message: 'Chọn giờ khám trống' }]}
+                />
+              )}
+            </section>
+          )}
+
+          {activeDoctorUserId && (
+            <section className="booking-section">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+                <h3 style={{ margin: 0 }}>Danh sách đã check-in trong ca của bác sĩ</h3>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <Tag color="blue">Đang chờ: {doctorQueueCard?.waitingCount ?? 0}</Tag>
+                  <Tag color="processing">Đang khám: {doctorQueueCard?.inProgressCount ?? 0}</Tag>
+                  <Tag color="success">Đã khám: {doctorQueueCard?.doneCount ?? 0}</Tag>
+                  <Tag color="cyan">STT sẽ cấp: #{nextQueueNumber}</Tag>
+                </div>
+              </div>
+
+              {shiftQueue.isFetching ? (
+                <div className="booking-loading"><Spin size="small" /></div>
+              ) : checkedInItems.length === 0 ? (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={`Chưa có bệnh nhân nào check-in trong ca này · Bệnh nhân này sẽ nhận STT #${nextQueueNumber}`}
+                  style={{ margin: '8px 0' }}
+                />
+              ) : (
+                <div
+                  style={{
+                    maxHeight: 180,
+                    overflowY: 'auto',
+                    border: '1px solid var(--ms-border, #e5e7eb)',
+                    borderRadius: 8,
+                    padding: '6px 10px',
+                    background: 'var(--ms-surface-subtle, #f8fafc)',
+                  }}
                 >
-                  {slots.isFetching ? (
-                    <div className="booking-loading"><Spin size="small" /></div>
-                  ) : slots.isError ? (
-                    <Alert type="warning" showIcon message={errorMessage(slots.error)} />
-                  ) : slots.data?.slots.length ? (
-                    <Radio.Group
-                      id="checkin-slot"
-                      optionType="button"
-                      className="booking-chips booking-slots"
-                      options={slots.data.slots.map((s) => ({ value: s.time, label: hm(s.time), disabled: !s.available }))}
-                    />
-                  ) : (
-                    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Bác sĩ này không còn giờ trống trong buổi" />
-                  )}
-                </Form.Item>
+                  {checkedInItems.map((item) => {
+                    const meta = QUEUE_STATUS_META[item.status]
+                    return (
+                      <div
+                        key={item.appointmentId}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          padding: '5px 0',
+                          borderBottom: '1px dashed var(--ms-border, #e5e7eb)',
+                          fontSize: 13,
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                          <Tag color="geekblue" style={{ margin: 0, fontWeight: 600 }}>
+                            #{item.queueNumber ?? '—'}
+                          </Tag>
+                          <span style={{ fontWeight: 500 }}>{item.patientName}</span>
+                          <span style={{ color: 'var(--ms-text-muted, #64748b)' }}>({item.bookingCode})</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                          {item.checkedInAt && (
+                            <span style={{ fontSize: 12, color: 'var(--ms-text-muted, #64748b)' }}>
+                              {dayjs(item.checkedInAt).format('HH:mm')}
+                              {item.status === 'CHECKED_IN' ? ` · chờ ${item.waitedMinutes}p` : ''}
+                            </span>
+                          )}
+                          <Tag color={meta.color} style={{ margin: 0 }}>{meta.label}</Tag>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
               )}
             </section>
           )}

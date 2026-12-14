@@ -182,3 +182,178 @@ export const receptionDeskApi = {
   rejectDoctorRequest: (id: number, reason: string) =>
     http.post<StaffDoctorRequestRow>(`/reception/doctor-requests/${id}/reject`, { reason }).then((r) => r.data),
 }
+
+export type PaymentMethod = 'CASH' | 'QR' | 'CARD'
+export type InvoiceStatus = 'UNPAID' | 'PAID' | 'REFUNDED'
+export type AppointmentBillingStatus = 'NONE' | 'PARTIAL' | 'PAID' | 'REFUNDED'
+export type MedicalServiceType = 'CONSULT' | 'LAB' | 'DESIGNATION_FEE'
+
+export interface BillingSummary {
+  totalAppointments: number
+  unpaidCount: number
+  paidCount: number
+  totalRevenue: number
+  cashRevenue: number
+  qrRevenue: number
+  cardRevenue: number
+}
+
+export interface CheckoutQueueRow {
+  appointmentId: number
+  bookingCode: string
+  visitDate: string
+  workShiftName: string | null
+  queueNumber: number | null
+  appointmentStatus: AppointmentStatus
+  patientId: number | null
+  patientCode: string | null
+  patientName: string
+  phone: string
+  doctorName: string | null
+  specialtyId: number | null
+  specialtyName: string | null
+  roomName: string | null
+  designated: boolean
+  remainingEstimate: number
+  paidTotal: number
+  invoiceCount: number
+  latestInvoiceId: number | null
+  latestInvoiceNo: string | null
+  billingStatus: AppointmentBillingStatus
+}
+
+export interface CheckoutQueueResponse {
+  date: string
+  summary: BillingSummary
+  items: CheckoutQueueRow[]
+}
+
+export interface BillingLinePreview {
+  serviceId: number
+  serviceName: string
+  serviceType: MedicalServiceType
+  quantity: number
+  unitPrice: number
+  amount: number
+  source: string
+}
+
+export interface ServiceOption {
+  id: number
+  name: string
+  type: MedicalServiceType
+  specialtyId: number | null
+  price: number
+}
+
+export interface PaidInvoiceLite {
+  id: number
+  invoiceNo: string
+  einvoiceCode: string | null
+  total: number
+  insuranceAmount: number
+  discountAmount: number
+  payableAmount: number
+  paymentMethod: PaymentMethod | null
+  status: InvoiceStatus
+  paidAt: string | null
+}
+
+export interface CheckoutPreview {
+  appointmentId: number
+  bookingCode: string
+  visitDate: string
+  workShiftName: string | null
+  queueNumber: number | null
+  appointmentStatus: AppointmentStatus
+  patientId: number | null
+  patientCode: string | null
+  patientName: string
+  phone: string
+  address: string | null
+  bhytNumber: string | null
+  bhytValidTo: string | null
+  bhytRate: number | null
+  bhytActive: boolean
+  doctorName: string | null
+  specialtyId: number | null
+  specialtyName: string | null
+  roomName: string | null
+  designated: boolean
+  unpaidItems: BillingLinePreview[]
+  invoices: PaidInvoiceLite[]
+  suggestedTotal: number
+  suggestedInsuranceAmount: number
+  activeServices: ServiceOption[]
+}
+
+export interface CheckoutRequest {
+  items: { serviceId: number; quantity: number }[]
+  paymentMethod: PaymentMethod
+  insuranceAmount: number
+  discountAmount: number
+  gatewayTxnId?: string
+  note?: string
+}
+
+export interface InvoiceItemDto {
+  id: number
+  serviceId: number | null
+  serviceName: string
+  serviceType: MedicalServiceType | null
+  quantity: number
+  unitPrice: number
+  amount: number
+}
+
+export interface InvoiceDetail {
+  id: number
+  invoiceNo: string
+  einvoiceCode: string | null
+  appointmentId: number | null
+  bookingCode: string | null
+  visitDate: string | null
+  patientId: number | null
+  patientCode: string | null
+  patientName: string | null
+  phone: string | null
+  address: string | null
+  bhytNumber: string | null
+  doctorName: string | null
+  specialtyName: string | null
+  roomName: string | null
+  total: number
+  insuranceAmount: number
+  discountAmount: number
+  payableAmount: number
+  paymentMethod: PaymentMethod | null
+  gatewayTxnId: string | null
+  status: InvoiceStatus
+  cashierName: string | null
+  paidAt: string | null
+  createdAt: string | null
+  note: string | null
+  refundReason: string | null
+  items: InvoiceItemDto[]
+}
+
+export const receptionBillingApi = {
+  queue: (params?: { date?: string; status?: AppointmentBillingStatus; q?: string }) =>
+    http
+      .get<CheckoutQueueResponse>('/reception/billing/queue', {
+        params: {
+          date: params?.date || undefined,
+          status: params?.status || undefined,
+          q: params?.q || undefined,
+        },
+      })
+      .then((r) => r.data),
+  preview: (appointmentId: number) =>
+    http.get<CheckoutPreview>(`/reception/billing/appointments/${appointmentId}/preview`).then((r) => r.data),
+  checkout: (appointmentId: number, body: CheckoutRequest) =>
+    http.post<InvoiceDetail>(`/reception/billing/appointments/${appointmentId}/checkout`, body).then((r) => r.data),
+  invoiceDetail: (invoiceId: number) =>
+    http.get<InvoiceDetail>(`/reception/billing/invoices/${invoiceId}`).then((r) => r.data),
+  refund: (invoiceId: number, reason: string) =>
+    http.post<InvoiceDetail>(`/reception/billing/invoices/${invoiceId}/refund`, { reason }).then((r) => r.data),
+}
