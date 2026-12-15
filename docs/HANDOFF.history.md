@@ -2099,3 +2099,46 @@ Trợ lý AI trang chủ tra lịch trực 7 ngày, đề xuất bác sĩ + ca g
 - Nút nổi AI → nút Đặt lịch: mở popup BookingWidget (booker = tài khoản). `#dat-lich` và prefill từ thông báo tái khám mở popup này (BOOKING_PATH cũ vẫn chạy).
 - Nút chat CSKH giữ nguyên (đặt ở PatientLayout nên có ở mọi trang /me/*).
 - Khách vãng lai: trang chủ + widget AI không đổi. Không đổi API / schema / quyền.
+
+---
+
+### C-nho — Tăng tốc trả lời trợ lý AI (warm-up, max_tokens, num_thread) (`ai-speedup`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-15).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 1g28 | 0p | 1g28 |
+| **Cộng** | 1g28 | 0p | 1g28 |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/ai-speedup-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-speedup-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ai-speedup.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-speedup-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-speedup-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-speedup-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+## Delta (C-nhỏ, user duyệt mục 1, 2, 4 rồi 3 — 2026-12-15)
+
+Đo trên máy (i7-13700H, 16 GB, Ollama Docker CPU, VM Docker 7,5 GB, swap 1,3 GB):
+- Prompt 4.655 token; đọc ~38-53 tok/s → mất cache = ~2 phút; nạp model sau khi Docker khởi động lại 136 s.
+- Khi nóng: cache dùng lại ~4.470 token, chỉ đọc 120-330 token (5-15 s); sinh chữ 135 token TB @ 5,6 tok/s ≈ 24 s → phần chính.
+- Tốc độ sinh không phụ thuộc độ dài prompt (647 tok: 5,8; 3.047 tok: 5,2 tok/s).
+- ai_eval bản cũ: 34/34, 1062 s (31 s/câu).
+
+Làm:
+1. Làm nóng định kỳ 2 phút (`keepWarm`): prompt đổi hoặc Ollama không giữ model (GET /api/ps) thì gửi lại system prompt; virtual thread, read timeout 10 phút, log số token prompt.
+2. `max_tokens` 400 + dặn "tối đa 5 câu ngắn".
+3. Lịch trực trong prompt luôn 3 ngày (`PROMPT_DAYS`), ngày 4-7 dựa vào lookup(); tra lịch / đề xuất vẫn 7 ngày.
+4. num_thread: đo 6/8/12/14 luồng — mặc định đã tốt nhất (12-14 luồng chậm gấp 3) → không đổi.

@@ -182,8 +182,8 @@ class AiChatIntegrationTest extends QaIntegrationTest {
         chat(null, "sáng mai có bác sĩ nào trực không");
         assertThat(scheduleBlock()).contains("Ngày mai — ",
                 VN_DAY.format(tomorrow) + ":\n- " + shiftName + ": " + specialtyName + ": " + doctorName,
-                VN_DAY.format(today) + ": không có bác sĩ", VN_DAY.format(today.plusDays(6)))
-                .doesNotContain(VN_DAY.format(today.plusDays(7)));
+                VN_DAY.format(today) + ": không có bác sĩ", VN_DAY.format(today.plusDays(2)) + ":")
+                .doesNotContain(VN_DAY.format(today.plusDays(3)) + ":");
 
         // Ca tắt / bác sĩ ngừng hoạt động không được đưa vào
         jdbc.update("UPDATE work_shift SET active = FALSE WHERE id = ?", workShiftId);

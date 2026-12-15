@@ -399,18 +399,18 @@ class AiChatServiceTest {
     }
 
     @Test
-    void scheduleBlock_midWeekHasNextWeekDaysAndStaysSameAcrossMinutes() {
+    void scheduleBlock_weekendHasNextWeekDaysAndStaysSameAcrossMinutes() {
         var c = context(false, List.of());
-        var wednesday = new AiChatService.Context(LocalDateTime.of(2026, 12, 16, 9, 5), c.shifts(), c.duty(),
+        var saturday = new AiChatService.Context(LocalDateTime.of(2026, 12, 19, 9, 5), c.shifts(), c.duty(),
                 c.doctors(), c.fees(), List.of(), false);
-        var later = new AiChatService.Context(wednesday.now().plusMinutes(1), c.shifts(), c.duty(), c.doctors(),
+        var later = new AiChatService.Context(saturday.now().plusMinutes(1), c.shifts(), c.duty(), c.doctors(),
                 c.fees(), List.of(), false);
 
-        assertThat(AiChatService.scheduleBlock(wednesday))
+        assertThat(AiChatService.scheduleBlock(saturday))
                 .contains("Tuần này kết thúc Chủ nhật 20/12/2026", "Thứ hai 21/12/2026 (tuần sau)")
                 .doesNotContain("Tuần sau: chưa có lịch")
                 .isEqualTo(AiChatService.scheduleBlock(later));
-        assertThat(AiChatService.nowNote(wednesday.now())).contains("09:05, Hôm nay — Thứ tư 16/12/2026");
+        assertThat(AiChatService.nowNote(saturday.now())).contains("09:05, Hôm nay — Thứ bảy 19/12/2026");
     }
 
     @Test
@@ -528,8 +528,29 @@ class AiChatServiceTest {
 
     @Test
     void streamable_holdsUnfinishedSentenceAndDropsBookingClaims() {
-        assertThat(AiChatService.streamable("Chào BS. An. Lịch của bạn đã được xác nhận. Phí 100.000đ. Bạn"))
+        assertThat(AiChatService.streamable("Chào BS. An. Lịch của bạn đã được xác nhận. Phí 100.000đ. Bạn", List.of()))
                 .isEqualTo("Chào BS. An. Phí 100.000đ. ");
+    }
+
+    @Test
+    void falseVisitClaim_droppedUnlessDoctorIsInPastList() {
+        String text = "Bạn nên khám Da liễu. BS. Lê Thu Hà đã khám cho bạn ngày 15/12/2026, ca Chiều hôm nay.\n\nBạn có muốn đặt lịch không?";
+        // Khách vãng lai: không có bác sĩ từng khám → câu đó là bịa
+        assertThat(AiChatService.dropFalseVisits(text, List.of()))
+                .startsWith("Bạn nên khám Da liễu.").endsWith("Bạn có muốn đặt lịch không?").doesNotContain("khám cho bạn");
+        assertThat(AiChatService.streamable(text, List.of())).isEqualTo("Bạn nên khám Da liễu. \n");
+        // Đúng bác sĩ từng khám thì giữ; bác sĩ khác thì vẫn bỏ
+        var ha = List.of(new PastDoctor(7L, "BS. Lê Thu Hà", 1L, "Da liễu", LocalDate.of(2026, 10, 1)));
+        assertThat(AiChatService.dropFalseVisits(text, ha)).isEqualTo(text);
+        var other = List.of(new PastDoctor(8L, "BS. Trần Minh Khoa", 2L, "Nhi", LocalDate.of(2026, 12, 12)));
+        assertThat(AiChatService.dropFalseVisits(text, other)).doesNotContain("khám cho bạn");
+    }
+
+    @Test
+    void finish_dropsInventedVisitForGuest() {
+        var turn = new AiChatService.Turn(List.of(), SPECIALTIES, "mụn", context(false, List.of()));
+        var reply = service.finish("Bạn nên khám Tim mạch. BS. An đã khám cho bạn ngày 01/12/2026.\n[[KHOA: Tim mạch; CAP_CUU: KHONG]]", turn);
+        assertThat(reply.reply()).isEqualTo("Bạn nên khám Tim mạch.");
     }
 
     @Test
@@ -576,15 +597,16 @@ class AiChatServiceTest {
     }
 
     @Test
-    void scheduleBlock_listsSevenDaysAndPastDoctorWithoutDuty() {
+    void scheduleBlock_listsThreeDaysAndPastDoctorWithoutDuty() {
         var past = List.of(new PastDoctor(99L, "Hà", 1L, "Tim mạch", LocalDate.of(2026, 11, 2)));
         String block = AiChatService.scheduleBlock(context(true, past));
         assertThat(block).doesNotContain("12:00"); // giờ không nằm trong system prompt (cache Ollama)
         assertThat(block).contains("Tuần này kết thúc Chủ nhật 20/12/2026", "Tuần sau: chưa có lịch", "không hỏi họ tên",
                         "Hôm nay — Thứ hai 14/12/2026:\n- Chiều: Tim mạch: BS. An",
                         "Ngày mai — Thứ ba 15/12/2026:\n- Sáng: Tim mạch: Bình; Da liễu: Dung",
-                        "Chủ nhật 20/12/2026: không có bác sĩ",
-                        "Hà (Tim mạch) ngày 02/11/2026 - hiện chưa có lịch trực 7 ngày tới");
+                        "Lịch trực 3 ngày tới", "Ngày xa hơn không ghi",
+                        "Hà (Tim mạch) ngày 02/11/2026 - hiện chưa có lịch trực 7 ngày tới")
+                .doesNotContain("Thứ năm 17/12/2026");
     }
 
     @Test

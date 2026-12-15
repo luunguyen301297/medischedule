@@ -6,6 +6,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -43,6 +44,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 
 import java.text.Normalizer;
+import java.net.URI;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
@@ -105,7 +107,10 @@ public class AiChatService {
     private static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     /** Cửa sổ đặt lịch: hôm nay + 6 ngày (giống form trang chủ). */
     static final int WINDOW_DAYS = 7;
-    private static final int MAX_SCHEDULE_CHARS = 4_500;
+    /** Trần độ dài trả lời (token); đủ cho 5 câu + thẻ [[KHOA...; DAT...]] cuối */
+    static final int MAX_REPLY_TOKENS = 400;
+    /** Số ngày lịch trực ghi thẳng vào system prompt (cửa sổ tra lịch / đề xuất vẫn là WINDOW_DAYS) */
+    static final int PROMPT_DAYS = 3;
     private static final int MAX_SUGGESTIONS = 3;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final Pattern PHONE = Pattern.compile("0\\d{9}");
@@ -133,7 +138,13 @@ public class AiChatService {
     private final AppointmentService appointments;
     private final ObjectMapper json;
     private final RestClient http;
+    private final RestClient warmHttp;
     private final String model;
+    /** Gốc Ollama (base-url bỏ "/v1"), cho API riêng của Ollama như /api/ps */
+    private final String ollamaRoot;
+    /** System prompt đã làm nóng gần nhất; khác prompt hiện tại = Ollama mất cache phần đó */
+    private volatile String warmed;
+    private final java.util.concurrent.atomic.AtomicBoolean warming = new java.util.concurrent.atomic.AtomicBoolean();
     /** Nội dung resources/ai/symptom-guide.md (đọc một lần lúc khởi động). */
     private final String symptomGuide;
     /** Nội dung resources/ai/image-guide.md, chỉ ghép vào prompt khi khách gửi kèm ảnh. */
@@ -159,6 +170,12 @@ public class AiChatService {
         rf.setConnectTimeout(Duration.ofSeconds(3));
         rf.setReadTimeout(Duration.ofSeconds(180)); // CPU, lần đầu: nạp model + đọc prompt + xử lý ảnh (~11 s) có thể quá 90 s
         this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(rf).build();
+        // Làm nóng chạy nền, không ai chờ: đủ cho nạp model (~2 phút) + đọc prompt (~2 phút) trên CPU, RAM Docker chật
+        SimpleClientHttpRequestFactory slow = new SimpleClientHttpRequestFactory();
+        slow.setConnectTimeout(Duration.ofSeconds(3));
+        slow.setReadTimeout(Duration.ofMinutes(10));
+        this.warmHttp = RestClient.builder().baseUrl(baseUrl).requestFactory(slow).build();
+        this.ollamaRoot = baseUrl.replaceFirst("/v1/?$", "");
         this.symptomGuide = resource("ai/symptom-guide.md");
         this.imageGuide = withoutComments(resource("ai/image-guide.md"));
     }
@@ -241,15 +258,39 @@ public class AiChatService {
     }
 
     /** Phần được stream: các câu đã trọn, trừ câu khẳng định đã đặt lịch (câu cuối dở dang đợi event done). */
-    static String streamable(String visible) {
+    static String streamable(String visible, List<PastDoctor> past) {
         StringBuilder out = new StringBuilder();
         int from = 0;
         for (Matcher m = SENTENCE_END.matcher(visible); m.find(); ) {
             String sentence = visible.substring(from, m.start());
-            if (!claimsBooked(sentence)) out.append(sentence);
+            if (!claimsBooked(sentence) && !falseVisit(sentence, past)) out.append(sentence);
             from = m.start();
         }
         return out.toString();
+    }
+
+    /**
+     * Câu nói bác sĩ "đã khám cho bạn" mà không nêu bác sĩ nào trong danh sách bác sĩ từng khám của khách (khách vãng
+     * lai, hoặc bác sĩ khác): model chép câu mẫu trong prompt rồi bịa. Bỏ câu đó, không để khách tin sai.
+     */
+    static boolean falseVisit(String sentence, List<PastDoctor> past) {
+        String s = nameKey(sentence);
+        return s.contains("khám cho bạn") && past.stream().noneMatch(p -> hasWord(s, doctorKey(p.fullName())));
+    }
+
+    /** Bỏ các câu {@link #falseVisit} khỏi câu trả lời đầy đủ (kể cả câu cuối chưa có dấu kết thúc). */
+    static String dropFalseVisits(String text, List<PastDoctor> past) {
+        StringBuilder out = new StringBuilder();
+        int from = 0;
+        Matcher m = SENTENCE_END.matcher(text);
+        while (from < text.length()) {
+            int end = m.find() ? m.start() : text.length();
+            if (end <= from) continue;
+            String sentence = text.substring(from, end);
+            if (!falseVisit(sentence, past)) out.append(sentence);
+            from = end;
+        }
+        return out.toString().strip();
     }
 
     /**
@@ -417,7 +458,7 @@ public class AiChatService {
                 + (nextWeek ? " (tuần sau)" : "");
     }
 
-    /** Lịch trực 7 ngày: mỗi ca một dòng, bác sĩ nhóm theo khoa (B-02). */
+    /** Lịch trực PROMPT_DAYS ngày đầu: mỗi ca một dòng, bác sĩ nhóm theo khoa (B-02). */
     static String scheduleBlock(Context c) {
         LocalDate today = c.now().toLocalDate();
         LocalDate sunday = today.with(DayOfWeek.SUNDAY);
@@ -427,9 +468,9 @@ public class AiChatService {
         }
         c.duty().stream().findFirst().ifPresent(r -> sb.append("Ca gần nhất có bác sĩ tính từ bây giờ: ")
                 .append(r.shiftName()).append(", ").append(dayLabel(r.date(), today)).append(".\n"));
-        sb.append("Lịch trực 7 ngày tới (ca đã kết thúc không ghi):\n");
+        sb.append("Lịch trực %d ngày tới (ca đã kết thúc không ghi):\n".formatted(PROMPT_DAYS));
         List<String> days = new ArrayList<>();
-        for (int i = 0; i < WINDOW_DAYS; i++) {
+        for (int i = 0; i < PROMPT_DAYS; i++) {
             LocalDate date = today.plusDays(i);
             Map<String, Map<String, List<String>>> byShift = new LinkedHashMap<>();
             c.duty().stream().filter(r -> r.date().equals(date)).forEach(r -> byShift
@@ -444,13 +485,11 @@ public class AiChatService {
                             .collect(Collectors.joining("; "))));
             days.add(day.append('\n').toString());
         }
-        // Context của model chỉ 8192 token: lịch dày thì chỉ đưa 3 ngày (bác sĩ đề xuất vẫn tính đủ 7 ngày bằng code)
-        if (days.stream().mapToInt(String::length).sum() > MAX_SCHEDULE_CHARS) {
-            days.subList(0, 3).forEach(sb::append);
-            sb.append("(Ngày xa hơn không ghi ở đây: mời khách xem form đặt lịch hoặc gọi hotline.)\n");
-        } else {
-            days.forEach(sb::append);
-        }
+        // Prompt chỉ đưa PROMPT_DAYS ngày đầu (bớt token mỗi lần đọc lại prompt); ngày xa hơn khách nhắc tới thì lookup()
+        // tra đủ 7 ngày, bác sĩ đề xuất cũng tính đủ 7 ngày bằng code
+        days.forEach(sb::append);
+        sb.append("(Ngày xa hơn không ghi ở đây: dùng phần \"Hệ thống đã tra lịch\" nếu có, không có thì mời khách nêu rõ"
+                + " ngày, xem form đặt lịch hoặc gọi hotline.)\n");
         sb.append(c.patient()
                 ? "Khách đã đăng nhập: không hỏi họ tên, số điện thoại (trong DAT ghi KHONG).\n"
                 : "Khách chưa đăng nhập: đặt lịch cần thêm họ tên và số điện thoại.\n");
@@ -493,29 +532,55 @@ public class AiChatService {
         return null;
     }
 
-    /**
-     * Làm nóng khi backend khởi động: gửi sẵn system prompt để Ollama nạp model và cache prompt. Không có bước này, câu
-     * hỏi đầu tiên trên CPU phải chờ nạp model + đọc ~2.500 token prompt, có thể quá read timeout. Lỗi (Ollama chưa
-     * bật...) chỉ ghi log; chạy trên virtual thread nên không làm chậm khởi động.
-     */
+    /** Khởi động backend thì làm nóng ngay, không đợi lượt kiểm đầu tiên của {@link #keepWarm}. */
     @EventListener(ApplicationReadyEvent.class)
     public void warmUp() {
+        keepWarm();
+    }
+
+    /**
+     * Giữ trợ lý AI "nóng": system prompt đổi (ca vừa kết thúc, sang ngày, sửa lịch / giá / bác sĩ) hoặc Ollama không còn
+     * giữ model (Docker khởi động lại, hết keep-alive) thì gửi lại system prompt. Trên CPU, nạp model mất 1-2 phút và đọc
+     * ~4.000 token prompt mất ~2 phút; làm trước thì khách không phải chờ phần đó. Không có gì đổi thì chỉ một GET
+     * /api/ps. Chạy trên virtual thread: không chiếm luồng lập lịch dùng chung (ping SSE CSKH, hàng đợi). Lỗi (Ollama
+     * chưa bật...) chỉ ghi log, lượt sau thử lại.
+     */
+    @Scheduled(fixedDelay = 120_000, initialDelay = 120_000)
+    public void keepWarm() {
+        if (!warming.compareAndSet(false, true)) return;
         Thread.ofVirtual().name("ai-warmup").start(() -> {
             try {
-                List<SpecialtyOption> specialties = catalog.activeSpecialtyOptions();
-                String system = fullPrompt(specialties, context(null));
+                String system = fullPrompt(catalog.activeSpecialtyOptions(), context(null));
+                if (system.equals(warmed) && loaded()) return;
                 Map<String, Object> req = Map.of("model", model, "max_tokens", 1, "stream", false,
                         "reasoning_effort", "none",
                         "messages", List.of(Map.of("role", "system", "content", system),
                                 Map.of("role", "user", "content", "Xin chào")));
                 long t0 = System.nanoTime();
-                http.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON).body(req).retrieve()
-                        .toBodilessEntity();
-                log.info("Đã làm nóng trợ lý AI ({} s)", (System.nanoTime() - t0) / 1_000_000_000);
+                JsonNode res = warmHttp.post().uri("/chat/completions").contentType(MediaType.APPLICATION_JSON).body(req)
+                        .retrieve().body(JsonNode.class);
+                warmed = system;
+                log.info("Đã làm nóng trợ lý AI ({} token prompt, {} s)",
+                        res == null ? "?" : res.path("usage").path("prompt_tokens").asText("?"),
+                        (System.nanoTime() - t0) / 1_000_000_000);
             } catch (RuntimeException e) {
+                warmed = null;
                 log.info("Bỏ qua làm nóng trợ lý AI: {}", e.getMessage());
+            } finally {
+                warming.set(false);
             }
         });
+    }
+
+    /** Ollama đang giữ model trong RAM (GET /api/ps, API gốc ngoài lớp /v1). */
+    private boolean loaded() {
+        JsonNode ps = http.get().uri(URI.create(ollamaRoot + "/api/ps")).retrieve().body(JsonNode.class);
+        if (ps == null) return false;
+        for (JsonNode m : ps.path("models")) {
+            String name = m.path("name").asText();
+            if (name.equals(model) || name.equals(model + ":latest")) return true;
+        }
+        return false;
     }
 
     public ChatReply chat(List<ChatMessage> messages, String image, String ip, AuthUser me) {
@@ -554,7 +619,7 @@ public class AiChatService {
                                 String data = line.substring(5).trim();
                                 if (data.equals("[DONE]")) break;
                                 sb.append(json.readTree(data).path("choices").path(0).path("delta").path("content").asText(""));
-                                String visible = streamable(visiblePart(sb));
+                                String visible = streamable(visiblePart(sb), turn.context().past());
                                 if (visible.length() > sent) {
                                     onDelta.accept(visible.substring(sent));
                                     sent = visible.length();
@@ -576,6 +641,8 @@ public class AiChatService {
                 "messages", turn.messages(),
                 "temperature", 0.2,
                 "reasoning_effort", "none", // tắt chế độ suy luận: ~5 giây thay vì vài phút trên CPU
+                // Chặn trả lời dài bất thường: CPU sinh ~3-9 token/giây, câu trả lời thường ~130-250 token kể cả thẻ [[...]]
+                "max_tokens", MAX_REPLY_TOKENS,
                 "stream", stream);
     }
 
@@ -588,7 +655,7 @@ public class AiChatService {
         SpecialtyOption specialty = turn.specialties().stream()
                 .filter(s -> s.name().equals(parsed.specialty())).findFirst().orElse(null);
         String dat = datTag(text);
-        String reply = parsed.reply();
+        String reply = dropFalseVisits(parsed.reply(), turn.context().past());
         boolean asking = reply.contains("?");
         // Model còn đang hỏi thì khách chưa chốt: không hiện thẻ xác nhận (B-03)
         BookingDraft booking = specialty == null || asking ? null : draft(dat, specialty, turn.context());
@@ -778,7 +845,7 @@ public class AiChatService {
     static String systemPrompt(List<SpecialtyOption> specialties, String symptomGuide, String clinicInfo) {
         String names = specialties.stream().map(SpecialtyOption::name).collect(Collectors.joining(", "));
         return """
-                Bạn là trợ lý của phòng khám MediSchedule, trả lời bằng tiếng Việt, thân thiện, ngắn gọn (tối đa 6 câu).
+                Bạn là trợ lý của phòng khám MediSchedule, trả lời bằng tiếng Việt, thân thiện, ngắn gọn (tối đa 5 câu ngắn, mỗi câu một ý).
 
                 Nhiệm vụ 1 — khách mô tả triệu chứng:
                 - Chọn MỘT chuyên khoa CHỈ trong danh sách: %s. Dựa vào "Hướng dẫn triệu chứng" bên dưới.
@@ -786,8 +853,8 @@ public class AiChatService {
                 - Câu trả lời gồm: vì sao hợp khoa đó (một câu, không chẩn đoán tên bệnh chắc chắn), nên khám sớm cỡ nào theo
                   "Mức độ khẩn", và dấu hiệu nặng hơn thì cần đi cấp cứu. Nhắc ngắn một bác sĩ của khoa đó và ca gần nhất theo
                   "Lịch trực" (khoa không có ai trực thì nói chưa có lịch trong 7 ngày tới, vẫn đặt theo khoa được hoặc gọi
-                  hotline). Nếu có dòng "Bác sĩ đã khám cho khách" và trong đó có bác sĩ thuộc khoa bạn chọn thì nêu bác sĩ
-                  đó TRƯỚC, kèm "đã khám cho bạn ngày dd/MM/yyyy" và ca trực gần nhất của bác sĩ đó (bác sĩ ghi "chưa có
+                  hotline). CHỈ khi có dòng "Bác sĩ đã khám cho khách" và trong đó có bác sĩ thuộc khoa bạn chọn thì nêu bác sĩ
+                  đó TRƯỚC (không có dòng đó thì KHÔNG nói bác sĩ nào đã khám cho khách), kèm "đã khám cho bạn ngày dd/MM/yyyy" và ca trực gần nhất của bác sĩ đó (bác sĩ ghi "chưa có
                   lịch trực" thì nói vậy và nêu thêm bác sĩ khác của khoa). Câu cuối hỏi khách có muốn đặt lịch không và muốn khám lúc nào.
                 - Chỉ khi triệu chứng quá mơ hồ (theo mục "Khi nào hỏi lại") thì hỏi lại đúng một câu và chưa chọn khoa.
                 Nhiệm vụ 2 — câu hỏi về phòng khám (địa chỉ, giờ, ca khám, giá, bác sĩ): CHỈ dựa vào "Thông tin phòng khám";

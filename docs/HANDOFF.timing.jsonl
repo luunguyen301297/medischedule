@@ -60,3 +60,4 @@
 {"task": "doctor-core", "flow": "Full", "closed": "2026-12-09T01:32:56+07:00", "phases": {"ba": {"wall": 316, "wait": 0}, "design": {"wall": 724, "wait": 0}, "tl-review": {"wall": 31, "wait": 0}, "dev": {"wall": 3453, "wait": 0}, "code-review": {"wall": 19202, "wait": 0}, "qa-plan": {"wall": 145, "wait": 0}, "qa-run": {"wall": 1738, "wait": 0}}}
 {"task": "ai-doctor-booking", "flow": "C", "closed": "2026-12-14T11:31:22+07:00", "phases": {"ba": {"wall": 523, "wait": 0}, "tl-review": {"wall": 60, "wait": 0}, "dev": {"wall": 1116, "wait": 0}, "code-review": {"wall": 432, "wait": 0}, "qa-run": {"wall": 86617, "wait": 0}}}
 {"task": "patient-assistant-page", "flow": "C-nho", "closed": "2026-12-15T14:32:13+07:00", "phases": {"dev": {"wall": 2410, "wait": 0}}}
+{"task": "ai-speedup", "flow": "C-nho", "closed": "2026-12-15T16:04:12+07:00", "phases": {"dev": {"wall": 5332, "wait": 0}}}
