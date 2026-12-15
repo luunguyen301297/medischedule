@@ -4,6 +4,7 @@ import { lazy } from 'react'
 
 export { default as AiChatWidget } from './AiChatWidget'
 export { default as CustomerChatWidget } from './CustomerChatWidget'
+export { default as AiAssistant } from './AiAssistant'
 export { useStaffUnread, useSupportStream } from './admin/useSupportStream'
 export const SupportPage = lazy(() => import('./admin/SupportPage'))
 export const StaffChatWidget = lazy(() => import('./admin/StaffChatWidget'))

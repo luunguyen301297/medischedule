@@ -1,0 +1,103 @@
+/* Trang "Trợ lý y tế" của bệnh nhân (/me/assistant): chat AI toàn trang kiểu Gemini / ChatGPT. Một cột giữa rộng tối
+   đa 760px, ô nhập dính đáy. Chỉ dùng biến --ms-*, không box-shadow. */
+
+.as-page { --as-col: 760px; display: flex; flex-direction: column; min-height: calc(100dvh - 64px); }
+
+/* ---------- Chưa hỏi: lời chào + gợi ý ---------- */
+.as-hero {
+  flex: 1; width: min(var(--as-col), 100%); margin: 0 auto; padding: 8vh 20px 24px; box-sizing: border-box;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.as-hero h1 { margin: 0; font-size: clamp(32px, 5vw, 44px); line-height: 1.15; font-weight: 700; letter-spacing: -0.5px; }
+.as-grad {
+  background: linear-gradient(90deg, var(--ms-primary), var(--ms-side-selected) 60%, var(--ms-primary-hover));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.as-hero > p { margin: 10px 0 28px; font-size: 17px; color: var(--ms-ink-soft); max-width: 560px; }
+.as-suggest { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.as-suggest button {
+  display: flex; align-items: flex-start; gap: 12px; min-height: 76px; padding: 14px 16px; text-align: left;
+  font: inherit; font-size: 15px; color: var(--ms-ink); cursor: pointer;
+  background: var(--ms-surface); border: 1px solid var(--ms-border); border-radius: 16px;
+  transition: border-color .15s, background-color .15s;
+}
+.as-suggest button:hover { border-color: var(--ms-primary); background: var(--ms-primary-soft); }
+.as-suggest button:focus-visible { outline: 2px solid var(--ms-primary); outline-offset: 2px; }
+.as-suggest-icon {
+  flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  background: var(--ms-primary-tint); color: var(--ms-primary); font-size: 17px;
+}
+
+/* ---------- Hội thoại ---------- */
+.as-thread {
+  flex: 1; width: min(var(--as-col), 100%); margin: 0 auto; padding: 16px 20px 24px; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 18px;
+}
+.as-thread-head { display: flex; justify-content: flex-end; }
+.as-thread-head .ant-btn { border-radius: 18px; }
+.as-thread .ai-turn { gap: 0; }
+
+.as-msg { display: flex; gap: 12px; align-items: flex-start; }
+.as-msg.is-mine { justify-content: flex-end; }
+.as-msg.is-mine .as-msg-body { max-width: 80%; display: flex; flex-direction: column; align-items: flex-end; }
+.as-msg.is-mine .as-text { padding: 10px 16px; border-radius: 20px 20px 4px 20px; background: var(--ms-chat-mine); }
+.as-msg.is-error .as-text { outline: 1px solid var(--ms-error); }
+.as-msg.is-ai .as-msg-body { flex: 1; min-width: 0; padding-top: 4px; }
+.as-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.65; color: var(--ms-ink); }
+.as-meta { margin-top: 6px; font-size: 14px; color: var(--ms-ink-soft); }
+.as-ai-avatar {
+  flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ms-primary); color: var(--ms-on-primary); font-size: 17px;
+}
+
+/* Gợi ý bác sĩ, thẻ đặt lịch, cảnh báo: thụt vào thẳng chữ trả lời (34 avatar + 12 khoảng cách) */
+.as-thread .ai-extra { padding-left: 46px; }
+.as-thread .ai-extra:empty { display: none; }
+.as-thread .ai-alert { margin-top: 10px; }
+.as-thread .ai-doctors { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.as-thread .ai-doctors button {
+  height: 100%; padding: 12px 14px; font-size: 14px; border-color: var(--ms-border); border-radius: 12px;
+  transition: border-color .15s, background-color .15s;
+}
+.as-thread .ai-doctors button:not(:disabled):hover { border-color: var(--ms-primary); background: var(--ms-primary-soft); }
+.as-thread .ai-card { margin-top: 10px; padding: 16px; border-radius: 16px; max-width: 520px; }
+.as-thread .ai-photo { max-width: 240px; max-height: 240px; margin: 0 0 6px; border-radius: 16px; }
+
+/* Đang trả lời: ba chấm nhấp nháy */
+.as-typing { display: inline-flex; gap: 5px; padding: 14px 0; }
+.as-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--ms-primary); opacity: .3; animation: as-blink 1.2s infinite; }
+.as-typing i:nth-child(2) { animation-delay: .2s; }
+.as-typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes as-blink { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .as-typing i { animation: none; opacity: .6; } }
+
+/* ---------- Ô nhập dính đáy ---------- */
+.as-dock {
+  position: sticky; bottom: 0; z-index: 5; padding: 0 20px 10px;
+  background: linear-gradient(to bottom, transparent, var(--ms-primary-soft) 24px);
+}
+.as-compose {
+  width: min(var(--as-col), 100%); margin: 0 auto; box-sizing: border-box; overflow: hidden;
+  background: var(--ms-surface); border: 1px solid var(--ms-border); border-radius: 28px;
+  transition: border-color .15s;
+}
+.as-compose:focus-within { border-color: var(--ms-primary); }
+.as-compose .sc-compose { background: none; padding: 8px 8px 8px 10px; align-items: flex-end; }
+.as-compose .sc-compose-input .ant-input { border: 0; background: none; padding: 10px 6px; font-size: 16px; box-shadow: none; }
+.as-compose .ai-attach-btn { border: 0; background: var(--ms-primary-soft); color: var(--ms-primary); }
+.as-compose .ai-attach { background: none; padding: 10px 14px 0; }
+.as-disclaimer { margin: 8px auto 0; text-align: center; font-size: 12.5px; color: var(--ms-ink-soft); }
+
+/* Chừa chỗ bên phải cho cột nút nổi (đặt lịch + CSKH) để ô nhập không bị che */
+@media (max-width: 1100px) { .as-dock { padding-right: 88px; } }
+
+@media (max-width: 576px) {
+  .as-hero { padding-top: 32px; }
+  .as-suggest { grid-template-columns: 1fr; }
+  .as-suggest button { min-height: 56px; }
+  .as-thread { padding: 12px 14px 16px; }
+  .as-msg.is-mine .as-msg-body { max-width: 88%; }
+  .as-ai-avatar { width: 28px; height: 28px; font-size: 14px; }
+  .as-thread .ai-extra { padding-left: 0; }
+  .as-dock { padding: 0 70px 8px 10px; }
+}

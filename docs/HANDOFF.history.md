@@ -2062,3 +2062,40 @@ Trợ lý AI trang chủ tra lịch trực 7 ngày, đề xuất bác sĩ + ca g
 - dev xong (chưa commit). Test unit 73/73 (AiChatService 21, WorkSchedule 12, PatientAppointment 14, Appointment 26); `npm run typecheck` sạch. CHƯA: đo token thật (AI1), `scripts/ai_eval.py`, chạy thật UI/endpoint — Docker không khởi động được. Khác design: PastDoctor kèm tên/khoa; "Triệu chứng" trên thẻ điền từ câu hỏi của khách (sửa được); lịch > 2.500 ký tự thì prompt chỉ ghi 3 ngày.
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C-nho — Trang Trợ lý y tế cho bệnh nhân (`patient-assistant-page`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-15).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 40p | 0p | 40p |
+| **Cộng** | 40p | 0p | 40p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/patient-assistant-page-ba-spec.md |
+| Tech Design | ⬜ | docs/design/patient-assistant-page-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-patient-assistant-page.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/patient-assistant-page-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/patient-assistant-page-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/patient-assistant-page-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+## Delta (C-nhỏ, user duyệt 2026-12-15)
+
+- Bệnh nhân đăng nhập: `/` chuyển sang `/me/assistant` (giữ hash + state), trang "Trợ lý y tế" = chat AI toàn trang (kiểu Gemini/ChatGPT). Bỏ trang chủ đặt lịch cho bệnh nhân.
+- Thanh điều hướng khu bệnh nhân: "Đặt lịch khám" → "Trợ lý y tế".
+- Nút nổi AI → nút Đặt lịch: mở popup BookingWidget (booker = tài khoản). `#dat-lich` và prefill từ thông báo tái khám mở popup này (BOOKING_PATH cũ vẫn chạy).
+- Nút chat CSKH giữ nguyên (đặt ở PatientLayout nên có ở mọi trang /me/*).
+- Khách vãng lai: trang chủ + widget AI không đổi. Không đổi API / schema / quyền.

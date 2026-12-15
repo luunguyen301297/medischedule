@@ -167,11 +167,11 @@ function BookingCard({ draft, patient, symptoms, onDone, onEdit }: {
 }
 
 /**
- * Trợ lý AI nổi ngay trên nút CSKH ở trang chủ: gợi ý chuyên khoa từ triệu chứng. Hội thoại chỉ giữ trong bộ nhớ trang
- * (không lưu server), tải lại trang là mất.
+ * Trạng thái + thao tác một cuộc hội thoại với trợ lý AI, dùng chung khung nổi trang chủ và trang "Trợ lý y tế" của
+ * bệnh nhân. Hội thoại chỉ giữ trong bộ nhớ trang (không lưu server), tải lại trang là mất.
+ * `active`: khung đang mở; chỉ khi đó mới hỏi /me (khách vãng lai không gọi thừa).
  */
-export default function AiChatWidget() {
-  const [open, setOpen] = useState(false)
+export function useAiChat(active: boolean) {
   const [turns, setTurns] = useState<Turn[]>([])
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
@@ -182,10 +182,8 @@ export default function AiChatWidget() {
   /** Đã đồng ý gửi ảnh trong phiên trang này (AC-12) */
   const consented = useRef(false)
   const fileRef = useRef<HTMLInputElement>(null)
-  const bodyRef = useRef<HTMLDivElement>(null)
   const { message, modal } = App.useApp()
-  useExclusivePanel('ai', open, () => setOpen(false))
-  const { data: me } = useQuery({ queryKey: ['me'], queryFn: authApi.me, enabled: open && !!tokenStore.get() })
+  const { data: me } = useQuery({ queryKey: ['me'], queryFn: authApi.me, enabled: active && !!tokenStore.get() })
   const patient = me?.role === 'PATIENT' ? me : undefined
 
   const pickPhoto = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -217,11 +215,6 @@ export default function AiChatWidget() {
       message.error('Không đọc được ảnh, vui lòng chọn ảnh khác')
     }
   }
-
-  useLayoutEffect(() => {
-    const el = bodyRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [open, turns.length, busy, failed, draft])
 
   /** Hỏi qua stream: chữ hiện dần (event delta), gợi ý khoa / cấp cứu tới cùng event done. */
   const ask = async (history: Turn[]) => {
@@ -275,17 +268,187 @@ export default function AiChatWidget() {
     void ask(history)
   }
 
+  /** Cuộc trò chuyện mới (không gọi khi đang trả lời: câu trả lời tới muộn sẽ nối vào hội thoại mới) */
+  const reset = () => {
+    setTurns([])
+    setFailed(null)
+    setPhoto(null)
+  }
+
   const patch = (i: number, change: Partial<Turn>) =>
     setTurns((all) => all.map((t, j) => (j === i ? { ...t, ...change } : t)))
 
+  return {
+    turns, busy, failed, photo, setPhoto, fileRef, patient, pickPhoto, ask, send, reset, patch,
+    shownDraft: completeSentences(draft ?? ''),
+  }
+}
+type AiChat = ReturnType<typeof useAiChat>
+
+type MsgProps = Parameters<typeof MessageBubble>[0]
+/** Tin ở trang Trợ lý y tế, kiểu Gemini / ChatGPT: tin khách là bong bóng bên phải, trả lời của AI là chữ thường kèm biểu tượng. */
+function PageMessage({ mine, body, status, error }: MsgProps) {
+  return (
+    <div className={`as-msg ${mine ? 'is-mine' : 'is-ai'}${error ? ' is-error' : ''}`}>
+      {!mine && <span className="as-ai-avatar" aria-hidden><RobotOutlined /></span>}
+      <div className="as-msg-body">
+        {!mine && <span className="sc-sr-only">{AI_LABEL}: </span>}
+        <div className="as-text">{body}</div>
+        {status && <div className="as-meta">{status}</div>}
+      </div>
+    </div>
+  )
+}
+
+/** Danh sách lượt hỏi đáp (bong bóng, gợi ý bác sĩ, thẻ đặt lịch, trạng thái đang trả lời / lỗi). */
+export function AiTurns({ chat, onBook, page = false }: { chat: AiChat; onBook: () => void; page?: boolean }) {
+  const { turns, busy, failed, shownDraft, patient, send, ask, patch } = chat
+  const Msg = page ? PageMessage : MessageBubble
   /** Triệu chứng điền sẵn vào thẻ: câu hỏi dẫn tới lần gợi ý khoa đầu tiên (khách sửa được trước khi đặt) */
   const symptoms = turns[turns.findIndex((t) => t.specialty) - 1]?.content.slice(0, 500) ?? ''
   /** Chỉ thẻ của câu trả lời mới nhất còn bấm được, tránh đặt nhầm lịch cũ */
-  const shownDraft = completeSentences(draft ?? '')
   const lastReply = turns.reduce((last, t, i) => (t.role === 'assistant' ? i : last), -1)
-
   const pickDoctor = (d: SuggestedDoctor) =>
     send(`Tôi muốn đặt lịch với bác sĩ ${d.fullName}, ca ${d.shiftName} ngày ${dayjs(d.date).format('DD/MM/YYYY')}`)
+
+  return (
+    <>
+      {turns.map((t, i) => (
+        <div key={i} className="ai-turn">
+          {t.image && <img className="ai-photo" src={t.image} alt="Ảnh bạn gửi" />}
+          <Msg
+            mine={t.role === 'user'}
+            first={i === 0 || turns[i - 1].role !== t.role}
+            author={t.role === 'assistant' ? AI_LABEL : undefined}
+            body={t.content}
+            error={!!failed && !busy && i === turns.length - 1 && t.role === 'user'}
+            status={t.specialty ? (
+              <>
+                Gợi ý: <b>{t.specialty}</b> ·{' '}
+                <button type="button" className="sc-link" onClick={onBook}>Đặt lịch khám</button>
+              </>
+            ) : undefined}
+          />
+          <div className="ai-extra">
+            {t.emergency && (
+              <Alert
+                className="ai-alert"
+                type="error"
+                showIcon
+                message="Dấu hiệu cần cấp cứu: hãy gọi 115 hoặc tới cơ sở cấp cứu gần nhất ngay."
+              />
+            )}
+            {!!t.doctors?.length && (
+              <ul className="ai-doctors" aria-label="Bác sĩ đề xuất">
+                {t.doctors.map((d) => (
+                  <li key={d.userId}>
+                    <button type="button" onClick={() => pickDoctor(d)} disabled={busy}>
+                      <b>{d.fullName}</b> · {d.specialtyName}
+                      <span>{d.shiftName} {dayLabel(d.date)} ({hours(d.start, d.end)})</span>
+                      {d.lastVisit && <span>Đã khám cho bạn ngày {dayjs(d.lastVisit).format('DD/MM/YYYY')}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {t.booking && i === lastReply && !t.dismissed && (
+              <BookingCard
+                draft={t.booking}
+                patient={patient}
+                symptoms={symptoms}
+                onDone={(booked) => patch(i, { booked, dismissed: true })}
+                onEdit={() => patch(i, { dismissed: true })}
+              />
+            )}
+            {t.booked && (
+              <Alert
+                className="ai-alert"
+                type="success"
+                showIcon
+                message={<>Đã gửi yêu cầu đặt lịch. Mã lịch: <b>{t.booked.bookingCode}</b></>}
+                description={(
+                  <>
+                    {[t.booked.specialtyName, t.booked.doctorName, t.booked.workShiftName,
+                      dayLabel(t.booked.visitDate)].filter(Boolean).join(' · ')}
+                    {t.booked.startAt && <div>Giờ khám dự kiến: <b>{t.booked.startAt.slice(11, 16)}</b></div>}
+                    <div>
+                      {t.booked.phone
+                        ? <>Phòng khám sẽ gọi số <b>{t.booked.phone}</b> để xác nhận trong 15 phút.</>
+                        : 'Phòng khám sẽ liên hệ với bạn để xác nhận trong 15 phút.'}
+                    </div>
+                  </>
+                )}
+              />
+            )}
+          </div>
+        </div>
+      ))}
+      {shownDraft && <Msg mine={false} author={AI_LABEL} body={shownDraft} status="Đang trả lời…" />}
+      {busy && !shownDraft && (page
+        ? (
+          <div className="as-msg is-ai">
+            <span className="as-ai-avatar" aria-hidden><RobotOutlined /></span>
+            <span className="as-typing" role="status" aria-label="Trợ lý đang trả lời"><i /><i /><i /></span>
+          </div>
+        )
+        : <ChatNotice>Trợ lý đang trả lời…</ChatNotice>)}
+      {failed && !busy && (
+        <ChatNotice>
+          {failed} ·{' '}
+          <button type="button" className="sc-link" onClick={() => void ask(turns)}>Gửi lại</button>
+        </ChatNotice>
+      )}
+    </>
+  )
+}
+
+/** Ô nhập kèm nút gửi ảnh vùng da và ảnh đang chờ gửi. */
+export function AiComposer({ chat, id, placeholder }: { chat: AiChat; id: string; placeholder?: string }) {
+  const { photo, setPhoto, fileRef, pickPhoto, send, busy } = chat
+  return (
+    <>
+      {photo && (
+        <div className="ai-attach">
+          <img src={photo} alt="Ảnh sẽ gửi" />
+          <span>Ảnh sẽ gửi kèm câu hỏi, không được lưu lại</span>
+          <Button type="text" size="small" icon={<CloseOutlined />} onClick={() => setPhoto(null)} aria-label="Bỏ ảnh" />
+        </div>
+      )}
+      <input ref={fileRef} type="file" accept={PHOTO_TYPES.join(',')} hidden onChange={(e) => void pickPhoto(e)} />
+      <Composer
+        id={id}
+        onSend={send}
+        busy={busy}
+        placeholder={photo ? 'Mô tả thêm: vị trí, bị bao lâu, ngứa hay đau…' : placeholder ?? 'Mô tả triệu chứng của bạn…'}
+        before={(
+          <Tooltip title="Gửi ảnh vùng da">
+            <Button
+              shape="circle"
+              size="large"
+              className="ai-attach-btn"
+              icon={<PictureOutlined />}
+              onClick={() => fileRef.current?.click()}
+              disabled={busy}
+              aria-label="Gửi ảnh vùng da"
+            />
+          </Tooltip>
+        )}
+      />
+    </>
+  )
+}
+
+/** Trợ lý AI nổi ngay trên nút CSKH ở trang chủ (khách vãng lai): gợi ý chuyên khoa từ triệu chứng. */
+export default function AiChatWidget() {
+  const [open, setOpen] = useState(false)
+  const chat = useAiChat(open)
+  const bodyRef = useRef<HTMLDivElement>(null)
+  useExclusivePanel('ai', open, () => setOpen(false))
+
+  useLayoutEffect(() => {
+    const el = bodyRef.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [open, chat.turns.length, chat.busy, chat.failed, chat.shownDraft])
 
   const book = () => {
     setOpen(false)
@@ -311,112 +474,9 @@ export default function AiChatWidget() {
               body="Xin chào! Bạn hãy mô tả triệu chứng, tôi sẽ gợi ý chuyên khoa phù hợp để đặt lịch."
             />
             <ChatNotice>AI chỉ gợi ý, không thay cho chẩn đoán của bác sĩ.</ChatNotice>
-            {turns.map((t, i) => (
-              <div key={i} className="ai-turn">
-                {t.image && <img className="ai-photo" src={t.image} alt="Ảnh bạn gửi" />}
-                <MessageBubble
-                  mine={t.role === 'user'}
-                  first={i === 0 || turns[i - 1].role !== t.role}
-                  author={t.role === 'assistant' ? AI_LABEL : undefined}
-                  body={t.content}
-                  error={!!failed && !busy && i === turns.length - 1 && t.role === 'user'}
-                  status={t.specialty ? (
-                    <>
-                      Gợi ý: <b>{t.specialty}</b> ·{' '}
-                      <button type="button" className="sc-link" onClick={book}>Đặt lịch khám</button>
-                    </>
-                  ) : undefined}
-                />
-                {t.emergency && (
-                  <Alert
-                    className="ai-alert"
-                    type="error"
-                    showIcon
-                    message="Dấu hiệu cần cấp cứu: hãy gọi 115 hoặc tới cơ sở cấp cứu gần nhất ngay."
-                  />
-                )}
-                {!!t.doctors?.length && (
-                  <ul className="ai-doctors" aria-label="Bác sĩ đề xuất">
-                    {t.doctors.map((d) => (
-                      <li key={d.userId}>
-                        <button type="button" onClick={() => pickDoctor(d)} disabled={busy}>
-                          <b>{d.fullName}</b> · {d.specialtyName}
-                          <span>{d.shiftName} {dayLabel(d.date)} ({hours(d.start, d.end)})</span>
-                          {d.lastVisit && <span>Đã khám cho bạn ngày {dayjs(d.lastVisit).format('DD/MM/YYYY')}</span>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {t.booking && i === lastReply && !t.dismissed && (
-                  <BookingCard
-                    draft={t.booking}
-                    patient={patient}
-                    symptoms={symptoms}
-                    onDone={(booked) => patch(i, { booked, dismissed: true })}
-                    onEdit={() => patch(i, { dismissed: true })}
-                  />
-                )}
-                {t.booked && (
-                  <Alert
-                    className="ai-alert"
-                    type="success"
-                    showIcon
-                    message={<>Đã gửi yêu cầu đặt lịch. Mã lịch: <b>{t.booked.bookingCode}</b></>}
-                    description={(
-                      <>
-                        {[t.booked.specialtyName, t.booked.doctorName, t.booked.workShiftName,
-                          dayLabel(t.booked.visitDate)].filter(Boolean).join(' · ')}
-                        {t.booked.startAt && <div>Giờ khám dự kiến: <b>{t.booked.startAt.slice(11, 16)}</b></div>}
-                        <div>
-                          {t.booked.phone
-                            ? <>Phòng khám sẽ gọi số <b>{t.booked.phone}</b> để xác nhận trong 15 phút.</>
-                            : 'Phòng khám sẽ liên hệ với bạn để xác nhận trong 15 phút.'}
-                        </div>
-                      </>
-                    )}
-                  />
-                )}
-              </div>
-            ))}
-            {shownDraft && (
-              <MessageBubble mine={false} author={AI_LABEL} body={shownDraft} status="Đang trả lời…" />
-            )}
-            {busy && !shownDraft && <ChatNotice>Trợ lý đang trả lời…</ChatNotice>}
-            {failed && !busy && (
-              <ChatNotice>
-                {failed} ·{' '}
-                <button type="button" className="sc-link" onClick={() => void ask(turns)}>Gửi lại</button>
-              </ChatNotice>
-            )}
+            <AiTurns chat={chat} onBook={book} />
           </div>
-          {photo && (
-            <div className="ai-attach">
-              <img src={photo} alt="Ảnh sẽ gửi" />
-              <span>Ảnh sẽ gửi kèm câu hỏi, không được lưu lại</span>
-              <Button type="text" size="small" icon={<CloseOutlined />} onClick={() => setPhoto(null)} aria-label="Bỏ ảnh" />
-            </div>
-          )}
-          <input ref={fileRef} type="file" accept={PHOTO_TYPES.join(',')} hidden onChange={(e) => void pickPhoto(e)} />
-          <Composer
-            id="ai-chat-input"
-            onSend={send}
-            busy={busy}
-            placeholder={photo ? 'Mô tả thêm: vị trí, bị bao lâu, ngứa hay đau…' : 'Mô tả triệu chứng của bạn…'}
-            before={(
-              <Tooltip title="Gửi ảnh vùng da">
-                <Button
-                  shape="circle"
-                  size="large"
-                  className="ai-attach-btn"
-                  icon={<PictureOutlined />}
-                  onClick={() => fileRef.current?.click()}
-                  disabled={busy}
-                  aria-label="Gửi ảnh vùng da"
-                />
-              </Tooltip>
-            )}
-          />
+          <AiComposer chat={chat} id="ai-chat-input" />
         </section>
       )}
       <div className="sc-fab ai-fab">
