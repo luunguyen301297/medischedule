@@ -339,6 +339,60 @@
   margin: 0 0 8px;
 }
 
+/* ================= Lưới lịch trực cá nhân Bác sĩ (D4) ================= */
+.doc-sched-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(150px, 1fr));
+  gap: 10px;
+}
+.doc-sched-weekday {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ms-ink-soft);
+  text-align: center;
+  padding: 6px 0;
+}
+.doc-sched-cell {
+  border: 1px solid var(--ms-border);
+  border-radius: 10px;
+  padding: 10px;
+  min-height: 132px;
+  background: var(--ms-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.doc-sched-cell.is-today {
+  border-color: var(--ms-primary);
+  background: var(--ms-primary-soft);
+}
+.doc-sched-cell.is-outside {
+  opacity: 0.55;
+}
+.doc-sched-date {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ms-ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.doc-sched-shift {
+  border: 1px solid var(--ms-border);
+  border-inline-start-width: 4px;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: var(--ms-surface);
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.doc-sched-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 @media print {
   body * {
     visibility: hidden;

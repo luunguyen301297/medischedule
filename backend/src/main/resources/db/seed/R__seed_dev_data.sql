@@ -163,6 +163,7 @@ FROM (VALUES
     ('bacsi.demo@medischedule.local', 'bacsi', 'BS. Trần Minh Khoa', 'DOCTOR'),
     ('letan.demo@medischedule.local', 'letan', 'Nguyễn Thu Hà', 'RECEPTIONIST'),
     ('duocsi.demo@medischedule.local', 'duocsi', 'DS. Lê Quang Huy', 'PHARMACIST'),
+    ('xetnghiem.demo@medischedule.local', 'xetnghiem', 'KTV. Đỗ Minh Tuấn', 'LAB_TECH'),
     ('benhnhan.demo@medischedule.local', 'benhnhan', 'Phạm Ngọc Anh', 'PATIENT')
 ) AS v(email, username, full_name, role_code)
 JOIN roles r ON r.code = v.role_code

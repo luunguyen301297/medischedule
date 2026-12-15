@@ -23,7 +23,7 @@ import java.time.OffsetDateTime;
 @NoArgsConstructor
 public class LabOrder {
 
-    public enum Status { ORDERED, DONE, CANCELLED }
+    public enum Status { ORDERED, IN_PROGRESS, DONE, CANCELLED }
 
     /** Khóa chính. */
     @Id
@@ -52,4 +52,10 @@ public class LabOrder {
 
     /** Thời điểm có kết quả. */
     private OffsetDateTime resultAt;
+
+    /** Thời điểm nhân viên xét nghiệm tiếp nhận mẫu. */
+    private OffsetDateTime receivedAt;
+
+    /** users.id của nhân viên xét nghiệm thực hiện. */
+    private Long performedBy;
 }

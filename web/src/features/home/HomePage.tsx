@@ -16,6 +16,7 @@ export default function HomePage() {
   if (me?.role === 'PHARMACIST') return <Navigate to="/admin/pharmacy" replace />
   // CSKH chỉ làm ở trang Chat CSKH
   if (me?.role === 'SUPPORT') return <Navigate to="/admin/support" replace />
+  if (me?.role === 'LAB_TECH') return <Navigate to="/admin/lab" replace />
 
   const logout = () => {
     tokenStore.clear()

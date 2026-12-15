@@ -18,7 +18,7 @@ export interface CreateUserRequest {
 /** staff = mọi vai trò trừ bệnh nhân; patient = chỉ bệnh nhân. */
 export type UserGroup = 'staff' | 'patient'
 
-export const STAFF_ROLES: Role[] = ['DOCTOR', 'RECEPTIONIST', 'PHARMACIST', 'SUPPORT', 'ADMIN']
+export const STAFF_ROLES: Role[] = ['DOCTOR', 'RECEPTIONIST', 'PHARMACIST', 'LAB_TECH', 'SUPPORT', 'ADMIN']
 
 export interface StaffProfile {
   userId: number
@@ -125,6 +125,28 @@ export const documentsApi = {
   remove: (id: number) => http.delete<void>(`/admin/staff-documents/${id}`),
 }
 
+export interface AdminUserActivationResponse {
+  user: UserResponse
+  doctorCode: string | null
+  activationCode: string | null
+  activationExpiresAt: string | null
+}
+
+export interface DoctorRecoveryRow {
+  id: number
+  userId: number
+  fullName: string
+  email: string | null
+  username: string | null
+  doctorCode: string | null
+  loginInput: string
+  reason: string
+  status: 'PENDING' | 'RESOLVED' | 'DISMISSED'
+  handledNote: string | null
+  handledAt: string | null
+  createdAt: string
+}
+
 export const usersApi = {
   list: (p: { group?: UserGroup; role?: Role; q?: string; page: number; size: number }) =>
     http.get<Page<UserResponse>>('/admin/users', { params: p }).then((r) => r.data),
@@ -133,4 +155,16 @@ export const usersApi = {
   changeRole: (id: number, role: Role) => http.patch<UserResponse>(`/admin/users/${id}/role`, { role }).then((r) => r.data),
   setEnabled: (id: number, value: boolean) =>
     http.patch<UserResponse>(`/admin/users/${id}/enabled`, null, { params: { value } }).then((r) => r.data),
+  resetDoctorAuth: (id: number) =>
+    http.post<AdminUserActivationResponse>(`/admin/users/${id}/reset-doctor-auth`).then((r) => r.data),
+  pendingRecoveryCount: () =>
+    http.get<{ count: number }>('/admin/doctor-recovery-requests/pending-count').then((r) => r.data.count),
+  recoveryRequests: (status?: string) =>
+    http
+      .get<DoctorRecoveryRow[]>('/admin/doctor-recovery-requests', { params: status ? { status } : undefined })
+      .then((r) => r.data),
+  resolveRecoveryRequest: (id: number, action: 'RESET' | 'DISMISS', note?: string) =>
+    http
+      .post<AdminUserActivationResponse>(`/admin/doctor-recovery-requests/${id}/resolve`, { action, note })
+      .then((r) => r.data),
 }

@@ -1778,151 +1778,6 @@ V26 đã bỏ cột patient.relation, mỗi tài khoản tối đa 1 hồ sơ (u
 
 ---
 
-### C-nho — Đồng bộ dữ liệu tiếp đón, triệu chứng và sửa lỗi thông báo đặt hộ (`reception-sync-and-fixes`)
-
-**Phase**: `idle` ✅ ĐÓNG (2026-12-06).
-
-Đồng bộ designationFee/symptoms/bookedByUserId từ doctor_request, thêm triệu chứng đặt hộ & vãng lai, sửa toast Invalid Date, đổi nhãn Hủy khám
-
-**Thời gian**:
-
-| Phase | Tổng | Chờ user | Làm việc |
-|---|---|---|---|
-| dev | 5p | 0p | 5p |
-| code-review | 11p | 0p | 11p |
-| qa-run | 5p | 0p | 5p |
-| **Cộng** | 23p | 0p | 23p |
-
-## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
-
-| Artifact | Trạng thái | Đường dẫn |
-|---|---|---|
-| BA Spec | ⬜ | docs/tasks/reception-sync-and-fixes-ba-spec.md |
-| Tech Design | ⬜ | docs/design/reception-sync-and-fixes-tech-design.md (Full / G nhiều hướng fix) |
-| TL Review | ⬜ | docs/reviews/design-review-reception-sync-and-fixes.md (chỉ khi có action item; không thì ghi "inline") |
-| API Spec | ⬜ | docs/api/reception-sync-and-fixes-api-spec.md (khi needs_api_detail) |
-| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
-| UX Spec | ⬜ | docs/design/reception-sync-and-fixes-ux-spec.md (không bắt buộc) |
-| Test cases | ⬜ | docs/tests/reception-sync-and-fixes-test-cases.md |
-
-## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
-
-- dev+review+qa (Solo, C-nhỏ):
-  - Backend: sửa `AppointmentService.createFromDoctorRequest` gán `designationFee` theo khoa bác sĩ (`PriceListService.designationFee`), chép `symptoms` và `bookedByUserId` từ `DoctorRequest`; thêm nhận/lưu `symptoms` (tối đa 500 ký tự) khi nhân viên đặt hộ (`StaffBookingRequest`), tiếp nhận vãng lai (`WalkInRequest`) và trả `symptoms` trong `QueueItem` (`findQueueRows`).
-  - Frontend: thêm ô nhập triệu chứng ở `BookingCreateDialog` và `WalkInDialog`; hiển thị triệu chứng ở `BookingPage`, `TodayCheckInTab`, `ClinicQueueTab`; sửa lỗi toast `Invalid Date` khi đặt lịch hộ không chọn bác sĩ (`startAt == null`); đồng nhất nhãn `"Xin về"` thành `"Hủy khám"` trên 3 màn.
-  - Review độc lập (subagent `code-reviewer`): LGTM (0 Critical/Major), đã áp 2 Nit (bỏ ctor dư `QueueItem`, thêm `.booking-symptoms` giới hạn độ rộng cột & đồng nhất tiêu đề Modal hủy lượt khám).
-  - QA: `npm --prefix web run typecheck` sạch; 6 lớp JUnit Unit + Integration (`ReceptionDeskServiceTest`, `DoctorRequestServiceTest`, `AppointmentServiceTest`, `ReceptionDeskIntegrationTest`, `AppointmentIntegrationTest`, `DoctorRequestIntegrationTest`) xanh 100% trên `qa_reception_sync_and_fixes` (đã drop DB tạm); chạy thật Backend `:8085` + Frontend `:5175` + kiểm thử API/Chrome đạt.
-
-## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
-
----
-
-### C — Lễ tân đổi lịch hẹn hộ khách (`reception-reschedule`)
-
-**Phase**: `idle` ✅ ĐÓNG (2026-12-06).
-
-Lễ tân đổi lịch hẹn hộ khách: API reschedule + BookingRescheduleDialog ở Lịch hẹn và Tiếp đón
-
-**Thời gian**:
-
-| Phase | Tổng | Chờ user | Làm việc |
-|---|---|---|---|
-| ba | 0p | 0p | 0p |
-| dev | 7p | 0p | 7p |
-| code-review | 4p | 0p | 4p |
-| qa-run | 33p | 0p | 33p |
-| **Cộng** | 45p | 0p | 45p |
-
-## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
-
-| Artifact | Trạng thái | Đường dẫn |
-|---|---|---|
-| BA Spec | ⬜ | docs/tasks/reception-reschedule-ba-spec.md |
-| Tech Design | ⬜ | docs/design/reception-reschedule-tech-design.md (Full / G nhiều hướng fix) |
-| TL Review | ⬜ | docs/reviews/design-review-reception-reschedule.md (chỉ khi có action item; không thì ghi "inline") |
-| API Spec | ⬜ | docs/api/reception-reschedule-api-spec.md (khi needs_api_detail) |
-| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
-| UX Spec | ⬜ | docs/design/reception-reschedule-ux-spec.md (không bắt buộc) |
-| Test cases | ⬜ | docs/tests/reception-reschedule-test-cases.md |
-
-## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
-
-- dev+review+qa (Solo, Flow C): spec `docs/tasks/modify-reception-reschedule.md` (TL inline). BE `POST /api/reception/appointments/{id}/reschedule` (`rescheduleByStaff`, không chặn mốc 2h/trần 2 lần, giữ trần 2 cho DB CHECK; `assignSchedule` bỏ qua kiểm ca đầy khi đổi giờ trong chính ca). FE `BookingRescheduleDialog` + nút Đổi lịch ở `/admin/bookings` và Tab Tiếp đón. Review vòng 1: 1 Major (option bác sĩ không trực + nút xác nhận) đã sửa; vòng 2 LGTM. QA: typecheck sạch; 6 lớp Unit + Integration xanh trên `qa_reception_reschedule` (đã drop).
-
-## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
-
----
-
-### C — Thông báo in-app cho bệnh nhân khi Lễ tân xử lý lịch hẹn và yêu cầu bác sĩ (`reception-notifications`)
-
-**Phase**: `idle` ✅ ĐÓNG (2026-12-07).
-
-Thông báo In-App cho bệnh nhân khi Lễ tân xử lý lịch hẹn và yêu cầu bác sĩ (V40 + 5 loại Notification + NotificationBell)
-
-**Thời gian**:
-
-| Phase | Tổng | Chờ user | Làm việc |
-|---|---|---|---|
-| ba | 0p | 0p | 0p |
-| dev | 8p | 0p | 8p |
-| code-review | 6p | 0p | 6p |
-| qa-run | 1p | 0p | 1p |
-| **Cộng** | 16p | 0p | 16p |
-
-## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
-
-| Artifact | Trạng thái | Đường dẫn |
-|---|---|---|
-| BA Spec | ⬜ | docs/tasks/reception-notifications-ba-spec.md |
-| Tech Design | ⬜ | docs/design/reception-notifications-tech-design.md (Full / G nhiều hướng fix) |
-| TL Review | ⬜ | docs/reviews/design-review-reception-notifications.md (chỉ khi có action item; không thì ghi "inline") |
-| API Spec | ⬜ | docs/api/reception-notifications-api-spec.md (khi needs_api_detail) |
-| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
-| UX Spec | ⬜ | docs/design/reception-notifications-ux-spec.md (không bắt buộc) |
-| Test cases | ⬜ | docs/tests/reception-notifications-test-cases.md |
-
-## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
-
-- dev+review+qa (Solo, Flow C): spec `docs/tasks/modify-reception-notifications.md` (TL inline). Migration `V40__notification_reception_types.sql` nới cột `notification.type` (`VARCHAR(30)`) và `ck_notification_type` thêm 5 loại thông báo Lễ tân. BE `PatientService.ownerUserIdOf`, `AppointmentService` (`cancel`, `rescheduleByStaff`, `reassignDoctor`) và `DoctorRequestService` (`scheduleByStaff`, `rejectByStaff`) gửi `IN_APP` cho chủ hồ sơ & người đặt (khử trùng bằng `LinkedHashSet`). FE `NotificationBell.tsx` thêm nút `Xem lịch hẹn` / `Đặt lịch mới`. Review vòng 1: 2 Major trong test mới + 3 Nit đã sửa; vòng 2 LGTM. QA: `npm --prefix web run typecheck` sạch; 7 lớp Unit + Integration (`ReceptionDeskServiceTest`, `DoctorRequestServiceTest`, `NotificationServiceTest`, `AppointmentServiceTest`, `ReceptionDeskIntegrationTest`, `AppointmentIntegrationTest`, `FollowUpReminderIntegrationTest`) xanh 100% trên `qa_reception_notifications` (đã drop).
-
-## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
-
----
-
-### C — Menu Ho so benh nhan cho Le tan, In phieu STT tiep don va tu lam moi hang doi (`reception-patient-lookup-and-print`)
-
-**Phase**: `idle` ✅ ĐÓNG (2026-12-07).
-
-Hoan thanh menu Ho so benh nhan (/admin/reception-patients), API tim kiem/tao/lich su benh nhan, in phieu STT tiep don va tu dong lam moi hang doi 15s.
-
-**Thời gian**:
-
-| Phase | Tổng | Chờ user | Làm việc |
-|---|---|---|---|
-| ba | 0p | 0p | 0p |
-| dev | 4p | 0p | 4p |
-| code-review | 7p | 0p | 7p |
-| qa-run | 2p | 0p | 2p |
-| **Cộng** | 14p | 0p | 14p |
-
-## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
-
-| Artifact | Trạng thái | Đường dẫn |
-|---|---|---|
-| BA Spec | ⬜ | docs/tasks/reception-patient-lookup-and-print-ba-spec.md |
-| Tech Design | ⬜ | docs/design/reception-patient-lookup-and-print-tech-design.md (Full / G nhiều hướng fix) |
-| TL Review | ⬜ | docs/reviews/design-review-reception-patient-lookup-and-print.md (chỉ khi có action item; không thì ghi "inline") |
-| API Spec | ⬜ | docs/api/reception-patient-lookup-and-print-api-spec.md (khi needs_api_detail) |
-| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
-| UX Spec | ⬜ | docs/design/reception-patient-lookup-and-print-ux-spec.md (không bắt buộc) |
-| Test cases | ⬜ | docs/tests/reception-patient-lookup-and-print-test-cases.md |
-
-## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
-
-## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
-
----
-
 ### C-nho — Trợ lý AI: thông báo lỗi theo nguyên nhân, base-url theo OLLAMA_PORT (`ai-chat-errors`)
 
 **Phase**: `idle` ✅ ĐÓNG (2026-12-08).
@@ -1945,40 +1800,6 @@ Hoan thanh menu Ho so benh nhan (/admin/reception-patients), API tim kiem/tao/li
 | DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
 | UX Spec | ⬜ | docs/design/ai-chat-errors-ux-spec.md (không bắt buộc) |
 | Test cases | ⬜ | docs/tests/ai-chat-errors-test-cases.md |
-
-## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
-
-## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
-
----
-
-### C — Dashboard chinh sua / doi STT thu cong cho Le tan (`reception-queue-reorder`)
-
-**Phase**: `idle` ✅ ĐÓNG (2026-12-08).
-
-Them tab Dieu phoi STT cho Le tan (KPI dashboard, Len/Xuong/Uu tien/Doi STT Insert-Shift), V41 QUEUE_REORDERED, /api/notifications va chuong thong bao Bac si. 32/32 JUnit pass, typecheck sach.
-
-**Thời gian**:
-
-| Phase | Tổng | Chờ user | Làm việc |
-|---|---|---|---|
-| ba | 16p | 0p | 16p |
-| tl-review | 0p | 0p | 0p |
-| dev | 4p | 0p | 4p |
-| qa-run | 6p | 0p | 6p |
-| **Cộng** | 27p | 0p | 27p |
-
-## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
-
-| Artifact | Trạng thái | Đường dẫn |
-|---|---|---|
-| BA Spec | ✅ | docs/tasks/reception-queue-reorder-ba-spec.md |
-| Tech Design | ⬜ | docs/design/reception-queue-reorder-tech-design.md (Full / G nhiều hướng fix) |
-| TL Review | ⬜ | docs/reviews/design-review-reception-queue-reorder.md (chỉ khi có action item; không thì ghi "inline") |
-| API Spec | ⬜ | docs/api/reception-queue-reorder-api-spec.md (khi needs_api_detail) |
-| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
-| UX Spec | ⬜ | docs/design/reception-queue-reorder-ux-spec.md (không bắt buộc) |
-| Test cases | ⬜ | docs/tests/reception-queue-reorder-test-cases.md |
 
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
@@ -2023,122 +1844,99 @@ Hoàn tất Lô 1 khu Bác sĩ (D3 Hàng đợi + SSE màn hình gọi số, D1 
 
 ---
 
-### C — Trợ lý AI: bác sĩ trực, gợi ý bác sĩ, đặt lịch qua chat (`ai-doctor-booking`)
+### Full — Khu Bác sĩ Lô 2: Đăng nhập 2FA TOTP (D0-A), Kích hoạt tài khoản bác sĩ (D0-B), Lịch trực & đổi ca/báo bận (D4) (`doctor-auth-schedule`)
 
 **Phase**: `idle` ✅ ĐÓNG (2026-12-14).
 
-Trợ lý AI trang chủ tra lịch trực 7 ngày, đề xuất bác sĩ + ca gần nhất (ưu tiên bác sĩ từng khám cho bệnh nhân), đặt lịch qua thẻ xác nhận dùng API form trang chủ; server chốt câu đặt lịch, cache prompt (13–58 s/câu), hiện theo câu + chia đoạn. QA: ai_eval 34/34, 109 unit/IT xanh; chấp nhận Minor B-18 và giới hạn tra sẵn ngày/ca. Seed phân ca V44.
-
 **Thời gian**:
 
 | Phase | Tổng | Chờ user | Làm việc |
 |---|---|---|---|
-| ba | 8p | 0p | 8p |
-| tl-review | 1p | 0p | 1p |
-| dev | 18p | 0p | 18p |
-| code-review | 7p | 0p | 7p |
-| qa-run | 24g03 | 0p | 24g03 |
-| **Cộng** | 24g39 | 0p | 24g39 |
+| ba | 5p | 0p | 5p |
+| design | 2p | 0p | 2p |
+| tl-review | 0p | 0p | 0p |
+| dev | 20p | 0p | 20p |
+| code-review | 6g20 | 0p | 6g20 |
+| qa-plan | 0p | 0p | 0p |
+| qa-run | 10p | 0p | 10p |
+| **Cộng** | 6g58 | 0p | 6g58 |
 
 ## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
 
 | Artifact | Trạng thái | Đường dẫn |
 |---|---|---|
-| BA Spec | ✅ | docs/tasks/ai-doctor-booking-ba-spec.md |
-| Tech Design | ⬜ | docs/design/ai-doctor-booking-tech-design.md (Full / G nhiều hướng fix) |
-| TL Review | ✅ | docs/reviews/design-review-ai-doctor-booking.md (chỉ khi có action item; không thì ghi "inline") |
-| API Spec | ⬜ | docs/api/ai-doctor-booking-api-spec.md (khi needs_api_detail) |
-| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
-| UX Spec | ⬜ | docs/design/ai-doctor-booking-ux-spec.md (không bắt buộc) |
-| Test cases | ⬜ | docs/tests/ai-doctor-booking-test-cases.md |
+| BA Spec | ⬜ | docs/tasks/doctor-auth-schedule-ba-spec.md |
+| Tech Design | ⬜ | docs/design/doctor-auth-schedule-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-doctor-auth-schedule.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/doctor-auth-schedule-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/doctor-auth-schedule-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/doctor-auth-schedule-test-cases.md |
 
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
-- vòng cuối 2 (chưa commit): sửa câu "không có bác sĩ trực" sai khi model ghi ô bác sĩ "A hoặc B" → đặt theo khoa. Test 109/109, typecheck sạch.
-- vòng cuối (chưa commit): B-19 (câu note mới), khớp tên bác sĩ nguyên từ, ts./ths. trong claimsBooked. Test 106/106, typecheck sạch.
-- qa-run vòng 3 (chưa commit): B-13..B-17. Test 104/104, typecheck sạch. Model thật (chat() mới + Ollama, dữ liệu DB dev, giờ giả 14/12 10:00): B-13 không còn báo đã đặt, nói đúng sáng mai không có bác sĩ CXK; B-15, B-14 đúng; B-16 có thẻ 3/3. Nguyên nhân B-16: model ghi ô bác sĩ "Không chỉ định" → server coi là tên bác sĩ; thiếu ô SĐT cũng bị loại. B-17 (ảnh) chưa đo.
-- qa-run vòng 2 (chưa commit): B-11, B-12, B-07, B-08. Test 100/100 (gồm AiChatIntegrationTest trên qa_ai_doctor_booking), typecheck sạch. B-11: trước = mỗi câu cached 0, đọc lại ~4.300 token (~100–140 s); nguyên nhân = dòng "Bây giờ HH:mm" đầu khối lịch đổi mỗi phút (đo: đổi 1 phút → cached 0, 79 s; y hệt → cached 4120, 0,4 s). Sau (gọi thẳng Ollama, cùng bố cục code mới): cached 4205, sinh trọn câu 38,4 / 13,4 / 26,4 s. Còn đọc lại cả prompt (~115 s) khi: sau khởi động (warm-up), ca kết thúc, admin sửa lịch/giá, sang ngày.
-- qa-run: sửa B-01..B-10 (chưa commit). Unit 89/89, typecheck sạch; prompt ảnh + 10 tin = 5.683 token (dữ liệu dựng theo 9 bác sĩ). CHƯA chạy lại trên model thật / ai_eval; backend :8085 cần khởi động lại mới nạp bản sửa.
-- code-review: theo yêu cầu phiên task, thêm `V43__seed_doctor_work_assignments.sql` (mock phân ca 14 ngày, ngoài phạm vi ban đầu). Đã chạy thử trong BEGIN/ROLLBACK trên DB dev (171 dòng, 9 bác sĩ); CHƯA áp qua Flyway, chưa chạy test tích hợp.
-- dev xong (chưa commit). Test unit 73/73 (AiChatService 21, WorkSchedule 12, PatientAppointment 14, Appointment 26); `npm run typecheck` sạch. CHƯA: đo token thật (AI1), `scripts/ai_eval.py`, chạy thật UI/endpoint — Docker không khởi động được. Khác design: PastDoctor kèm tên/khoa; "Triệu chứng" trên thẻ điền từ câu hỏi của khách (sửa được); lịch > 2.500 ký tự thì prompt chỉ ghi 3 ngày.
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
 
 ---
 
-### C-nho — Trang Trợ lý y tế cho bệnh nhân (`patient-assistant-page`)
+### Full — Khu Bác sĩ Lô 3: Giám sát bệnh nhân mạn tính (D6) & Thu nhập, hoa hồng, thưởng (D7) (`doctor-chronic-commission`)
 
-**Phase**: `idle` ✅ ĐÓNG (2026-12-15).
+**Phase**: `idle` ✅ ĐÓNG (2026-12-14).
 
 **Thời gian**:
 
 | Phase | Tổng | Chờ user | Làm việc |
 |---|---|---|---|
-| dev | 40p | 0p | 40p |
-| **Cộng** | 40p | 0p | 40p |
+| ba | 3p | 0p | 3p |
+| design | 0p | 0p | 0p |
+| tl-review | 0p | 0p | 0p |
+| dev | 4p | 0p | 4p |
+| **Cộng** | 8p | 0p | 8p |
 
 ## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
 
 | Artifact | Trạng thái | Đường dẫn |
 |---|---|---|
-| BA Spec | ⬜ | docs/tasks/patient-assistant-page-ba-spec.md |
-| Tech Design | ⬜ | docs/design/patient-assistant-page-tech-design.md (Full / G nhiều hướng fix) |
-| TL Review | ⬜ | docs/reviews/design-review-patient-assistant-page.md (chỉ khi có action item; không thì ghi "inline") |
-| API Spec | ⬜ | docs/api/patient-assistant-page-api-spec.md (khi needs_api_detail) |
-| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
-| UX Spec | ⬜ | docs/design/patient-assistant-page-ux-spec.md (không bắt buộc) |
-| Test cases | ⬜ | docs/tests/patient-assistant-page-test-cases.md |
+| BA Spec | ⬜ | docs/tasks/doctor-chronic-commission-ba-spec.md |
+| Tech Design | ⬜ | docs/design/doctor-chronic-commission-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-doctor-chronic-commission.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/doctor-chronic-commission-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/doctor-chronic-commission-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/doctor-chronic-commission-test-cases.md |
 
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
-
-## Delta (C-nhỏ, user duyệt 2026-12-15)
-
-- Bệnh nhân đăng nhập: `/` chuyển sang `/me/assistant` (giữ hash + state), trang "Trợ lý y tế" = chat AI toàn trang (kiểu Gemini/ChatGPT). Bỏ trang chủ đặt lịch cho bệnh nhân.
-- Thanh điều hướng khu bệnh nhân: "Đặt lịch khám" → "Trợ lý y tế".
-- Nút nổi AI → nút Đặt lịch: mở popup BookingWidget (booker = tài khoản). `#dat-lich` và prefill từ thông báo tái khám mở popup này (BOOKING_PATH cũ vẫn chạy).
-- Nút chat CSKH giữ nguyên (đặt ở PatientLayout nên có ở mọi trang /me/*).
-- Khách vãng lai: trang chủ + widget AI không đổi. Không đổi API / schema / quyền.
 
 ---
 
-### C-nho — Tăng tốc trả lời trợ lý AI (warm-up, max_tokens, num_thread) (`ai-speedup`)
+### Full — Phân hệ Nhân viên xét nghiệm: tiếp nhận chỉ định từ Bác sĩ và trả kết quả xét nghiệm (`lab-technician`)
 
-**Phase**: `idle` ✅ ĐÓNG (2026-12-15).
+**Phase**: `idle` ✅ ĐÓNG (2026-12-14).
 
 **Thời gian**:
 
 | Phase | Tổng | Chờ user | Làm việc |
 |---|---|---|---|
-| dev | 1g28 | 0p | 1g28 |
-| **Cộng** | 1g28 | 0p | 1g28 |
+| ba | 0p | 0p | 0p |
+| design | 0p | 0p | 0p |
+| tl-review | 0p | 0p | 0p |
+| dev | 5p | 0p | 5p |
+| **Cộng** | 6p | 0p | 6p |
 
 ## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
 
 | Artifact | Trạng thái | Đường dẫn |
 |---|---|---|
-| BA Spec | ⬜ | docs/tasks/ai-speedup-ba-spec.md |
-| Tech Design | ⬜ | docs/design/ai-speedup-tech-design.md (Full / G nhiều hướng fix) |
-| TL Review | ⬜ | docs/reviews/design-review-ai-speedup.md (chỉ khi có action item; không thì ghi "inline") |
-| API Spec | ⬜ | docs/api/ai-speedup-api-spec.md (khi needs_api_detail) |
-| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
-| UX Spec | ⬜ | docs/design/ai-speedup-ux-spec.md (không bắt buộc) |
-| Test cases | ⬜ | docs/tests/ai-speedup-test-cases.md |
+| BA Spec | ⬜ | docs/tasks/lab-technician-ba-spec.md |
+| Tech Design | ⬜ | docs/design/lab-technician-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-lab-technician.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/lab-technician-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/lab-technician-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/lab-technician-test-cases.md |
 
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
-
-## Delta (C-nhỏ, user duyệt mục 1, 2, 4 rồi 3 — 2026-12-15)
-
-Đo trên máy (i7-13700H, 16 GB, Ollama Docker CPU, VM Docker 7,5 GB, swap 1,3 GB):
-- Prompt 4.655 token; đọc ~38-53 tok/s → mất cache = ~2 phút; nạp model sau khi Docker khởi động lại 136 s.
-- Khi nóng: cache dùng lại ~4.470 token, chỉ đọc 120-330 token (5-15 s); sinh chữ 135 token TB @ 5,6 tok/s ≈ 24 s → phần chính.
-- Tốc độ sinh không phụ thuộc độ dài prompt (647 tok: 5,8; 3.047 tok: 5,2 tok/s).
-- ai_eval bản cũ: 34/34, 1062 s (31 s/câu).
-
-Làm:
-1. Làm nóng định kỳ 2 phút (`keepWarm`): prompt đổi hoặc Ollama không giữ model (GET /api/ps) thì gửi lại system prompt; virtual thread, read timeout 10 phút, log số token prompt.
-2. `max_tokens` 400 + dặn "tối đa 5 câu ngắn".
-3. Lịch trực trong prompt luôn 3 ngày (`PROMPT_DAYS`), ngày 4-7 dựa vào lookup(); tra lịch / đề xuất vẫn 7 ngày.
-4. num_thread: đo 6/8/12/14 luồng — mặc định đã tốt nhất (12-14 luồng chậm gấp 3) → không đổi.

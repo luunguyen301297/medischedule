@@ -36,6 +36,9 @@ import vn.medischedule.booking.service.DoctorRequestService;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
 import vn.medischedule.patient.service.PatientService;
+import vn.medischedule.schedule.dto.DoctorScheduleDtos.HandleUnavailableRequest;
+import vn.medischedule.schedule.dto.DoctorScheduleDtos.ShiftRequestItem;
+import vn.medischedule.schedule.service.DoctorScheduleService;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -53,6 +56,7 @@ public class ReceptionAppointmentController {
     private final AppointmentService service;
     private final DoctorRequestService doctorRequests;
     private final PatientService patients;
+    private final DoctorScheduleService doctorSchedule;
 
     @GetMapping("/appointments")
     public Page<AppointmentRow> list(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -195,5 +199,35 @@ public class ReceptionAppointmentController {
                                                      @PathVariable Long id,
                                                      @Valid @RequestBody RejectDoctorRequest req) {
         return doctorRequests.rejectByStaff(me.id(), id, req);
+    }
+
+    // ---------- Điều phối khi Bác sĩ báo bận đột xuất (R3 — D4) ----------
+
+    @GetMapping("/shift-alerts/pending-count")
+    public Map<String, Long> pendingShiftAlertsCount() {
+        return Map.of("count", doctorSchedule.pendingUnavailableCount());
+    }
+
+    @GetMapping("/shift-alerts")
+    public List<ShiftRequestItem> listShiftAlerts(@RequestParam(required = false) String status) {
+        return doctorSchedule.listUnavailableAlerts(status);
+    }
+
+    @GetMapping("/shift-alerts/{id}/appointments")
+    public List<AppointmentRow> listShiftAlertAppointments(@PathVariable Long id) {
+        ShiftRequestItem alert = doctorSchedule.getUnavailableAlert(id);
+        return service.listAffectedForShift(alert.doctorStaffId(), alert.workDate(), alert.workShiftId());
+    }
+
+    @PostMapping("/appointments/{id}/reassign-booked")
+    public AppointmentRow reassignBookedOrCheckedIn(@PathVariable Long id, @Valid @RequestBody ReassignRequest req) {
+        return service.reassignForUnavailableShift(id, req);
+    }
+
+    @PostMapping("/shift-alerts/{id}/handle")
+    public ShiftRequestItem handleShiftAlert(@AuthenticationPrincipal AuthUser me,
+                                             @PathVariable Long id,
+                                             @Valid @RequestBody(required = false) HandleUnavailableRequest req) {
+        return doctorSchedule.markUnavailableHandled(me.id(), id, req);
     }
 }

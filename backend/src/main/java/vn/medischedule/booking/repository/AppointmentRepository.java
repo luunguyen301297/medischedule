@@ -560,4 +560,87 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         int getDoneCount();
         int getActiveTotal();
     }
+
+    interface ShiftAppointmentBucketView {
+        String getVisitDate();
+        Long getWorkShiftId();
+        int getActiveCount();
+    }
+
+    @Query(value = """
+            SELECT to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate",
+                   a.work_shift_id AS "workShiftId",
+                   COUNT(*) AS "activeCount"
+            FROM appointment a
+            WHERE a.doctor_id = :doctorStaffId
+              AND a.visit_date BETWEEN :from AND :to
+              AND a.work_shift_id IS NOT NULL
+              AND a.status IN ('BOOKED', 'CHECKED_IN', 'IN_PROGRESS')
+            GROUP BY a.visit_date, a.work_shift_id
+            """, nativeQuery = true)
+    List<ShiftAppointmentBucketView> countActiveByDoctorAndRange(@Param("doctorStaffId") Long doctorStaffId,
+                                                                 @Param("from") LocalDate from,
+                                                                 @Param("to") LocalDate to);
+
+    @Query(value = """
+            SELECT COUNT(*)
+            FROM appointment a
+            WHERE a.doctor_id = :doctorStaffId
+              AND a.visit_date = :date
+              AND a.work_shift_id = :workShiftId
+              AND a.status IN ('BOOKED', 'CHECKED_IN', 'IN_PROGRESS')
+            """, nativeQuery = true)
+    int countActiveByDoctorAndShift(@Param("doctorStaffId") Long doctorStaffId,
+                                    @Param("date") LocalDate date,
+                                    @Param("workShiftId") Long workShiftId);
+
+    @Query(value = ROW_SELECT + ROW_FROM + """
+            WHERE a.doctor_id = :doctorStaffId
+              AND a.visit_date = :date
+              AND a.work_shift_id = :workShiftId
+              AND a.status IN ('BOOKED', 'CHECKED_IN', 'IN_PROGRESS')
+            ORDER BY CASE a.status WHEN 'IN_PROGRESS' THEN 0 WHEN 'CHECKED_IN' THEN 1 ELSE 2 END,
+                     a.start_at NULLS LAST, a.queue_number NULLS LAST, a.id
+            """, nativeQuery = true)
+    List<AppointmentRowView> findAffectedByDoctorAndShift(@Param("doctorStaffId") Long doctorStaffId,
+                                                          @Param("date") LocalDate date,
+                                                          @Param("workShiftId") Long workShiftId);
+
+    interface CompletedVisitIncomeView {
+        Long getAppointmentId();
+        String getBookingCode();
+        String getVisitDate();
+        String getPatientName();
+        String getSpecialtyName();
+        Boolean getDesignated();
+        BigDecimal getDesignationFee();
+        BigDecimal getConsultFee();
+    }
+
+    @Query(value = """
+            SELECT a.id AS "appointmentId",
+                   a.booking_code AS "bookingCode",
+                   to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate",
+                   COALESCE(p.full_name, a.patient_name) AS "patientName",
+                   COALESCE(sp.name, asp.name) AS "specialtyName",
+                   a.is_designated AS "designated",
+                   a.designation_fee AS "designationFee",
+                   COALESCE((SELECT s.price FROM service s
+                             WHERE s.type = 'CONSULT' AND s.active = TRUE
+                               AND s.specialty_id = COALESCE(sp.id, asp.id)
+                             ORDER BY s.id LIMIT 1), 0) AS "consultFee"
+            FROM appointment a
+            LEFT JOIN patient p ON p.id = a.patient_id
+            LEFT JOIN shift sh ON sh.id = a.shift_id
+            LEFT JOIN room r ON r.id = sh.room_id
+            LEFT JOIN specialty sp ON sp.id = r.specialty_id
+            LEFT JOIN specialty asp ON asp.id = a.specialty_id
+            WHERE a.doctor_id = :doctorStaffId
+              AND a.status = 'DONE'
+              AND a.visit_date BETWEEN :monthStart AND :monthEnd
+            ORDER BY a.visit_date DESC, a.id DESC
+            """, nativeQuery = true)
+    List<CompletedVisitIncomeView> findCompletedVisitsForIncome(@Param("doctorStaffId") Long doctorStaffId,
+                                                                @Param("monthStart") LocalDate monthStart,
+                                                                @Param("monthEnd") LocalDate monthEnd);
 }

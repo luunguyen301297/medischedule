@@ -18,18 +18,27 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import vn.medischedule.auth.domain.User;
+import vn.medischedule.auth.dto.AuthDtos.AdminUserActivationResponse;
 import vn.medischedule.auth.dto.AuthDtos.ChangeRoleRequest;
 import vn.medischedule.auth.dto.AuthDtos.CreateUserRequest;
+import vn.medischedule.auth.dto.AuthDtos.DoctorRecoveryRow;
+import vn.medischedule.auth.dto.AuthDtos.ResolveDoctorRecoveryRequest;
 import vn.medischedule.auth.dto.AuthDtos.UpdateUserRequest;
 import vn.medischedule.auth.dto.AuthDtos.UserResponse;
 import vn.medischedule.auth.repository.UserRepository;
+import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.auth.service.AuthService;
+import vn.medischedule.auth.service.DoctorAuthService;
 import vn.medischedule.common.exception.ApiException;
+
+import java.util.List;
+import java.util.Map;
 
 /** Quản lý tài khoản, chỉ ADMIN (chặn cả ở SecurityConfig: /api/admin/**). */
 @RestController
-@RequestMapping("/api/admin/users")
+@RequestMapping("/api/admin")
 @PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 public class AdminUserController {
@@ -38,9 +47,10 @@ public class AdminUserController {
 
     private final UserRepository users;
     private final AuthService authService;
+    private final DoctorAuthService doctorAuth;
 
     /** group: "staff" = mọi vai trò trừ PATIENT, "patient" = chỉ PATIENT; bỏ trống = tất cả. */
-    @GetMapping
+    @GetMapping("/users")
     public Page<UserResponse> list(@RequestParam(required = false) String role,
                                    @RequestParam(required = false) String group,
                                    @RequestParam(required = false) String q,
@@ -55,18 +65,20 @@ public class AdminUserController {
         return users.search(roleCode, notRole, keyword, pageable).map(UserResponse::of);
     }
 
-    @PostMapping
+    @PostMapping("/users")
     @ResponseStatus(HttpStatus.CREATED)
-    public UserResponse create(@Valid @RequestBody CreateUserRequest req) {
-        return UserResponse.of(authService.createUser(req.email(), req.username(), req.password(), req.fullName(), req.phone(), req.role()));
+    @Transactional
+    public UserResponse create(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody CreateUserRequest req) {
+        User created = authService.createUser(req.email(), req.username(), req.password(), req.fullName(), req.phone(), req.role());
+        return doctorAuth.issueInitialActivationIfDoctor(created, me == null ? null : me.id());
     }
 
-    @PutMapping("/{id}")
+    @PutMapping("/users/{id}")
     public UserResponse update(@PathVariable Long id, @Valid @RequestBody UpdateUserRequest req) {
         return UserResponse.of(authService.updateUser(id, req));
     }
 
-    @PatchMapping("/{id}/role")
+    @PatchMapping("/users/{id}/role")
     @Transactional
     public UserResponse changeRole(@PathVariable Long id, @Valid @RequestBody ChangeRoleRequest req) {
         User u = find(id);
@@ -79,12 +91,34 @@ public class AdminUserController {
         return UserResponse.of(u);
     }
 
-    @PatchMapping("/{id}/enabled")
+    @PatchMapping("/users/{id}/enabled")
     @Transactional
     public UserResponse setEnabled(@PathVariable Long id, @RequestParam boolean value) {
         User u = find(id);
         u.setEnabled(value);
         return UserResponse.of(u);
+    }
+
+    @PostMapping("/users/{id}/reset-doctor-auth")
+    public AdminUserActivationResponse resetDoctorAuth(@AuthenticationPrincipal AuthUser me, @PathVariable Long id) {
+        return doctorAuth.resetDoctorAuthByAdmin(id, me.id());
+    }
+
+    @GetMapping("/doctor-recovery-requests/pending-count")
+    public Map<String, Long> pendingRecoveryCount() {
+        return Map.of("count", doctorAuth.pendingRecoveryCount());
+    }
+
+    @GetMapping("/doctor-recovery-requests")
+    public List<DoctorRecoveryRow> listRecoveryRequests(@RequestParam(required = false) String status) {
+        return doctorAuth.listRecoveryRequests(status);
+    }
+
+    @PostMapping("/doctor-recovery-requests/{id}/resolve")
+    public AdminUserActivationResponse resolveRecoveryRequest(@AuthenticationPrincipal AuthUser me,
+                                                              @PathVariable Long id,
+                                                              @Valid @RequestBody ResolveDoctorRecoveryRequest req) {
+        return doctorAuth.resolveRecoveryRequest(id, me.id(), req);
     }
 
     private User find(Long id) {

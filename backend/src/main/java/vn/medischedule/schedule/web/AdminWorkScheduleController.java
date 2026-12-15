@@ -16,15 +16,21 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import vn.medischedule.schedule.dto.DoctorScheduleDtos.AdminShiftDecisionRequest;
+import vn.medischedule.schedule.dto.DoctorScheduleDtos.ShiftRequestItem;
 import vn.medischedule.schedule.dto.ScheduleDtos.AssignRequest;
 import vn.medischedule.schedule.dto.ScheduleDtos.AssignmentResponse;
 import vn.medischedule.schedule.dto.ScheduleDtos.StaffOption;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftRequest;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
+import vn.medischedule.schedule.service.DoctorScheduleService;
 import vn.medischedule.schedule.service.WorkScheduleService;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import vn.medischedule.auth.security.AuthUser;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /** Ca làm việc và lịch làm việc nhân viên, chỉ ADMIN (chặn cả ở SecurityConfig: /api/admin/**). */
 @RestController
@@ -34,6 +40,7 @@ import java.util.List;
 public class AdminWorkScheduleController {
 
     private final WorkScheduleService service;
+    private final DoctorScheduleService doctorSchedule;
 
     @GetMapping("/work-shifts")
     public List<WorkShiftResponse> shifts() {
@@ -83,5 +90,30 @@ public class AdminWorkScheduleController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void unassign(@PathVariable Long id) {
         service.unassign(id);
+    }
+
+    @GetMapping("/shift-requests/pending-swap-count")
+    public Map<String, Long> pendingSwapCount() {
+        return Map.of("count", doctorSchedule.pendingSwapCount());
+    }
+
+    @GetMapping("/shift-requests")
+    public List<ShiftRequestItem> shiftRequests(@RequestParam(required = false) String status,
+                                                @RequestParam(required = false) String type) {
+        return doctorSchedule.listForAdmin(status, type);
+    }
+
+    @PostMapping("/shift-requests/{id}/approve")
+    public ShiftRequestItem approveShiftSwap(@AuthenticationPrincipal AuthUser me,
+                                             @PathVariable Long id,
+                                             @Valid @RequestBody(required = false) AdminShiftDecisionRequest req) {
+        return doctorSchedule.approveSwap(me.id(), id, req);
+    }
+
+    @PostMapping("/shift-requests/{id}/reject")
+    public ShiftRequestItem rejectShiftSwap(@AuthenticationPrincipal AuthUser me,
+                                            @PathVariable Long id,
+                                            @Valid @RequestBody AdminShiftDecisionRequest req) {
+        return doctorSchedule.rejectSwap(me.id(), id, req);
     }
 }

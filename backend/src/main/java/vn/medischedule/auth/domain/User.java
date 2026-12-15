@@ -77,6 +77,38 @@ public class User {
     @Column(name = "last_login_at")
     private OffsetDateTime lastLoginAt;
 
+    /** Khóa bí mật TOTP chuẩn Base32 khi đã bật 2FA (D0-A / D0-B). */
+    @Column(name = "totp_secret")
+    private String totpSecret;
+
+    /** true = bác sĩ đã bật xác thực 2 lớp TOTP. */
+    @Column(name = "totp_enabled", nullable = false)
+    private boolean totpEnabled = false;
+
+    /** Khóa bí mật TOTP tạm thời khi đang thiết lập / kích hoạt 2FA. */
+    @Column(name = "totp_pending_secret")
+    private String totpPendingSecret;
+
+    /** true = tài khoản bác sĩ mới tạo hoặc vừa đặt lại cần qua luồng kích hoạt lần đầu (D0-B). */
+    @Column(name = "activation_required", nullable = false)
+    private boolean activationRequired = false;
+
+    /** Bản băm SHA-256 của mã kích hoạt một lần (D0-B). */
+    @Column(name = "activation_code_hash")
+    private String activationCodeHash;
+
+    /** Thời điểm hết hạn mã kích hoạt một lần. */
+    @Column(name = "activation_expires_at")
+    private OffsetDateTime activationExpiresAt;
+
+    /** Thời điểm ký cam kết bảo mật bệnh án (D0-B). */
+    @Column(name = "confidentiality_accepted_at")
+    private OffsetDateTime confidentialityAcceptedAt;
+
+    /** Bước thời gian 30s của mã TOTP vừa dùng thành công gần nhất (chống dùng lại mã). */
+    @Column(name = "last_totp_step")
+    private Long lastTotpStep;
+
     /** Thời điểm tạo tài khoản. */
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;

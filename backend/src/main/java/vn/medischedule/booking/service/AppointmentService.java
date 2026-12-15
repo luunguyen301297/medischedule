@@ -52,7 +52,9 @@ import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.service.PatientService;
 import vn.medischedule.schedule.dto.ScheduleDtos.ClinicShift;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
+import vn.medischedule.schedule.service.ShiftAppointmentStatsProvider;
 import vn.medischedule.schedule.service.WorkScheduleService;
+import vn.medischedule.commission.service.DoctorVisitIncomeProvider;
 import vn.medischedule.system.service.SystemSettingService;
 
 import java.math.BigDecimal;
@@ -86,7 +88,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @Transactional
-public class AppointmentService {
+public class AppointmentService implements ShiftAppointmentStatsProvider, DoctorVisitIncomeProvider {
 
     static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     /** Đặt được hôm nay → hôm nay + 6, giống form đặt lịch của khách. */
@@ -1241,6 +1243,127 @@ public class AppointmentService {
         }
     }
 
+    /**
+     * Điều phối lịch hẹn của ca bác sĩ báo bận đột xuất (R3 — AC-15, TL Action Item #3):
+     *   - Hỗ trợ cả lịch BOOKED (chưa check-in, ở hôm nay hoặc các ngày tới) và CHECKED_IN (hôm nay).
+     *   - BOOKED giữ nguyên trạng thái BOOKED và queueNumber = null; CHECKED_IN cấp queueNumber mới cuối hàng bác sĩ đích.
+     */
+    public AppointmentRow reassignForUnavailableShift(Long id, ReassignRequest req) {
+        Appointment a = appointments.lockById(id)
+                .orElseThrow(() -> ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lịch hẹn không tồn tại"));
+        if (a.getStatus() != Appointment.Status.BOOKED && a.getStatus() != Appointment.Status.CHECKED_IN) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_REASSIGNABLE",
+                    "Chỉ đổi bác sĩ được cho lịch hẹn Đã đặt (BOOKED) hoặc Đã check-in (CHECKED_IN)");
+        }
+        LocalDate date = a.getVisitDate();
+        LocalDate today = LocalDate.now(clock);
+        if (date == null || date.isBefore(today)) {
+            throw ApiException.badRequest("PAST_DATE", "Không thể điều phối lịch hẹn của ngày đã qua");
+        }
+        WorkShiftResponse ws = schedule.shiftInfo(a.getWorkShiftId());
+        LocalTime nowTime = LocalTime.now(clock);
+        if (date.equals(today) && !ws.endTime().isAfter(nowTime)) {
+            throw ApiException.badRequest("SHIFT_ENDED", "Buổi khám này của hôm nay đã kết thúc");
+        }
+        BookingDoctorInfo targetDoctor = catalog.bookingDoctor(req.doctorUserId());
+        if (!schedule.isAssigned(date, a.getWorkShiftId(), req.doctorUserId())) {
+            throw ApiException.badRequest("NOT_ON_SHIFT", "Bác sĩ đích không trực ở buổi này");
+        }
+        if (schedule.doctorsOnShift(date, a.getWorkShiftId(), null).stream()
+                .noneMatch(d -> d.userId().equals(req.doctorUserId()))) {
+            throw new ApiException(HttpStatus.CONFLICT, "TARGET_DOCTOR_UNAVAILABLE",
+                    "Bác sĩ đích hiện đang báo bận ở buổi này");
+        }
+        if (targetDoctor.staffId().equals(a.getDoctorId())) {
+            throw ApiException.badRequest("SAME_DOCTOR", "Lịch hẹn đã thuộc bác sĩ này");
+        }
+
+        ClinicShift targetShift = schedule.lockOrCreateClinicShift(targetDoctor.staffId(), date, ws,
+                targetDoctor.roomId(), targetDoctor.slotMinutes());
+
+        if (a.getChannel() != Appointment.Channel.WALK_IN) {
+            LocalTime time;
+            if (req.startTime() != null) {
+                time = req.startTime().truncatedTo(ChronoUnit.MINUTES);
+                if (!grid(targetShift).contains(time)
+                        || (date.equals(today) && !slotSelectableToday(time, targetShift.slotMinutes(), nowTime, true))) {
+                    throw ApiException.badRequest("SLOT_INVALID", "Giờ khám không hợp lệ hoặc đã qua, vui lòng chọn lại");
+                }
+            } else {
+                Set<LocalTime> taken = takenTimes(targetDoctor.staffId(), date);
+                time = grid(targetShift).stream()
+                        .filter(t -> !taken.contains(t)
+                                && (!date.equals(today) || slotSelectableToday(t, targetShift.slotMinutes(), nowTime, true)))
+                        .findFirst()
+                        .orElseThrow(() -> new ApiException(HttpStatus.CONFLICT, "SHIFT_FULL",
+                                "Ca khám của bác sĩ đích không còn ô giờ trống"));
+            }
+            if (appointments.countScheduledInShift(targetShift.id()) >= targetShift.maxPatients()) {
+                throw new ApiException(HttpStatus.CONFLICT, "SHIFT_FULL", "Ca khám của bác sĩ đích đã kín chỗ hẹn");
+            }
+            a.setStartAt(date.atTime(time).atZone(CLINIC_ZONE).toOffsetDateTime());
+        } else {
+            a.setStartAt(OffsetDateTime.now(clock));
+        }
+
+        a.setShiftId(targetShift.id());
+        a.setDoctorId(targetDoctor.staffId());
+        a.setSpecialtyId(targetDoctor.specialtyId());
+        if (a.getStatus() == Appointment.Status.CHECKED_IN) {
+            short nextQueue = (short) (appointments.maxQueueNumber(targetShift.id()) + 1);
+            a.setQueueNumber(nextQueue);
+        } else {
+            a.setQueueNumber(null);
+        }
+        a.setDesignationFee(BigDecimal.ZERO);
+        saveFlushCatchingSlotTaken(a);
+        return row(id);
+    }
+
+    /** Danh sách lịch hẹn đang bị ảnh hưởng trong buổi trực của bác sĩ báo bận (R3 — AC-14, AC-15). */
+    @Transactional(readOnly = true)
+    public List<AppointmentRow> listAffectedForShift(Long doctorStaffId, LocalDate date, Long workShiftId) {
+        if (doctorStaffId == null || date == null || workShiftId == null) {
+            return List.of();
+        }
+        return appointments.findAffectedByDoctorAndShift(doctorStaffId, date, workShiftId).stream()
+                .map(AppointmentService::toRow)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<String, Integer> activeCountsByShift(Long doctorStaffId, LocalDate from, LocalDate to) {
+        Map<String, Integer> map = new LinkedHashMap<>();
+        for (AppointmentRepository.ShiftAppointmentBucketView b :
+                appointments.countActiveByDoctorAndRange(doctorStaffId, from, to)) {
+            map.put(b.getVisitDate() + ":" + b.getWorkShiftId(), b.getActiveCount());
+        }
+        return map;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int countActiveInShift(Long doctorStaffId, LocalDate date, Long workShiftId) {
+        return appointments.countActiveByDoctorAndShift(doctorStaffId, date, workShiftId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CompletedVisitIncomeSource> findCompletedVisits(Long doctorStaffId, LocalDate monthStart, LocalDate monthEnd) {
+        return appointments.findCompletedVisitsForIncome(doctorStaffId, monthStart, monthEnd).stream()
+                .map(v -> new CompletedVisitIncomeSource(
+                        v.getAppointmentId(),
+                        v.getBookingCode(),
+                        LocalDate.parse(v.getVisitDate()),
+                        v.getPatientName(),
+                        v.getSpecialtyName(),
+                        Boolean.TRUE.equals(v.getDesignated()),
+                        v.getDesignationFee(),
+                        v.getConsultFee()))
+                .toList();
+    }
+
     /** Bác sĩ đang trực trong buổi kèm số lượng chờ, sức chứa và cờ cảnh báo quá tải / sắp hết ca (AC-09, O(1) SQL). */
     @Transactional(readOnly = true)
     public List<ShiftDoctorLoad> shiftDoctors(LocalDate date, Long workShiftId, Long specialtyId) {
@@ -1384,6 +1507,10 @@ public class AppointmentService {
         BookingDoctorInfo doctor = catalog.bookingDoctor(doctorUserId);
         if (!schedule.isAssigned(date, workShiftId, doctorUserId)) {
             throw ApiException.badRequest("NOT_ON_SHIFT", "Bác sĩ không trực buổi này");
+        }
+        if (schedule.isDoctorUnavailable(date, workShiftId, doctor.staffId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "DOCTOR_UNAVAILABLE_ON_SHIFT",
+                    "Bác sĩ đang báo bận đột xuất ở buổi khám này");
         }
         return new Context(ws, doctor);
     }

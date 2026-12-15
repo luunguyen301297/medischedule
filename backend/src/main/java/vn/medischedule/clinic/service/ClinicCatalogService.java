@@ -281,6 +281,51 @@ public class ClinicCatalogService {
         return result;
     }
 
+    @Transactional(readOnly = true)
+    public List<DoctorStaffInfo> listDoctorStaffByIds(java.util.Collection<Long> staffIds) {
+        if (staffIds == null || staffIds.isEmpty()) {
+            return List.of();
+        }
+        return staff.findAllById(staffIds).stream().map(st -> {
+            Specialty sp = st.getSpecialty();
+            return new DoctorStaffInfo(st.getId(), st.getUserId(), st.getFullName(),
+                    sp == null ? null : sp.getId(), sp == null ? null : sp.getName(),
+                    st.getDegree(), st.getLicenseNo());
+        }).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<Long> findStaffIdByUserId(Long userId) {
+        if (userId == null) {
+            return java.util.Optional.empty();
+        }
+        return staff.findByUserId(userId).map(Staff::getId);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> firstActiveRoomNameOfSpecialty(Long specialtyId) {
+        if (specialtyId == null) {
+            return java.util.Optional.empty();
+        }
+        return rooms.findBySpecialtyIdOrderByName(specialtyId).stream()
+                .filter(Room::isActive)
+                .min(Comparator.comparing(Room::getId))
+                .map(Room::getName);
+    }
+
+    /** Bản đồ specialtyId -> tên phòng hoạt động đầu tiên trong 1 câu SQL duy nhất (khử N+1 cho enrichRequests). */
+    @Transactional(readOnly = true)
+    public Map<Long, String> firstActiveRoomNamesBySpecialty() {
+        return rooms.findBySpecialtyIsNotNull().stream()
+                .filter(Room::isActive)
+                .collect(Collectors.toMap(
+                        r -> r.getSpecialty().getId(),
+                        Function.identity(),
+                        (a, b) -> a.getId() <= b.getId() ? a : b))
+                .entrySet().stream()
+                .collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().getName()));
+    }
+
     /** Bản đồ id phòng → tên phòng trong 1 câu SQL để hiển thị phòng của ca đã lưu. */
     @Transactional(readOnly = true)
     public Map<Long, String> roomNamesById() {

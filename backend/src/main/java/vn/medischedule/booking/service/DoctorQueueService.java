@@ -271,6 +271,10 @@ public class DoctorQueueService {
         if (!schedule.isAssigned(today, a.getWorkShiftId(), req.doctorUserId())) {
             throw ApiException.badRequest("NOT_ON_SHIFT", "Bác sĩ đích không trực buổi này");
         }
+        if (schedule.isDoctorUnavailable(today, a.getWorkShiftId(), target.staffId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "DOCTOR_UNAVAILABLE_ON_SHIFT",
+                    "Bác sĩ đích đang báo bận đột xuất ở buổi khám này");
+        }
         if (target.staffId().equals(currentDoc.staffId())) {
             throw ApiException.badRequest("SAME_DOCTOR", "Bệnh nhân đang thuộc phòng khám của bạn");
         }
