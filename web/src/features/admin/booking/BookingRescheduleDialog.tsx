@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Alert, App, Button, Empty, Form, Modal, Radio, Select, Spin } from 'antd'
 import dayjs from 'dayjs'
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useDesignationFee, vnd } from '@/features/landing'
 import { errorCode, errorMessage } from '@/shared/api/http'
 import { receptionApi, type AppointmentRow } from './api'
@@ -41,8 +41,17 @@ export default function BookingRescheduleDialog({ appointment, onClose }: Props)
 
   const today = dayjs().startOf('day')
   const todayStr = today.format('YYYY-MM-DD')
+  const tomorrowStr = today.add(1, 'day').format('YYYY-MM-DD')
   const maxDateStr = today.add(DAYS_AHEAD, 'day').format('YYYY-MM-DD')
   const days = Array.from({ length: DAYS_AHEAD + 1 }, (_, i) => today.add(i, 'day'))
+  const nowHm = dayjs().format('HH:mm')
+  const shiftAdjustedForId = useRef<number | null>(null)
+
+  const isLateAppointment = !!appointment && appointment.status === 'BOOKED' && (
+    appointment.startAt
+      ? dayjs().isAfter(dayjs(appointment.startAt))
+      : appointment.visitDate === todayStr && !!appointment.workShiftStart && nowHm > appointment.workShiftStart
+  )
 
   const shifts = useQuery({ queryKey: ['reception', 'shifts'], queryFn: receptionApi.shifts, enabled: open, staleTime: 60_000 })
   const specialties = useQuery({
@@ -66,6 +75,7 @@ export default function BookingRescheduleDialog({ appointment, onClose }: Props)
 
   useEffect(() => {
     form.resetFields()
+    shiftAdjustedForId.current = null
     if (!appointment) return
     const validDate = appointment.visitDate >= todayStr && appointment.visitDate <= maxDateStr
       ? appointment.visitDate
@@ -78,6 +88,38 @@ export default function BookingRescheduleDialog({ appointment, onClose }: Props)
       startTime: undefined,
     })
   }, [appointment, form, todayStr, maxDateStr])
+
+  // Nếu buổi cũ của lịch hôm nay đã kết thúc, tự động gợi ý sang buổi đang mở kế tiếp (hoặc sáng mai nếu hết ca hôm nay)
+  useEffect(() => {
+    if (!appointment || !shifts.data?.length) return
+    if (shiftAdjustedForId.current === appointment.id) return
+    shiftAdjustedForId.current = appointment.id
+
+    const curDate = form.getFieldValue('date')
+    const curShiftId = form.getFieldValue('workShiftId')
+    if (curDate !== todayStr) return
+
+    const openToday = shifts.data.filter((s) => hm(s.endTime) > nowHm)
+    const curShiftStillOpen = curShiftId && openToday.some((s) => s.id === curShiftId)
+    if (!curShiftStillOpen) {
+      if (openToday.length > 0) {
+        form.setFieldsValue({ workShiftId: openToday[0].id, startTime: undefined })
+      } else {
+        form.setFieldsValue({ date: tomorrowStr, workShiftId: shifts.data[0].id, startTime: undefined })
+      }
+    }
+  }, [appointment, shifts.data, todayStr, tomorrowStr, nowHm, form])
+
+  // Khi bác sĩ trực buổi này có khung giờ trống, tự gợi ý sẵn khung giờ trống sớm nhất để đổi lịch nhanh cho khách trễ
+  useEffect(() => {
+    if (!open || !isPickedDoctorOnShift || !slots.data?.slots?.length) return
+    const currentPicked = form.getFieldValue('startTime')
+    if (currentPicked && slots.data.slots.some((s) => s.time === currentPicked && s.available)) return
+    const earliest = slots.data.slots.find((s) => s.available)
+    if (earliest) {
+      form.setFieldValue('startTime', earliest.time)
+    }
+  }, [open, isPickedDoctorOnShift, slots.data, form])
 
   const fee = useDesignationFee(doctors.data?.find((d) => d.userId === doctorUserId)?.specialtyId)
   const shift = shifts.data?.find((s) => s.id === workShiftId)
@@ -197,6 +239,11 @@ export default function BookingRescheduleDialog({ appointment, onClose }: Props)
               {appointment.doctorName ? ` · ${appointment.doctorName}` : ' · Chờ xếp bác sĩ'}
               {appointment.specialtyName ? ` (${appointment.specialtyName})` : ''}
             </div>
+            {isLateAppointment && (
+              <div style={{ color: 'var(--ms-error)', fontWeight: 600, marginTop: 4 }}>
+                Khách đã trễ giờ hẹn — hệ thống đã gợi ý sẵn ca và khung giờ trống gần nhất bên dưới.
+              </div>
+            )}
           </div>
 
           <section className="booking-section">
@@ -225,15 +272,19 @@ export default function BookingRescheduleDialog({ appointment, onClose }: Props)
                 aria-label="Buổi khám mới"
                 optionType="button"
                 className="booking-chips booking-shifts"
-                options={shifts.data?.map((s) => ({
-                  value: s.id,
-                  label: (
-                    <span className="booking-chip-2l">
-                      <small>{hm(s.startTime)}–{hm(s.endTime)}</small>
-                      {s.name}
-                    </span>
-                  ),
-                }))}
+                options={shifts.data?.map((s) => {
+                  const endedToday = date === todayStr && hm(s.endTime) <= nowHm
+                  return {
+                    value: s.id,
+                    disabled: endedToday,
+                    label: (
+                      <span className="booking-chip-2l">
+                        <small>{hm(s.startTime)}–{hm(s.endTime)}</small>
+                        {s.name}
+                      </span>
+                    ),
+                  }
+                })}
               />
             </Form.Item>
 

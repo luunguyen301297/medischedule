@@ -549,8 +549,8 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
                 }
                 startAt = today.atTime(time).atZone(CLINIC_ZONE).toOffsetDateTime();
             } else {
-                // Cấp STT trực tiếp vào hàng đợi ca (tương tự khách vãng lai), không ép chọn khung giờ 15 phút
-                startAt = OffsetDateTime.now(clock).plusNanos((long) nextQueue * 1_000_000L);
+                // Cấp STT trực tiếp vào hàng đợi ca, đẩy khung giờ dự kiến theo tải đang chờ/đang khám
+                startAt = nextQueueStartAt(shift, today, OffsetDateTime.now(clock));
             }
 
             a.setShiftId(shiftId);
@@ -618,6 +618,7 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         short nextQueue = (short) (appointments.maxQueueNumber(shift.id()) + 1);
+        OffsetDateTime estimatedStartAt = nextQueueStartAt(shift, today, now);
 
         Appointment a = new Appointment();
         a.setBookingCode(newBookingCode());
@@ -628,7 +629,7 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         a.setSpecialtyId(c.doctor.specialtyId());
         a.setShiftId(shift.id());
         a.setDoctorId(c.doctor.staffId());
-        a.setStartAt(now);
+        a.setStartAt(estimatedStartAt);
         a.setDesignated(false);
         a.setChannel(Appointment.Channel.WALK_IN);
         a.setStatus(Appointment.Status.CHECKED_IN);
@@ -1534,6 +1535,56 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
             times.add(t);
         }
         return times;
+    }
+
+    /**
+     * Tính khung giờ dự kiến tiếp theo cho khách vãng lai / check-in vào hàng đợi theo thời lượng slot của ca.
+     * Ví dụ khung 19:00 đang có 1 người khám + 1 người chờ (slot 10p) -> đẩy lên 19:20 và bỏ qua các ô đã đặt.
+     */
+    private OffsetDateTime nextQueueStartAt(ClinicShift shift, LocalDate visitDate, OffsetDateTime now) {
+        int slot = Math.max(1, shift.slotMinutes());
+        List<LocalTime> gridTimes = grid(shift);
+        LocalTime nowTime = now.atZoneSameInstant(CLINIC_ZONE).toLocalTime();
+        long aheadCount = Math.max(0L, appointments.countInQueueInShift(shift.id()));
+
+        List<OffsetDateTime> activeStarts = appointments.findActiveStartAtInShift(shift.id());
+        Set<OffsetDateTime> takenNormalized = new HashSet<>();
+        OffsetDateTime maxActive = null;
+        for (OffsetDateTime at : activeStarts) {
+            if (at == null) continue;
+            OffsetDateTime norm = at.atZoneSameInstant(CLINIC_ZONE).toOffsetDateTime().truncatedTo(ChronoUnit.MINUTES);
+            takenNormalized.add(norm);
+            if (maxActive == null || norm.isAfter(maxActive)) {
+                maxActive = norm;
+            }
+        }
+
+        if (!gridTimes.isEmpty()) {
+            int baseIdx = 0;
+            for (int i = 0; i < gridTimes.size(); i++) {
+                if (!gridTimes.get(i).isAfter(nowTime)) {
+                    baseIdx = i;
+                } else {
+                    break;
+                }
+            }
+            int startIdx = (int) Math.min((long) gridTimes.size(), baseIdx + aheadCount);
+            for (int i = startIdx; i < gridTimes.size(); i++) {
+                OffsetDateTime candidate = visitDate.atTime(gridTimes.get(i)).atZone(CLINIC_ZONE).toOffsetDateTime();
+                if (!takenNormalized.contains(candidate.truncatedTo(ChronoUnit.MINUTES))) {
+                    return candidate;
+                }
+            }
+        }
+
+        OffsetDateTime fallback = now.truncatedTo(ChronoUnit.MINUTES);
+        if (maxActive != null && !maxActive.plusMinutes(slot).isBefore(fallback)) {
+            fallback = maxActive.plusMinutes(slot);
+        }
+        while (takenNormalized.contains(fallback.truncatedTo(ChronoUnit.MINUTES))) {
+            fallback = fallback.plusMinutes(1);
+        }
+        return fallback;
     }
 
     private Set<LocalTime> takenTimes(Long doctorStaffId, LocalDate date) {

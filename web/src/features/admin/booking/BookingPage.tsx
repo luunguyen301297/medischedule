@@ -6,8 +6,8 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
 import BookingCreateDialog from './BookingCreateDialog'
-import BookingRescheduleDialog from './BookingRescheduleDialog'
 import {
+  appointmentStatusBadge,
   CHANNEL_LABEL,
   receptionApi,
   STATUS_LABEL,
@@ -16,15 +16,6 @@ import {
 } from './api'
 
 const PAGE_SIZE = 20
-
-const STATUS_TAG: Record<AppointmentStatus, string> = {
-  BOOKED: 'processing',
-  CHECKED_IN: 'warning',
-  IN_PROGRESS: 'warning',
-  DONE: 'success',
-  CANCELLED: 'default',
-  NO_SHOW: 'error',
-}
 
 const hhmm = (iso: string) => dayjs(iso).format('HH:mm')
 /** Giờ hẹn khi đã xếp; chưa xếp thì hiện buổi */
@@ -42,7 +33,6 @@ export default function BookingPage() {
   const [status, setStatus] = useState<AppointmentStatus>()
   const [q, setQ] = useState('')
   const [creating, setCreating] = useState(false)
-  const [rescheduling, setRescheduling] = useState<AppointmentRow | null>(null)
   const [cancelling, setCancelling] = useState<AppointmentRow | null>(null)
   const [cancelForm] = Form.useForm<{ reason: string }>()
 
@@ -146,14 +136,17 @@ export default function BookingPage() {
     {
       title: 'Trạng thái',
       key: 'status',
-      width: 150,
-      render: (_, a) => (
-        <div>
-          <Tag color={STATUS_TAG[a.status]}>{STATUS_LABEL[a.status]}</Tag>
-          {a.cancelReason && <div className="appt-sub">{a.cancelReason}</div>}
-          {a.rescheduleCount > 0 && <div className="appt-sub">Đã đổi lịch {a.rescheduleCount} lần</div>}
-        </div>
-      ),
+      width: 160,
+      render: (_, a) => {
+        const badge = appointmentStatusBadge(a)
+        return (
+          <div>
+            <Tag color={badge.color}>{badge.label}</Tag>
+            {a.cancelReason && <div className="appt-sub">{a.cancelReason}</div>}
+            {a.rescheduleCount > 0 && <div className="appt-sub">Đã đổi lịch {a.rescheduleCount} lần</div>}
+          </div>
+        )
+      },
     },
     {
       title: 'Đặt lúc',
@@ -163,20 +156,11 @@ export default function BookingPage() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 210,
+      width: 130,
       align: 'center',
       render: (_, a) => (
         <div className="booking-actions">
-          {a.status === 'BOOKED' && (
-            <Button
-              size="small"
-              onClick={() => setRescheduling(a)}
-              aria-label={`Đổi lịch ${a.bookingCode}`}
-            >
-              Đổi lịch
-            </Button>
-          )}
-          {(a.status === 'BOOKED' || a.status === 'CHECKED_IN') && (
+          {a.status === 'BOOKED' || a.status === 'CHECKED_IN' ? (
             <Button
               size="small"
               danger
@@ -188,6 +172,8 @@ export default function BookingPage() {
             >
               {a.status === 'CHECKED_IN' ? 'Hủy khám' : 'Hủy'}
             </Button>
+          ) : (
+            <span className="appt-sub">—</span>
           )}
         </div>
       ),
@@ -272,7 +258,6 @@ export default function BookingPage() {
       </div>
 
       <BookingCreateDialog open={creating} onClose={() => setCreating(false)} />
-      <BookingRescheduleDialog appointment={rescheduling} onClose={() => setRescheduling(null)} />
 
       <Modal
         title={

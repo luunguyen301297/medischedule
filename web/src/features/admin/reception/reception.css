@@ -657,3 +657,21 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Cảnh báo trực quan khách trễ giờ chưa check-in */
+.rcp-time-late {
+  color: var(--ms-error);
+}
+
+.rcp-late-tag {
+  margin: 2px 0 0;
+  font-weight: 600;
+}
+
+.booking-table .ant-table-tbody > tr.rcp-row-late > td {
+  background: color-mix(in srgb, var(--ms-error) 5%, var(--ms-surface));
+}
+
+.booking-table .ant-table-tbody > tr.rcp-row-late > td:first-child {
+  border-left: 3px solid var(--ms-error);
+}

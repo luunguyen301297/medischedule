@@ -1,12 +1,13 @@
-import { CheckCircleOutlined, PrinterOutlined, ReloadOutlined, UserAddOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, ClockCircleOutlined, PrinterOutlined, ReloadOutlined, UserAddOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Empty, Form, Input, Modal, Popconfirm, Select, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import dayjs from 'dayjs'
-import { useState } from 'react'
+import dayjs, { type Dayjs } from 'dayjs'
+import { useMemo, useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
 import BookingRescheduleDialog from '../booking/BookingRescheduleDialog'
 import {
+  appointmentStatusBadge,
   CHANNEL_LABEL,
   receptionApi,
   STATUS_LABEL,
@@ -19,16 +20,36 @@ import PatientQuickModal from './PatientQuickModal'
 import QueueTicketModal, { ticketFromAppointment, type QueueTicketData } from './QueueTicketModal'
 import WalkInDialog, { type WalkInPrefill } from './WalkInDialog'
 
-const STATUS_TAG: Record<AppointmentStatus, string> = {
-  BOOKED: 'processing',
-  CHECKED_IN: 'warning',
-  IN_PROGRESS: 'warning',
-  DONE: 'success',
-  CANCELLED: 'default',
-  NO_SHOW: 'error',
+const hhmm = (iso: string) => dayjs(iso).format('HH:mm')
+
+interface LateInfo {
+  label: string
+  minutes: number
+  shiftEnded: boolean
 }
 
-const hhmm = (iso: string) => dayjs(iso).format('HH:mm')
+function getLateInfo(a: AppointmentRow, now: Dayjs): LateInfo | null {
+  if (a.status !== 'BOOKED') return null
+  const deadline = a.startAt
+    ? dayjs(a.startAt)
+    : a.workShiftStart
+      ? dayjs(`${a.visitDate}T${a.workShiftStart}:00`)
+      : null
+  if (!deadline || !now.isAfter(deadline)) return null
+
+  const shiftEnd = a.workShiftEnd ? dayjs(`${a.visitDate}T${a.workShiftEnd}:00`) : null
+  const shiftEnded = !!shiftEnd && !now.isBefore(shiftEnd)
+  const minutes = Math.max(1, now.diff(deadline, 'minute'))
+  const durationText =
+    minutes < 60
+      ? `${minutes} phút`
+      : `${Math.floor(minutes / 60)}g${minutes % 60 > 0 ? `${minutes % 60}p` : ''}`
+  return {
+    label: shiftEnded ? `Quá ca · Trễ ${durationText}` : `Trễ ${durationText}`,
+    minutes,
+    shiftEnded,
+  }
+}
 
 const timeText = (a: AppointmentRow) =>
   a.startAt && a.endAt
@@ -46,6 +67,7 @@ export default function TodayCheckInTab() {
   const [workShiftId, setWorkShiftId] = useState<number>()
   const [doctorUserId, setDoctorUserId] = useState<number>()
   const [status, setStatus] = useState<AppointmentStatus>()
+  const [lateOnly, setLateOnly] = useState(false)
   const [q, setQ] = useState('')
   const [page, setPage] = useState(0)
 
@@ -61,11 +83,28 @@ export default function TodayCheckInTab() {
   const shifts = useQuery({ queryKey: ['reception', 'shifts'], queryFn: receptionApi.shifts, staleTime: 60_000 })
   const doctors = useQuery({ queryKey: ['reception', 'doctors'], queryFn: receptionApi.doctors, staleTime: 60_000 })
 
-  const filter = { from: today, to: today, workShiftId, doctorUserId, status, q, page, size: 20 }
+  const effectiveStatus: AppointmentStatus | undefined = lateOnly ? 'BOOKED' : status
+  const filter = {
+    from: today,
+    to: today,
+    workShiftId,
+    doctorUserId,
+    status: effectiveStatus,
+    q,
+    page: lateOnly ? 0 : page,
+    size: lateOnly ? 100 : 20,
+  }
   const list = useQuery({
     queryKey: ['reception', 'today-appointments', filter],
     queryFn: () => receptionApi.list(filter),
     placeholderData: keepPreviousData,
+    refetchInterval: 15_000,
+    refetchIntervalInBackground: false,
+  })
+
+  const bookedToday = useQuery({
+    queryKey: ['reception', 'today-booked-summary', today],
+    queryFn: () => receptionApi.list({ from: today, to: today, status: 'BOOKED', page: 0, size: 100 }),
     refetchInterval: 15_000,
     refetchIntervalInBackground: false,
   })
@@ -90,6 +129,19 @@ export default function TodayCheckInTab() {
   })
 
   const now = dayjs()
+  const lateTotalCount = useMemo(
+    () => (bookedToday.data?.content ?? []).filter((a) => getLateInfo(a, dayjs()) !== null).length,
+    [bookedToday.data, list.dataUpdatedAt],
+  )
+  const displayedRows = useMemo(() => {
+    const raw = list.data?.content ?? []
+    if (!lateOnly) return raw
+    const currentNow = dayjs()
+    return raw
+      .filter((a) => getLateInfo(a, currentNow) !== null)
+      .sort((a, b) => (getLateInfo(b, currentNow)?.minutes ?? 0) - (getLateInfo(a, currentNow)?.minutes ?? 0))
+  }, [list.data, lateOnly])
+
   const canMarkNoShow = (a: AppointmentRow) => {
     if (a.status !== 'BOOKED') return false
     if (a.startAt) return !now.isBefore(dayjs(a.startAt))
@@ -108,13 +160,23 @@ export default function TodayCheckInTab() {
     {
       title: 'Giờ / Buổi',
       key: 'time',
-      width: 135,
-      render: (_, a) => (
-        <div className="booking-nowrap">
-          <b>{timeText(a)}</b>
-          {a.checkedInAt && <div className="appt-sub">Check-in {hhmm(a.checkedInAt)}</div>}
-        </div>
-      ),
+      width: 155,
+      render: (_, a) => {
+        const late = getLateInfo(a, now)
+        return (
+          <div className="booking-nowrap">
+            <b className={late ? 'rcp-time-late' : undefined}>{timeText(a)}</b>
+            {late && (
+              <div>
+                <Tag color="error" className="rcp-late-tag">
+                  {late.label}
+                </Tag>
+              </div>
+            )}
+            {a.checkedInAt && <div className="appt-sub">Check-in {hhmm(a.checkedInAt)}</div>}
+          </div>
+        )
+      },
     },
     {
       title: 'Mã lịch',
@@ -163,40 +225,48 @@ export default function TodayCheckInTab() {
     {
       title: 'Trạng thái',
       key: 'status',
-      width: 145,
-      render: (_, a) => (
-        <div>
-          <Tag color={STATUS_TAG[a.status]}>{STATUS_LABEL[a.status]}</Tag>
-          {a.cancelReason && <div className="appt-sub">{a.cancelReason}</div>}
-        </div>
-      ),
+      width: 155,
+      render: (_, a) => {
+        const badge = appointmentStatusBadge(a)
+        return (
+          <div>
+            <Tag color={badge.color}>{badge.label}</Tag>
+            {a.cancelReason && <div className="appt-sub">{a.cancelReason}</div>}
+          </div>
+        )
+      },
     },
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 228,
-      render: (_, a) => (
-        <div className="rcp-actions">
-          {a.status === 'BOOKED' && (
-            <>
-              <Button
-                type="primary"
-                size="small"
-                icon={<CheckCircleOutlined />}
-                onClick={() => setCheckingIn(a)}
-                aria-label={`Check-in ${a.bookingCode}`}
-              >
-                Check-in
-              </Button>
-              <Button
-                size="small"
-                onClick={() => setRescheduling(a)}
-                aria-label={`Đổi lịch ${a.bookingCode}`}
-              >
-                Đổi lịch
-              </Button>
-            </>
-          )}
+      width: 244,
+      render: (_, a) => {
+        const late = getLateInfo(a, now)
+        return (
+          <div className="rcp-actions">
+            {a.status === 'BOOKED' && (
+              <>
+                <Button
+                  type="primary"
+                  size="small"
+                  icon={<CheckCircleOutlined />}
+                  onClick={() => setCheckingIn(a)}
+                  aria-label={`Check-in ${a.bookingCode}`}
+                >
+                  Check-in
+                </Button>
+                <Button
+                  type={late ? 'primary' : 'default'}
+                  danger={!!late}
+                  size="small"
+                  icon={late ? <ClockCircleOutlined /> : undefined}
+                  onClick={() => setRescheduling(a)}
+                  aria-label={`Đổi lịch ${a.bookingCode}`}
+                >
+                  {late ? 'Đổi lịch ngay' : 'Đổi lịch'}
+                </Button>
+              </>
+            )}
           {a.queueNumber != null && (a.status === 'CHECKED_IN' || a.status === 'IN_PROGRESS' || a.status === 'DONE') && (
             <Button
               size="small"
@@ -260,8 +330,9 @@ export default function TodayCheckInTab() {
               {a.status === 'CHECKED_IN' ? 'Hủy khám' : 'Hủy'}
             </Button>
           )}
-        </div>
-      ),
+          </div>
+        )
+      },
     },
   ]
 
@@ -291,12 +362,24 @@ export default function TodayCheckInTab() {
         <Select
           id="rcp-today-status"
           allowClear
+          disabled={lateOnly}
           placeholder="Tất cả trạng thái"
           style={{ width: 165 }}
-          value={status}
+          value={lateOnly ? 'BOOKED' : status}
           onChange={(v) => { setStatus(v); setPage(0) }}
           options={(Object.keys(STATUS_LABEL) as AppointmentStatus[]).map((k) => ({ value: k, label: STATUS_LABEL[k] }))}
         />
+        <Button
+          danger={lateOnly || lateTotalCount > 0}
+          type={lateOnly ? 'primary' : 'default'}
+          icon={<ClockCircleOutlined />}
+          onClick={() => {
+            setLateOnly((prev) => !prev)
+            setPage(0)
+          }}
+        >
+          Khách trễ{lateTotalCount > 0 ? ` (${lateTotalCount})` : ''}
+        </Button>
         <Input.Search
           id="rcp-today-search"
           allowClear
@@ -321,21 +404,38 @@ export default function TodayCheckInTab() {
         rowKey="id"
         size="small"
         className="booking-table"
+        rowClassName={(a) => (getLateInfo(a, now) ? 'rcp-row-late' : '')}
         columns={columns}
-        dataSource={list.data?.content ?? []}
+        dataSource={displayedRows}
         loading={list.isFetching}
         scroll={{ x: 'max-content' }}
-        pagination={{
-          current: page + 1,
-          pageSize: 20,
-          total: list.data?.page.totalElements ?? 0,
-          showSizeChanger: false,
-          showTotal: (t) => `${t} lượt hôm nay`,
-          onChange: (p) => setPage(p - 1),
-        }}
+        pagination={
+          lateOnly
+            ? {
+                pageSize: 20,
+                showSizeChanger: false,
+                showTotal: (t) => `${t} khách đang trễ giờ`,
+              }
+            : {
+                current: page + 1,
+                pageSize: 20,
+                total: list.data?.page.totalElements ?? 0,
+                showSizeChanger: false,
+                showTotal: (t) => `${t} lượt hôm nay`,
+                onChange: (p) => setPage(p - 1),
+              }
+        }
         locale={{
           emptyText: (
-            <Empty description={list.isError ? errorMessage(list.error) : 'Chưa có lịch hẹn nào trong hôm nay'}>
+            <Empty
+              description={
+                list.isError
+                  ? errorMessage(list.error)
+                  : lateOnly
+                    ? 'Hiện không có khách hẹn nào bị trễ giờ'
+                    : 'Chưa có lịch hẹn nào trong hôm nay'
+              }
+            >
               {!list.isError && (
                 <Button type="primary" icon={<UserAddOutlined />} onClick={() => setWalkInOpen(true)}>
                   Tiếp nhận khách vãng lai

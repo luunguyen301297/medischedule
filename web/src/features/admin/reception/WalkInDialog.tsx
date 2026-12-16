@@ -96,20 +96,31 @@ export default function WalkInDialog({ open, onClose, onCreated, initial }: Prop
     })
   }, [open, initial, form])
 
-  // Chọn sẵn buổi và bác sĩ 1 lần duy nhất khi danh sách buổi tải xong (nếu buổi đó vẫn còn mở)
+  const openShifts = shifts.data?.filter((s) => hm(s.endTime) > nowHm) ?? []
+  const currentActiveShift =
+    openShifts.find((s) => hm(s.startTime) <= nowHm) ?? openShifts[0] ?? null
+  const pickedShift = shifts.data?.find((s) => s.id === workShiftId) ?? currentActiveShift
+
+  // Tự động chọn ca đang diễn ra (hoặc ca mở tiếp theo nếu đang giờ nghỉ) — không bắt lễ tân chọn khung giờ
   useEffect(() => {
-    if (!open || !initial || shiftPrefilledRef.current || !shifts.data) return
-    shiftPrefilledRef.current = true
-    const shiftStillOpen = initial.workShiftId && shifts.data.some(
-      (s) => s.id === initial.workShiftId && hm(s.endTime) > nowHm,
-    )
-    if (shiftStillOpen) {
-      form.setFieldsValue({
-        workShiftId: initial.workShiftId!,
-        doctorUserId: initial.doctorUserId ?? undefined,
-      })
+    if (!open || !shifts.data) return
+    if (initial?.workShiftId && !shiftPrefilledRef.current) {
+      shiftPrefilledRef.current = true
+      const shiftStillOpen = shifts.data.some(
+        (s) => s.id === initial.workShiftId && hm(s.endTime) > nowHm,
+      )
+      if (shiftStillOpen) {
+        form.setFieldsValue({
+          workShiftId: initial.workShiftId!,
+          doctorUserId: initial.doctorUserId ?? undefined,
+        })
+        return
+      }
     }
-  }, [open, initial, shifts.data, nowHm, form])
+    if (!form.getFieldValue('workShiftId') && currentActiveShift) {
+      form.setFieldValue('workShiftId', currentActiveShift.id)
+    }
+  }, [open, initial, shifts.data, nowHm, currentActiveShift, form])
 
   // Tự chọn đúng hồ sơ bệnh nhân 1 lần duy nhất sau khi tra cứu SĐT xong ở chế độ prefill
   useEffect(() => {
@@ -228,28 +239,21 @@ export default function WalkInDialog({ open, onClose, onCreated, initial }: Prop
         onFinish={(v) => createWalkIn.mutate(v)}
       >
         <section className="booking-section">
-          <h3>Ca khám hôm nay ({dayjs().format('DD/MM/YYYY')})</h3>
-          <Form.Item name="workShiftId" rules={[{ required: true, message: 'Chọn buổi khám đang mở' }]}>
-            <Radio.Group
-              id="walkin-shift"
-              aria-label="Buổi khám hôm nay"
-              optionType="button"
-              className="booking-chips booking-shifts"
-              options={shifts.data?.map((s) => {
-                const ended = hm(s.endTime) <= nowHm
-                return {
-                  value: s.id,
-                  disabled: ended,
-                  label: (
-                    <span className="booking-chip-2l">
-                      <small>{hm(s.startTime)}–{hm(s.endTime)}</small>
-                      {s.name}
-                    </span>
-                  ),
-                }
-              })}
-            />
+          <h3>
+            Ca tiếp nhận hôm nay ({dayjs().format('DD/MM/YYYY')})
+            {pickedShift ? ` · ${pickedShift.name}` : ''}
+          </h3>
+          <Form.Item name="workShiftId" hidden rules={[{ required: true, message: 'Tất cả ca khám hôm nay đã kết thúc' }]}>
+            <Input />
           </Form.Item>
+          {shifts.isSuccess && !pickedShift && (
+            <Alert
+              type="warning"
+              showIcon
+              className="rcp-alert-gap"
+              message="Tất cả ca khám hôm nay đã kết thúc, không thể tiếp nhận khách vãng lai."
+            />
+          )}
 
           <div className="rcp-form-grid-2">
             <Form.Item name="specialtyId" label="Lọc chuyên khoa">

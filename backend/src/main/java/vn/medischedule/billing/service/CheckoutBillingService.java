@@ -360,13 +360,19 @@ public class CheckoutBillingService {
                 .map(BillingLinePreview::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
+        // BHYT chỉ áp dụng cho chi phí cận lâm sàng (LAB), không áp dụng cho phí khám (CONSULT) và phụ phí chỉ định (DESIGNATION_FEE)
+        BigDecimal bhytEligibleTotal = unpaidItems.stream()
+                .filter(item -> item.serviceType() == MedicalService.Type.LAB)
+                .map(BillingLinePreview::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
         LocalDate today = LocalDate.now(clock);
         boolean bhytActive = bhytNumber != null && !bhytNumber.isBlank()
                 && bhytRate != null && bhytRate > 0
                 && (bhytValidTo == null || !bhytValidTo.isBefore(today));
 
-        BigDecimal suggestedInsurance = bhytActive
-                ? suggestedTotal.multiply(BigDecimal.valueOf(bhytRate))
+        BigDecimal suggestedInsurance = bhytActive && bhytEligibleTotal.signum() > 0
+                ? bhytEligibleTotal.multiply(BigDecimal.valueOf(bhytRate))
                         .divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO;
 
@@ -393,6 +399,11 @@ public class CheckoutBillingService {
 
     public InvoiceDetail checkout(Long appointmentId, Long cashierUserId, CheckoutRequest req) {
         Object[] ctx = requireAppointmentContext(appointmentId);
+        String apptStatus = toStr(ctx[5]);
+        if (!"CHECKED_IN".equals(apptStatus) && !"IN_PROGRESS".equals(apptStatus) && !"DONE".equals(apptStatus)) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_CHECKED_IN",
+                    "Bệnh nhân chưa check-in, không thể thu phí");
+        }
         Long patientId = toLong(ctx[6]);
 
         String txnId = req.gatewayTxnId() == null || req.gatewayTxnId().isBlank() ? null : req.gatewayTxnId().trim();
