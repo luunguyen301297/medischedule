@@ -5,12 +5,31 @@ export type AppointmentStatus = 'BOOKED' | 'CHECKED_IN' | 'IN_PROGRESS' | 'DONE'
 export type AppointmentChannel = 'APP' | 'GUEST' | 'WEB' | 'AI' | 'WALK_IN' | 'STAFF'
 
 export const STATUS_LABEL: Record<AppointmentStatus, string> = {
-  BOOKED: 'Đã đặt',
+  BOOKED: 'Chờ check-in',
   CHECKED_IN: 'Đã check-in',
   IN_PROGRESS: 'Đang khám',
   DONE: 'Đã khám',
   CANCELLED: 'Đã hủy',
   NO_SHOW: 'Không đến',
+}
+
+export function appointmentStatusBadge(a: Pick<AppointmentRow, 'status' | 'doctorUserId'>): {
+  label: string
+  color: string
+} {
+  if (a.status === 'BOOKED') {
+    return a.doctorUserId == null
+      ? { label: 'Chờ xếp bác sĩ', color: 'gold' }
+      : { label: 'Chờ check-in', color: 'processing' }
+  }
+  const colorMap: Record<Exclude<AppointmentStatus, 'BOOKED'>, string> = {
+    CHECKED_IN: 'warning',
+    IN_PROGRESS: 'warning',
+    DONE: 'success',
+    CANCELLED: 'default',
+    NO_SHOW: 'error',
+  }
+  return { label: STATUS_LABEL[a.status], color: colorMap[a.status] }
 }
 
 export const CHANNEL_LABEL: Record<AppointmentChannel, string> = {
