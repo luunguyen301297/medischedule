@@ -44,8 +44,8 @@ export const dayParts = (date: string) => {
 
 export const money = (n: number) => `${n.toLocaleString('vi-VN')} đ`
 
-/** Đường dẫn form đặt lịch hiện có ở trang chủ (LandingLayout cuộn tới #dat-lich) */
-export const BOOKING_PATH = '/#dat-lich'
+/** Mở hộp thoại đặt lịch ngay trên trang hiện tại (PatientLayout bắt #dat-lich) */
+export const BOOKING_PATH = '#dat-lich'
 
 /**
  * Được đánh giá lượt khám đến hết ngày (ngày khám + 30). Trùng hằng số VisitReviewService.REVIEW_WINDOW_DAYS ở

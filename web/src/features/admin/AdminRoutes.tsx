@@ -12,6 +12,7 @@ import StaffPage from './staff/StaffPage'
 import WorkSchedulePage from './workshift/WorkSchedulePage'
 import WorkShiftPage from './workshift/WorkShiftPage'
 import PharmacyPage from './pharmacy/PharmacyPage'
+import LabTechPage from './lab/LabTechPage'
 
 /** Toàn bộ route của khu quản trị, gắn ở /admin/* (tải lười, xem app/router.tsx). */
 export default function AdminRoutes() {
@@ -24,6 +25,7 @@ export default function AdminRoutes() {
         <Route path="reception-patients" element={<ReceptionPatientsPage />} />
         <Route path="doctor" element={<Navigate to="/doctor" replace />} />
         <Route path="pharmacy" element={<PharmacyPage />} />
+        <Route path="lab" element={<LabTechPage />} />
         <Route path="staff" element={<StaffPage key="staff" group="staff" />} />
         <Route path="patients" element={<StaffPage key="patient" group="patient" />} />
         <Route path="homepage" element={<HomepageSettingsPage />} />

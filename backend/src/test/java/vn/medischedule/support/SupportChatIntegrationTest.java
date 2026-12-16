@@ -95,6 +95,8 @@ class SupportChatIntegrationTest extends QaIntegrationTest {
         }
         for (Long id : userIds) {
             jdbc.update("DELETE FROM patient WHERE owner_user_id = ?", id); // hồ sơ tự tạo khi đăng ký (QA)
+            jdbc.update("DELETE FROM staff WHERE user_id = ?", id); // hồ sơ bác sĩ tự tạo khi admin tạo DOCTOR
+            jdbc.update("DELETE FROM audit_log WHERE user_id = ? OR (entity = 'users' AND entity_id = ?)", id, id);
             jdbc.update("DELETE FROM users WHERE id = ?", id);
         }
     }

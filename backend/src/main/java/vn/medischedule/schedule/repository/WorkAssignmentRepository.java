@@ -14,9 +14,14 @@ public interface WorkAssignmentRepository extends JpaRepository<WorkAssignment, 
     List<WorkAssignment> findByWorkDateBetween(LocalDate from, LocalDate to);
 
     @EntityGraph(attributePaths = "workShift")
+    List<WorkAssignment> findByUserIdAndWorkDateBetween(Long userId, LocalDate from, LocalDate to);
+
+    @EntityGraph(attributePaths = "workShift")
     List<WorkAssignment> findByWorkDateAndUserIdIn(LocalDate date, Collection<Long> userIds);
 
     List<WorkAssignment> findByWorkDateAndWorkShiftId(LocalDate date, Long workShiftId);
+
+    java.util.Optional<WorkAssignment> findByWorkDateAndWorkShiftIdAndUserId(LocalDate workDate, Long workShiftId, Long userId);
 
     boolean existsByWorkDateAndWorkShiftIdAndUserId(LocalDate date, Long workShiftId, Long userId);
 }

@@ -41,6 +41,28 @@ class WorkScheduleServiceTest {
     WorkShift afternoon = shift(3L, "Chiều", "13:00", "17:00", true);
     WorkShift off = shift(4L, "Tối", "17:30", "21:00", false);
 
+    @Test
+    void dutyKeepsActiveShiftsAndKnownDoctorsSortedByDateThenStart() {
+        when(shifts.findAllByOrderByStartTimeAscNameAsc()).thenReturn(List.of(morning, afternoon, off));
+        when(catalog.doctorOptions()).thenReturn(List.of(new DoctorOption(10L, "An", 5L, "Nội")));
+        List<vn.medischedule.schedule.domain.WorkAssignment> rows = java.util.stream.Stream.of(
+                        new Object[]{tomorrow, afternoon, 10L}, new Object[]{tomorrow, morning, 10L},
+                        new Object[]{tomorrow, off, 10L},        // ca đã tắt
+                        new Object[]{tomorrow, morning, 11L})    // không phải bác sĩ
+                .map(r -> {
+                    var a = new vn.medischedule.schedule.domain.WorkAssignment();
+                    a.setWorkDate((LocalDate) r[0]);
+                    a.setWorkShift((WorkShift) r[1]);
+                    a.setUserId((Long) r[2]);
+                    return a;
+                }).toList();
+        when(assignments.findByWorkDateBetween(tomorrow, tomorrow)).thenReturn(rows);
+
+        assertThat(service.duty(tomorrow, tomorrow))
+                .extracting(d -> d.shiftName() + " " + d.fullName() + " " + d.specialtyId())
+                .containsExactly("Sáng An 5", "Chiều An 5");
+    }
+
     @BeforeEach
     void setUp() {
         for (WorkShift s : List.of(morning, lateMorning, afternoon, off)) {

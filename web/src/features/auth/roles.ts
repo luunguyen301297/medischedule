@@ -8,4 +8,5 @@ export const ROLE_LABEL: Record<Role, string> = {
   PHARMACIST: 'Dược sĩ',
   PATIENT: 'Bệnh nhân',
   SUPPORT: 'CSKH',
+  LAB_TECH: 'KTV Xét nghiệm',
 }

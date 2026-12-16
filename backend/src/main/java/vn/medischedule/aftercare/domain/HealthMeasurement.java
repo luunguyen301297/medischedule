@@ -28,6 +28,8 @@ public class HealthMeasurement {
 
     public enum AlertLevel { WARNING, CRITICAL }
 
+    public enum AlertAction { CONTACTED, FOLLOW_UP_BOOKED }
+
     /** Khóa chính. */
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -53,4 +55,14 @@ public class HealthMeasurement {
 
     /** Thời điểm bác sĩ đánh dấu đã xử lý cảnh báo. */
     private OffsetDateTime alertHandledAt;
+
+    /** Hình thức xử lý cảnh báo: CONTACTED (liên hệ tư vấn) / FOLLOW_UP_BOOKED (hẹn tái khám). */
+    @Enumerated(EnumType.STRING)
+    private AlertAction alertAction;
+
+    /** Ghi chú xử lý của bác sĩ. */
+    private String alertNote;
+
+    /** staff.id của bác sĩ xử lý cảnh báo. */
+    private Long alertHandledBy;
 }

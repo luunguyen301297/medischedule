@@ -7,6 +7,9 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 public final class AiChatDtos {
@@ -25,6 +28,20 @@ public final class AiChatDtos {
             @Size(max = 10, message = "Lịch sử tối đa 10 tin") List<@NotNull(message = "Tin không hợp lệ") @Valid ChatMessage> messages,
             @Size(max = 2_100_000, message = "Ảnh quá lớn, vui lòng chọn ảnh khác") String image) {}
 
+    /** Bác sĩ đề xuất kèm ca gần nhất; {@code lastVisit} có = đã từng khám cho người đang chat. */
+    public record SuggestedDoctor(Long userId, String fullName, String specialtyName, LocalDate date, Long workShiftId,
+                                  String shiftName, LocalTime start, LocalTime end, LocalDate lastVisit) {}
+
+    /** Lịch chờ khách xác nhận; mọi id do server ánh xạ. {@code fullName}/{@code phone} chỉ có với khách vãng lai; {@code note}: lời nhắn trên thẻ. */
+    public record BookingDraft(LocalDate date, Long workShiftId, String shiftName, LocalTime start, LocalTime end,
+                               Long specialtyId, String specialtyName, Long doctorUserId, String doctorName,
+                               BigDecimal designationFee, String fullName, String phone, String note) {}
+
     /** {@code specialty}: tên chuyên khoa đang hoạt động AI gợi ý, null nếu không gợi ý. */
-    public record ChatReply(String reply, String specialty, boolean emergency) {}
+    public record ChatReply(String reply, String specialty, boolean emergency, List<SuggestedDoctor> doctors,
+                            BookingDraft booking) {
+        public ChatReply(String reply, String specialty, boolean emergency) {
+            this(reply, specialty, emergency, List.of(), null);
+        }
+    }
 }

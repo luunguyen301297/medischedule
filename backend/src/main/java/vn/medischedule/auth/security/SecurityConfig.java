@@ -32,7 +32,9 @@ import java.util.List;
 public class SecurityConfig {
 
     private static final String[] PUBLIC = {
-            "/api/auth/login", "/api/auth/register", "/api/public/**",
+            "/api/auth/login", "/api/auth/login/2fa", "/api/auth/register",
+            "/api/auth/doctor/activation/**", "/api/auth/doctor/recovery-requests",
+            "/api/public/**",
             "/actuator/health", "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**"
     };
 

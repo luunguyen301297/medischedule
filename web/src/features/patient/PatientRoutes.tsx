@@ -1,16 +1,18 @@
 import { Navigate, Route, Routes } from 'react-router'
 import PatientLayout from './layout/PatientLayout'
+import AssistantPage from './pages/AssistantPage'
 import HistoryPage from './pages/HistoryPage'
 import MedicalProfilePage from './pages/MedicalProfilePage'
 import MyAppointmentsPage from './pages/MyAppointmentsPage'
 import RecordPage from './pages/RecordPage'
 
-/** Route khu bệnh nhân, gắn ở /me/* (tải lười, xem app/router.tsx). Trang mặc định: Lịch hẹn. */
+/** Route khu bệnh nhân, gắn ở /me/* (tải lười, xem app/router.tsx). Trang chủ của bệnh nhân (/) chuyển về Trợ lý y tế. */
 export default function PatientRoutes() {
   return (
     <Routes>
       <Route element={<PatientLayout />}>
-        <Route index element={<Navigate to="appointments" replace />} />
+        <Route index element={<Navigate to="assistant" replace />} />
+        <Route path="assistant" element={<AssistantPage />} />
         <Route path="appointments" element={<MyAppointmentsPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="records/:appointmentId" element={<RecordPage />} />

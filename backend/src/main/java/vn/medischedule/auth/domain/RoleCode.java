@@ -12,6 +12,8 @@ public final class RoleCode {
     public static final String PATIENT = "PATIENT";
     /** Nhân viên chăm sóc khách hàng (CSKH), chỉ dùng trang Chat CSKH. */
     public static final String SUPPORT = "SUPPORT";
+    /** Kỹ thuật viên xét nghiệm, tiếp nhận chỉ định và trả kết quả cận lâm sàng. */
+    public static final String LAB_TECH = "LAB_TECH";
 
     private RoleCode() {}
 }

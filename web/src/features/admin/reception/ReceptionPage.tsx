@@ -6,11 +6,12 @@ import { receptionDeskApi } from './api'
 import CheckoutBillingTab from './CheckoutBillingTab'
 import ClinicQueueTab from './ClinicQueueTab'
 import DoctorRequestsTab from './DoctorRequestsTab'
+import DoctorUnavailableTab from './DoctorUnavailableTab'
 import QueueDispatchTab from './QueueDispatchTab'
 import TodayCheckInTab from './TodayCheckInTab'
 import './reception.css'
 
-/** Màn Lễ tân (/admin/reception): Tiếp đón check-in hôm nay, Hàng đợi phòng khám, Điều phối STT và Yêu cầu đặt bác sĩ. */
+/** Màn Lễ tân (/admin/reception): Tiếp đón check-in hôm nay, Hàng đợi phòng khám, Điều phối STT, Yêu cầu đặt bác sĩ và Điều phối bác sĩ báo bận (R3). */
 export default function ReceptionPage() {
   const qc = useQueryClient()
   const [activeTab, setActiveTab] = useState('checkin')
@@ -56,7 +57,14 @@ export default function ReceptionPage() {
     }
   }, [qc])
 
+  const alertCountQuery = useQuery({
+    queryKey: ['reception', 'shift-alerts-pending-count'],
+    queryFn: receptionDeskApi.pendingShiftAlertsCount,
+    refetchInterval: 30_000,
+  })
+
   const count = pendingCount.data ?? 0
+  const alertCount = alertCountQuery.data ?? 0
 
   return (
     <div className="admin-page">
@@ -79,6 +87,7 @@ export default function ReceptionPage() {
           onChange={(k) => {
             setActiveTab(k)
             pendingCount.refetch()
+            alertCountQuery.refetch()
           }}
           items={[
             {
@@ -110,6 +119,20 @@ export default function ReceptionPage() {
                 </span>
               ),
               children: <DoctorRequestsTab />,
+            },
+            {
+              key: 'unavailable',
+              label: (
+                <span className="rcp-tab-label">
+                  Bác sĩ báo bận (R3)
+                  {alertCount > 0 && (
+                    <span className="rcp-count-pill" aria-label={`${alertCount} ca bác sĩ báo bận chờ điều phối`}>
+                      {alertCount}
+                    </span>
+                  )}
+                </span>
+              ),
+              children: <DoctorUnavailableTab />,
             },
           ]}
         />

@@ -36,6 +36,36 @@ export interface StaffOption {
   role: Role
 }
 
+export interface AdminShiftRequestItem {
+  id: number
+  type: 'SWAP' | 'UNAVAILABLE'
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'HANDLED' | 'CANCELLED'
+  doctorStaffId: number
+  doctorUserId: number | null
+  doctorName: string
+  specialtyName: string | null
+  roomName: string | null
+  workDate: string
+  workShiftId: number | null
+  workShiftName: string | null
+  workShiftStart: string | null
+  workShiftEnd: string | null
+  targetWorkDate: string | null
+  targetWorkShiftId: number | null
+  targetWorkShiftName: string | null
+  targetWorkShiftStart: string | null
+  targetWorkShiftEnd: string | null
+  targetDoctorStaffId: number | null
+  targetDoctorUserId: number | null
+  targetDoctorName: string | null
+  reason: string
+  decisionNote: string | null
+  handledByName: string | null
+  handledAt: string | null
+  createdAt: string
+  affectedAppointments: number
+}
+
 export const workShiftApi = {
   list: () => http.get<WorkShift[]>('/admin/work-shifts').then((r) => r.data),
   create: (body: WorkShiftRequest) => http.post<WorkShift>('/admin/work-shifts', body).then((r) => r.data),
@@ -50,6 +80,15 @@ export const workShiftApi = {
   assign: (body: { date: string; shiftId: number; userIds: number[] }) =>
     http.post<Assignment[]>('/admin/work-schedule', body).then((r) => r.data),
   unassign: (id: number) => http.delete<void>(`/admin/work-schedule/${id}`).then((r) => r.data),
+
+  pendingSwapCount: () =>
+    http.get<{ count: number }>('/admin/shift-requests/pending-swap-count').then((r) => r.data.count),
+  shiftRequests: (params?: { status?: string; type?: string }) =>
+    http.get<AdminShiftRequestItem[]>('/admin/shift-requests', { params }).then((r) => r.data),
+  approveSwap: (id: number, note?: string) =>
+    http.post<AdminShiftRequestItem>(`/admin/shift-requests/${id}/approve`, { note }).then((r) => r.data),
+  rejectSwap: (id: number, note: string) =>
+    http.post<AdminShiftRequestItem>(`/admin/shift-requests/${id}/reject`, { note }).then((r) => r.data),
 }
 
 /** "07:00:00" → "07:00" */

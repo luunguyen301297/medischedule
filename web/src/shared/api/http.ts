@@ -20,7 +20,10 @@ http.interceptors.request.use((cfg) => {
 http.interceptors.response.use(
   (r) => r,
   (err) => {
-    const onAuthPage = location.pathname.startsWith('/login') || location.pathname.startsWith('/register')
+    const onAuthPage =
+      location.pathname.startsWith('/login') ||
+      location.pathname.startsWith('/register') ||
+      location.pathname.startsWith('/activate-doctor')
     if (err.response?.status === 401 && !onAuthPage) {
       tokenStore.clear()
       location.href = '/login'

@@ -138,6 +138,28 @@ export interface ScheduleDoctorRequestBody {
   newPatient?: { fullName: string; dateOfBirth?: string | null; gender?: string | null }
 }
 
+export interface ShiftUnavailableAlert {
+  id: number
+  type: 'UNAVAILABLE'
+  status: 'PENDING' | 'HANDLED' | 'CANCELLED'
+  doctorStaffId: number
+  doctorUserId: number | null
+  doctorName: string
+  specialtyName: string | null
+  roomName: string | null
+  workDate: string
+  workShiftId: number | null
+  workShiftName: string | null
+  workShiftStart: string | null
+  workShiftEnd: string | null
+  reason: string
+  decisionNote: string | null
+  handledByName: string | null
+  handledAt: string | null
+  createdAt: string
+  affectedAppointments: number
+}
+
 export const receptionDeskApi = {
   checkIn: (id: number, body?: CheckInRequest) =>
     http.post<AppointmentRow>(`/reception/appointments/${id}/check-in`, body ?? {}).then((r) => r.data),
@@ -181,6 +203,18 @@ export const receptionDeskApi = {
     http.post<StaffDoctorRequestRow>(`/reception/doctor-requests/${id}/schedule`, body).then((r) => r.data),
   rejectDoctorRequest: (id: number, reason: string) =>
     http.post<StaffDoctorRequestRow>(`/reception/doctor-requests/${id}/reject`, { reason }).then((r) => r.data),
+
+  // R3: Điều phối khi bác sĩ báo bận đột xuất (D4)
+  pendingShiftAlertsCount: () =>
+    http.get<{ count: number }>('/reception/shift-alerts/pending-count').then((r) => r.data.count),
+  shiftAlerts: (status?: string) =>
+    http.get<ShiftUnavailableAlert[]>('/reception/shift-alerts', { params: status ? { status } : undefined }).then((r) => r.data),
+  shiftAlertAppointments: (id: number) =>
+    http.get<AppointmentRow[]>(`/reception/shift-alerts/${id}/appointments`).then((r) => r.data),
+  reassignBookedOrCheckedIn: (appointmentId: number, body: ReassignRequest) =>
+    http.post<AppointmentRow>(`/reception/appointments/${appointmentId}/reassign-booked`, body).then((r) => r.data),
+  handleShiftAlert: (id: number, body?: { force?: boolean; note?: string }) =>
+    http.post<ShiftUnavailableAlert>(`/reception/shift-alerts/${id}/handle`, body ?? {}).then((r) => r.data),
 }
 
 export type PaymentMethod = 'CASH' | 'QR' | 'CARD'

@@ -42,6 +42,10 @@ public final class ScheduleDtos {
     /** Nhân viên đang hoạt động cho ô chọn khi phân ca. */
     public record StaffOption(Long userId, String fullName, String role) {}
 
+    /** Một bác sĩ trực một ca của một ngày (trợ lý AI đọc lịch). */
+    public record DutyRow(LocalDate date, Long workShiftId, String shiftName, LocalTime start, LocalTime end,
+                          Long doctorUserId, String fullName, Long specialtyId, String specialtyName) {}
+
     /** Ca khám của bác sĩ (bảng shift) cho đặt lịch; id null = ca dự kiến, chưa lưu. */
     public record ClinicShift(Long id, Long roomId, LocalTime startTime, LocalTime endTime, int slotMinutes,
                               int maxPatients) {}

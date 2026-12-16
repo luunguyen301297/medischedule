@@ -409,6 +409,162 @@ export interface PatientEmrOverview {
   carePlans: CarePlanRow[]
 }
 
+// ---------- Lịch trực cá nhân, Đổi ca SWAP, Báo bận UNAVAILABLE (D4) & Bảo mật 2FA (D0-A) ----------
+
+export interface DoctorWorkShift {
+  id: number
+  name: string
+  startTime: string
+  endTime: string
+  color: string
+  active: boolean
+}
+
+export interface DoctorShiftRequestItem {
+  id: number
+  type: 'SWAP' | 'UNAVAILABLE'
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'HANDLED' | 'CANCELLED'
+  doctorStaffId: number
+  doctorUserId: number | null
+  doctorName: string
+  specialtyName: string | null
+  roomName: string | null
+  workDate: string
+  workShiftId: number | null
+  workShiftName: string | null
+  workShiftStart: string | null
+  workShiftEnd: string | null
+  targetWorkDate: string | null
+  targetWorkShiftId: number | null
+  targetWorkShiftName: string | null
+  targetWorkShiftStart: string | null
+  targetWorkShiftEnd: string | null
+  targetDoctorStaffId: number | null
+  targetDoctorUserId: number | null
+  targetDoctorName: string | null
+  reason: string
+  decisionNote: string | null
+  handledByName: string | null
+  handledAt: string | null
+  createdAt: string
+  affectedAppointments: number
+}
+
+export interface DoctorShiftAssignmentItem {
+  assignmentId: number
+  date: string
+  workShiftId: number
+  workShiftName: string
+  startTime: string
+  endTime: string
+  color: string
+  roomName: string | null
+  specialtyName: string | null
+  activeAppointmentCount: number
+  modifiable: boolean
+  latestRequest: DoctorShiftRequestItem | null
+}
+
+export interface DoctorScheduleOverview {
+  doctorStaffId: number | null
+  doctorUserId: number
+  doctorName: string
+  specialtyName: string | null
+  roomName: string | null
+  activeWorkShifts: DoctorWorkShift[]
+  assignments: DoctorShiftAssignmentItem[]
+  requests: DoctorShiftRequestItem[]
+}
+
+export interface SwapCandidateDoctor {
+  userId: number
+  staffId: number
+  fullName: string
+  specialtyName: string | null
+}
+
+export interface DoctorSecurityStatus {
+  userId: number
+  fullName: string
+  email: string
+  username: string | null
+  doctorCode: string | null
+  totpEnabled: boolean
+  confidentialityAcceptedAt: string | null
+  trustedDeviceCount: number
+}
+
+export interface DoctorTwoFactorSetup {
+  totpSecret: string
+  otpauthUri: string
+}
+
+// ---------- Giám sát bệnh nhân mạn tính (D6) & Thu nhập, hoa hồng (D7) ----------
+
+export interface ChronicPlanSummary {
+  id: number
+  patientId: number
+  patientCode: string
+  patientName: string
+  phone: string
+  icd10Code: string
+  thresholds: ThresholdRule[]
+  reminderTimes: string[]
+  status: 'ACTIVE' | 'ENDED'
+  unhandledAlertCount: number
+  createdAt: string | null
+}
+
+export interface HealthMeasurementItem {
+  id: number
+  metric: CareMetric
+  value: number
+  measuredAt: string
+  alertLevel: 'WARNING' | 'CRITICAL' | null
+  alertHandledAt: string | null
+  alertAction: 'CONTACTED' | 'FOLLOW_UP_BOOKED' | null
+  alertNote: string | null
+}
+
+export interface ChronicPlanDetail {
+  plan: ChronicPlanSummary
+  measurements: HealthMeasurementItem[]
+}
+
+export interface IncomePolicySummary {
+  id: number
+  effectiveFrom: string
+  perVisitAmount: number
+  consultPercent: number
+  designationBonus: number
+}
+
+export interface IncomeVisitItem {
+  appointmentId: number
+  bookingCode: string
+  visitDate: string
+  patientName: string
+  specialtyName: string | null
+  designated: boolean
+  consultFee: number
+  perVisitEarned: number
+  consultEarned: number
+  designationEarned: number
+  totalEarned: number
+}
+
+export interface DoctorIncomeResponse {
+  month: string
+  status: 'DRAFT' | 'LOCKED'
+  policy: IncomePolicySummary
+  visitCount: number
+  designatedCount: number
+  totalAmount: number
+  disputeStatus: 'OPEN' | 'RESOLVED' | null
+  disputeNote: string | null
+  items: IncomeVisitItem[]
+}
+
 export const INLINE_LAB_FILE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'application/pdf'])
 
 export const doctorApi = {
@@ -489,6 +645,52 @@ export const doctorApi = {
     http.get<DoctorSignedRecord>(`/doctor/emr/records/${appointmentId}`).then((r) => r.data),
   exportRecord: (appointmentId: number) =>
     http.post<DoctorSignedRecord>(`/doctor/emr/records/${appointmentId}/export`).then((r) => r.data),
+
+  // D4: Lịch trực, Đăng ký đổi ca & Báo bận đột xuất
+  schedule: (from: string, to: string) =>
+    http.get<DoctorScheduleOverview>('/doctor/schedule', { params: { from, to } }).then((r) => r.data),
+  swapCandidates: (date: string, workShiftId: number) =>
+    http.get<SwapCandidateDoctor[]>('/doctor/schedule/swap-candidates', { params: { date, workShiftId } }).then((r) => r.data),
+  createSwapRequest: (body: {
+    sourceDate: string
+    sourceWorkShiftId: number
+    targetDate: string
+    targetWorkShiftId: number
+    targetDoctorUserId?: number | null
+    reason: string
+  }) => http.post<DoctorShiftRequestItem>('/doctor/schedule/swap-requests', body).then((r) => r.data),
+  createUnavailableRequest: (body: { workDate: string; workShiftId: number; reason: string }) =>
+    http.post<DoctorShiftRequestItem>('/doctor/schedule/unavailable-requests', body).then((r) => r.data),
+  cancelScheduleRequest: (id: number) =>
+    http.post<DoctorShiftRequestItem>(`/doctor/schedule/requests/${id}/cancel`).then((r) => r.data),
+
+  // D0-A: Bảo mật 2FA TOTP & thiết bị tin cậy 30 ngày
+  securityStatus: () =>
+    http.get<DoctorSecurityStatus>('/doctor/security/2fa').then((r) => r.data),
+  setupTwoFactor: () =>
+    http.post<DoctorTwoFactorSetup>('/doctor/security/2fa/setup').then((r) => r.data),
+  enableTwoFactor: (body: { currentPassword: string; totpCode: string; acceptedConfidentiality: boolean }) =>
+    http.post<DoctorSecurityStatus>('/doctor/security/2fa/enable', body).then((r) => r.data),
+  revokeTrustedDevices: () =>
+    http.delete<void>('/doctor/security/trusted-devices').then((r) => r.data),
+
+  // D6: Giám sát bệnh nhân mạn tính
+  chronicPlans: (status?: string) =>
+    http.get<ChronicPlanSummary[]>('/doctor/chronic/plans', { params: status ? { status } : undefined }).then((r) => r.data),
+  chronicPlanDetail: (planId: number, metric?: CareMetric) =>
+    http.get<ChronicPlanDetail>(`/doctor/chronic/plans/${planId}`, { params: metric ? { metric } : undefined }).then((r) => r.data),
+  recordMeasurement: (planId: number, body: { metric: CareMetric; value: number }) =>
+    http.post<HealthMeasurementItem>(`/doctor/chronic/plans/${planId}/measurements`, body).then((r) => r.data),
+  handleChronicAlert: (measurementId: number, body: { alertAction: 'CONTACTED' | 'FOLLOW_UP_BOOKED'; alertNote: string }) =>
+    http.post<HealthMeasurementItem>(`/doctor/chronic/measurements/${measurementId}/handle`, body).then((r) => r.data),
+  updateChronicPlan: (planId: number, body: { thresholds: ThresholdRule[]; reminderTimes: string[]; status: 'ACTIVE' | 'ENDED' }) =>
+    http.put<ChronicPlanSummary>(`/doctor/chronic/plans/${planId}`, body).then((r) => r.data),
+
+  // D7: Thu nhập, hoa hồng & thưởng
+  myIncome: (month?: string) =>
+    http.get<DoctorIncomeResponse>('/doctor/income', { params: month ? { month } : undefined }).then((r) => r.data),
+  submitIncomeDispute: (month: string, note: string) =>
+    http.post<DoctorIncomeResponse>('/doctor/income/dispute', { month, note }).then((r) => r.data),
 }
 
 export async function openDoctorLabFile(labOrderId: number) {

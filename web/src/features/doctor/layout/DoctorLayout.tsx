@@ -1,10 +1,14 @@
 import {
+  CalendarOutlined,
   DesktopOutlined,
+  DollarOutlined,
   ExperimentOutlined,
   FileSearchOutlined,
+  HeartOutlined,
   LogoutOutlined,
   MedicineBoxOutlined,
   MenuOutlined,
+  SafetyCertificateOutlined,
   SwapLeftOutlined,
 } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
@@ -19,8 +23,12 @@ import DoctorNotificationBell from '../components/DoctorNotificationBell'
 import '../doctor.css'
 
 const QUEUE_PATH = '/doctor/queue'
+const SCHEDULE_PATH = '/doctor/schedule'
+const CHRONIC_PATH = '/doctor/chronic'
 const SUBS_PATH = '/doctor/substitutions'
 const EMR_PATH = '/doctor/emr'
+const INCOME_PATH = '/doctor/income'
+const SECURITY_PATH = '/doctor/security'
 
 export default function DoctorLayout() {
   const navigate = useNavigate()
@@ -45,11 +53,19 @@ export default function DoctorLayout() {
   if (!allowed) return <Navigate to="/" replace />
 
   const pendingCount = pendingSubs?.length ?? 0
-  const activeKey = pathname.startsWith(EMR_PATH)
-    ? EMR_PATH
-    : pathname.startsWith(SUBS_PATH)
-      ? SUBS_PATH
-      : QUEUE_PATH
+  const activeKey = pathname.startsWith(SECURITY_PATH)
+    ? SECURITY_PATH
+    : pathname.startsWith(INCOME_PATH)
+      ? INCOME_PATH
+      : pathname.startsWith(CHRONIC_PATH)
+        ? CHRONIC_PATH
+        : pathname.startsWith(SCHEDULE_PATH)
+          ? SCHEDULE_PATH
+          : pathname.startsWith(EMR_PATH)
+            ? EMR_PATH
+            : pathname.startsWith(SUBS_PATH)
+              ? SUBS_PATH
+              : QUEUE_PATH
 
   const logout = () => {
     tokenStore.clear()
@@ -61,6 +77,16 @@ export default function DoctorLayout() {
       key: QUEUE_PATH,
       icon: <MedicineBoxOutlined />,
       label: 'Hàng đợi & Khám bệnh',
+    },
+    {
+      key: SCHEDULE_PATH,
+      icon: <CalendarOutlined />,
+      label: 'Lịch trực & Báo bận',
+    },
+    {
+      key: CHRONIC_PATH,
+      icon: <HeartOutlined />,
+      label: 'Bệnh nhân mạn tính',
     },
     {
       key: SUBS_PATH,
@@ -78,6 +104,16 @@ export default function DoctorLayout() {
       key: EMR_PATH,
       icon: <FileSearchOutlined />,
       label: 'Tra cứu EMR',
+    },
+    {
+      key: INCOME_PATH,
+      icon: <DollarOutlined />,
+      label: 'Thu nhập & Hoa hồng',
+    },
+    {
+      key: SECURITY_PATH,
+      icon: <SafetyCertificateOutlined />,
+      label: 'Bảo mật 2FA',
     },
   ]
 

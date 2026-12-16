@@ -17,6 +17,8 @@ public interface ShiftRepository extends JpaRepository<Shift, Long> {
 
     java.util.List<Shift> findByWorkDate(LocalDate workDate);
 
+    java.util.List<Shift> findByDoctorIdAndWorkDateBetween(Long doctorId, LocalDate from, LocalDate to);
+
     java.util.List<Shift> findByWorkDateAndWorkShiftId(LocalDate workDate, Long workShiftId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

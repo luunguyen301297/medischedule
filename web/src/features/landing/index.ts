@@ -1,6 +1,8 @@
 // Cổng công khai của feature landing (trang giới thiệu + nội dung trang chủ).
 export { default as LandingLayout } from './LandingLayout'
 export { default as SiteNav } from './components/SiteNav'
+export { default as BookingDialog } from './components/BookingDialog'
+export { readBookingPrefill } from './bookingPrefill'
 export { DateStrip, SessionTiles } from './components/BookingPickers'
 export { bookingApi, contentApi, DEFAULT_HOMEPAGE, LIMITS, withDefaults } from './api'
 export type { BookingDoctor, BookingShift } from './api'

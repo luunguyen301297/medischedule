@@ -17,6 +17,7 @@ import vn.medischedule.schedule.domain.WorkShift;
 import vn.medischedule.schedule.dto.ScheduleDtos.AssignRequest;
 import vn.medischedule.schedule.dto.ScheduleDtos.AssignmentResponse;
 import vn.medischedule.schedule.dto.ScheduleDtos.ClinicShift;
+import vn.medischedule.schedule.dto.ScheduleDtos.DutyRow;
 import vn.medischedule.schedule.dto.ScheduleDtos.StaffOption;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftRequest;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
@@ -38,12 +39,15 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import vn.medischedule.schedule.domain.ShiftRequest;
+import vn.medischedule.schedule.repository.ShiftRequestRepository;
+
 /**
  * Ca làm việc chuẩn và phân ca nhân viên theo ngày.
  * ponytail: kiểm chồng giờ không khóa dòng (chỉ admin phân ca); cần chặn tuyệt đối thì exclusion constraint.
  */
 @Service
-@RequiredArgsConstructor
 @Transactional
 public class WorkScheduleService {
 
@@ -56,6 +60,22 @@ public class WorkScheduleService {
     private final WorkAssignmentRepository assignments;
     private final AuthService auth;
     private final ClinicCatalogService catalog;
+    private ShiftRequestRepository shiftRequests;
+
+    @Autowired
+    public WorkScheduleService(WorkShiftRepository shifts, ShiftRepository clinicShifts,
+                               WorkAssignmentRepository assignments, AuthService auth, ClinicCatalogService catalog) {
+        this.shifts = shifts;
+        this.clinicShifts = clinicShifts;
+        this.assignments = assignments;
+        this.auth = auth;
+        this.catalog = catalog;
+    }
+
+    @Autowired(required = false)
+    void setShiftRequests(ShiftRequestRepository shiftRequests) {
+        this.shiftRequests = shiftRequests;
+    }
 
     // ---------- Ca khám (bảng shift) cho đặt lịch ----------
 
@@ -82,6 +102,15 @@ public class WorkScheduleService {
     @Transactional(readOnly = true)
     public boolean isAssigned(LocalDate date, Long workShiftId, Long userId) {
         return assignments.existsByWorkDateAndWorkShiftIdAndUserId(date, workShiftId, userId);
+    }
+
+    /** Bác sĩ (staff.id) đang báo bận đột xuất (PENDING / HANDLED) ở buổi này (GĐ-05). */
+    @Transactional(readOnly = true)
+    public boolean isDoctorUnavailable(LocalDate date, Long workShiftId, Long doctorStaffId) {
+        return shiftRequests != null && doctorStaffId != null && workShiftId != null
+                && shiftRequests.existsByDoctorIdAndWorkDateAndWorkShiftIdAndTypeAndStatusIn(doctorStaffId, date,
+                workShiftId, ShiftRequest.Type.UNAVAILABLE,
+                List.of(ShiftRequest.Status.PENDING, ShiftRequest.Status.HANDLED));
     }
 
     /** Ca khám đã lưu của bác sĩ (staff.id) trong ngày + ca làm việc, nếu có. */
@@ -162,7 +191,7 @@ public class WorkScheduleService {
                 .filter(WorkShift::isActive).map(WorkShiftResponse::of).toList();
     }
 
-    /** Bác sĩ đang hoạt động được phân vào ca của ngày; specialtyId null = mọi khoa. A→Z. */
+    /** Bác sĩ đang hoạt động được phân vào ca của ngày (loại trừ bác sĩ đã báo bận đột xuất GĐ-05); specialtyId null = mọi khoa. A→Z. */
     @Transactional(readOnly = true)
     public List<DoctorOption> doctorsOnShift(LocalDate date, Long shiftId, Long specialtyId) {
         Set<Long> onShift = assignments.findByWorkDateAndWorkShiftId(date, shiftId).stream()
@@ -170,9 +199,41 @@ public class WorkScheduleService {
         if (onShift.isEmpty()) {
             return List.of();
         }
+        Set<Long> unavailableUserIds = Set.of();
+        if (shiftRequests != null) {
+            List<Long> unavailableStaffIds = shiftRequests.findUnavailableDoctorStaffIds(
+                    date, shiftId, List.of(ShiftRequest.Status.PENDING, ShiftRequest.Status.HANDLED));
+            if (!unavailableStaffIds.isEmpty()) {
+                unavailableUserIds = catalog.listDoctorStaffByIds(unavailableStaffIds).stream()
+                        .map(vn.medischedule.clinic.dto.ClinicDtos.DoctorStaffInfo::userId)
+                        .collect(Collectors.toSet());
+            }
+        }
+        Set<Long> blocked = unavailableUserIds;
         return catalog.doctorOptions().stream()
-                .filter(d -> onShift.contains(d.userId()))
+                .filter(d -> onShift.contains(d.userId()) && !blocked.contains(d.userId()))
                 .filter(d -> specialtyId == null || specialtyId.equals(d.specialtyId()))
+                .toList();
+    }
+
+    /** Bác sĩ đang hoạt động trực các ca đang bật trong khoảng ngày; xếp theo ngày, giờ ca, tên. */
+    @Transactional(readOnly = true)
+    public List<DutyRow> duty(LocalDate from, LocalDate to) {
+        Map<Long, WorkShiftResponse> open = activeShifts().stream()
+                .collect(Collectors.toMap(WorkShiftResponse::id, Function.identity()));
+        Map<Long, DoctorOption> doctors = catalog.doctorOptions().stream()
+                .collect(Collectors.toMap(DoctorOption::userId, Function.identity()));
+        Collator vi = Collator.getInstance(Locale.forLanguageTag("vi"));
+        return assignments.findByWorkDateBetween(from, to).stream()
+                .filter(a -> open.containsKey(a.getWorkShift().getId()) && doctors.containsKey(a.getUserId()))
+                .map(a -> {
+                    WorkShiftResponse s = open.get(a.getWorkShift().getId());
+                    DoctorOption d = doctors.get(a.getUserId());
+                    return new DutyRow(a.getWorkDate(), s.id(), s.name(), s.startTime(), s.endTime(),
+                            d.userId(), d.fullName(), d.specialtyId(), d.specialtyName());
+                })
+                .sorted(Comparator.comparing(DutyRow::date).thenComparing(DutyRow::start)
+                        .thenComparing(DutyRow::fullName, vi))
                 .toList();
     }
 

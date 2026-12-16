@@ -15,11 +15,13 @@ const BOOKINGS = '/admin/bookings'
 const RECEPTION = '/admin/reception'
 const RECEPTION_PATIENTS = '/admin/reception-patients'
 const PHARMACY = '/admin/pharmacy'
+const LAB = '/admin/lab'
 const FOLLOW_UPS = '/admin/follow-ups'
 const SUPPORT = '/admin/support'
-/** Trang lễ tân được vào; trang dược sĩ, support và các trang khác của khu quản trị chỉ ADMIN vai trò tương ứng. */
+/** Trang lễ tân được vào; trang dược sĩ, xét nghiệm, support chỉ ADMIN + vai trò tương ứng. */
 const RECEPTIONIST_PAGES = [BOOKINGS, RECEPTION, RECEPTION_PATIENTS, FOLLOW_UPS]
 const PHARMACIST_PAGES = [PHARMACY]
+const LAB_TECH_PAGES = [LAB]
 const CHAT_ROLES = ['ADMIN', 'SUPPORT']
 
 const pathMatches = (pathname: string, key: string) => pathname === key || pathname.startsWith(`${key}/`)
@@ -30,6 +32,7 @@ const MENU: MenuItem[] = [
   { key: RECEPTION_PATIENTS, icon: <IdcardOutlined />, label: 'Hồ sơ bệnh nhân' },
   { key: '/admin/doctor', icon: <MedicineBoxOutlined />, label: 'Bác sĩ' },
   { key: PHARMACY, icon: <ExperimentOutlined />, label: 'Dược sĩ' },
+  { key: LAB, icon: <ExperimentOutlined />, label: 'Xét nghiệm' },
   { key: '/admin/work-schedule', icon: <CalendarOutlined />, label: 'Lịch làm việc' },
   { key: FOLLOW_UPS, icon: <BellOutlined />, label: 'Nhắc tái khám' },
   { key: SUPPORT, icon: <MessageOutlined />, label: 'Chat CSKH' },
@@ -59,7 +62,9 @@ function menuFor(role: string, unread: number): MenuItem[] {
       ? MENU.filter((m) => m.key === SUPPORT)
       : role === 'PHARMACIST'
         ? MENU.filter((m) => PHARMACIST_PAGES.includes(m.key))
-        : MENU.filter((m) => m.key !== RECEPTION_PATIENTS)
+        : role === 'LAB_TECH'
+          ? MENU.filter((m) => LAB_TECH_PAGES.includes(m.key))
+          : MENU.filter((m) => m.key !== RECEPTION_PATIENTS)
 
   return items.map((m) => (m.key === SUPPORT && unread > 0
     ? { ...m, label: <span className="admin-menu-badge">{m.label}<Badge count={unread} size="small" /></span> }
@@ -94,7 +99,7 @@ export default function AdminLayout() {
 
   if (isLoading) return <Spin fullscreen />
   if (!me) return <Navigate to="/login" replace />
-  if (me.role !== 'ADMIN' && me.role !== 'RECEPTIONIST' && me.role !== 'PHARMACIST' && me.role !== 'SUPPORT') {
+  if (me.role !== 'ADMIN' && me.role !== 'RECEPTIONIST' && me.role !== 'PHARMACIST' && me.role !== 'LAB_TECH' && me.role !== 'SUPPORT') {
     return <Navigate to="/" replace />
   }
   if (me.role === 'RECEPTIONIST' && !RECEPTIONIST_PAGES.some((p) => pathMatches(pathname, p))) {
@@ -102,6 +107,9 @@ export default function AdminLayout() {
   }
   if (me.role === 'PHARMACIST' && !PHARMACIST_PAGES.some((p) => pathMatches(pathname, p))) {
     return <Navigate to={PHARMACY} replace />
+  }
+  if (me.role === 'LAB_TECH' && !LAB_TECH_PAGES.some((p) => pathMatches(pathname, p))) {
+    return <Navigate to={LAB} replace />
   }
   if (me.role === 'SUPPORT' && !pathMatches(pathname, SUPPORT)) {
     return <Navigate to={SUPPORT} replace />

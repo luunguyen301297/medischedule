@@ -17,5 +17,7 @@ public interface StaffRepository extends JpaRepository<Staff, Long> {
 
     Optional<Staff> findByUserId(Long userId);
 
+    Optional<Staff> findByLicenseNoIgnoreCase(String licenseNo);
+
     List<Staff> findByUserIdIn(Collection<Long> userIds);
 }

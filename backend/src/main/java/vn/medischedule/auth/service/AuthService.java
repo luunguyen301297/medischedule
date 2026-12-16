@@ -31,9 +31,9 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.Optional;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
-@RequiredArgsConstructor
 public class AuthService {
 
     private final UserRepository users;
@@ -41,11 +41,36 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final JwtService jwt;
     private final ApplicationEventPublisher events;
+    private List<DoctorLoginResolver> doctorResolvers = List.of();
+    private DoctorAuthService doctorAuth;
 
-    /** Đăng nhập bằng email, số điện thoại hoặc tên đăng nhập. */
-    @Transactional
-    public TokenResponse login(LoginRequest req) {
-        String login = req.login().trim();
+    @Autowired
+    public AuthService(UserRepository users, RoleRepository roles, PasswordEncoder encoder, JwtService jwt,
+                       ApplicationEventPublisher events) {
+        this.users = users;
+        this.roles = roles;
+        this.encoder = encoder;
+        this.jwt = jwt;
+        this.events = events;
+    }
+
+    @Autowired(required = false)
+    void setDoctorResolvers(List<DoctorLoginResolver> doctorResolvers) {
+        this.doctorResolvers = doctorResolvers == null ? List.of() : doctorResolvers;
+    }
+
+    @Autowired(required = false)
+    void setDoctorAuth(@org.springframework.context.annotation.Lazy DoctorAuthService doctorAuth) {
+        this.doctorAuth = doctorAuth;
+    }
+
+    /** Tìm tài khoản theo email, SĐT, tên đăng nhập hoặc Mã bác sĩ / số chứng chỉ hành nghề. */
+    @Transactional(readOnly = true)
+    public Optional<User> findByLoginToken(String rawLogin) {
+        if (rawLogin == null || rawLogin.isBlank()) {
+            return Optional.empty();
+        }
+        String login = rawLogin.trim();
         Optional<User> found;
         if (login.contains("@")) {
             found = users.findByEmailIgnoreCase(login);
@@ -55,11 +80,34 @@ public class AuthService {
         } else {
             found = users.findByUsernameIgnoreCase(login);
         }
-        User user = found
-                .filter(u -> encoder.matches(req.password(), u.getPasswordHash()))
+        if (found.isPresent()) {
+            return found;
+        }
+        for (DoctorLoginResolver resolver : doctorResolvers) {
+            Optional<User> resolved = resolver.resolveDoctorUserId(login)
+                    .flatMap(users::findById)
+                    .filter(u -> RoleCode.DOCTOR.equals(u.getRole().getCode()));
+            if (resolved.isPresent()) {
+                return resolved;
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Đăng nhập bằng email, số điện thoại, tên đăng nhập hoặc Mã bác sĩ (hỗ trợ 2FA TOTP & kích hoạt lần đầu D0-A/D0-B). */
+    @Transactional
+    public TokenResponse login(LoginRequest req) {
+        User user = findByLoginToken(req.login())
+                .filter(u -> u.getPasswordHash() != null && encoder.matches(req.password(), u.getPasswordHash()))
                 .orElseThrow(() -> ApiException.unauthorized("BAD_CREDENTIALS", "Tài khoản hoặc mật khẩu không đúng"));
         if (!user.isEnabled()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED", "Tài khoản đã bị khóa");
+        }
+        if (doctorAuth != null && RoleCode.DOCTOR.equals(user.getRole().getCode())) {
+            Optional<TokenResponse> doctorFlow = doctorAuth.interceptDoctorLogin(user, req);
+            if (doctorFlow.isPresent()) {
+                return doctorFlow.get();
+            }
         }
         user.setLastLoginAt(OffsetDateTime.now());
         return token(user);

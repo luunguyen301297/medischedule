@@ -185,3 +185,13 @@
 }
 .pt-summary-edit { margin-left: auto; }
 .pt-trend-card .ant-table a, .pt-sum-tabs .ant-table a { white-space: nowrap; }
+
+/* Trang Trợ lý y tế: chat toàn trang, không lề (assistant.css trong feature support tự canh cột) */
+.pt-main-chat { padding: 0; }
+/* Nút nổi "Đặt lịch khám": ngay trên nút chat CSKH (cùng cột, cùng cỡ nút ở support.css) */
+.pt-book-fab { position: fixed; right: 20px; bottom: 88px; z-index: 1000; }
+.pt-book-fab .ant-btn { width: 56px; height: 56px; font-size: 22px; }
+@media (max-width: 576px) {
+  .pt-book-fab { right: 12px; bottom: 70px; }
+  .pt-book-fab .ant-btn { width: 48px; height: 48px; font-size: 20px; }
+}

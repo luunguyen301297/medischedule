@@ -1,12 +1,12 @@
-import { CloseOutlined, LeftOutlined, PlusOutlined, RightOutlined } from '@ant-design/icons'
+import { CloseOutlined, LeftOutlined, PlusOutlined, RightOutlined, SwapOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, DatePicker, Empty, Form, Modal, Segmented, Select, Spin, Tag } from 'antd'
+import { Alert, App, Badge, Button, DatePicker, Empty, Form, Input, Modal, Segmented, Select, Space, Spin, Table, Tag } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import 'dayjs/locale/vi'
 import { useMemo, useState } from 'react'
 import { ROLE_LABEL, type Role } from '@/features/auth'
 import { errorMessage } from '@/shared/api/http'
-import { shiftTime, workShiftApi, type Assignment, type WorkShift } from './api'
+import { hhmm, shiftTime, workShiftApi, type AdminShiftRequestItem, type Assignment, type WorkShift } from './api'
 
 type Mode = 'day' | 'week' | 'month'
 const UNIT: Record<Mode, 'day' | 'week' | 'month'> = { day: 'day', week: 'week', month: 'month' }
@@ -42,6 +42,8 @@ export default function WorkSchedulePage() {
   // Ca đang mở hộp thoại thêm nhân viên (chế độ Ngày)
   const [adding, setAdding] = useState<WorkShift>()
   const [picked, setPicked] = useState<number[]>([])
+  const [requestsOpen, setRequestsOpen] = useState(false)
+  const [decisionNotes, setDecisionNotes] = useState<Record<number, string>>({})
 
   const days = useMemo(() => visibleDays(mode, anchor), [mode, anchor])
   const from = days[0].format(ISO)
@@ -51,6 +53,15 @@ export default function WorkSchedulePage() {
   const shifts = useQuery({ queryKey: ['admin', 'work-shifts'], queryFn: workShiftApi.list })
   const schedule = useQuery({ queryKey: ['admin', 'work-schedule', from, to], queryFn: () => workShiftApi.schedule(from, to) })
   const staff = useQuery({ queryKey: ['admin', 'work-staff'], queryFn: workShiftApi.staff, enabled: !!adding })
+  const pendingSwaps = useQuery({
+    queryKey: ['admin', 'pending-swap-count'],
+    queryFn: workShiftApi.pendingSwapCount,
+    refetchInterval: 30_000,
+  })
+  const shiftRequests = useQuery({
+    queryKey: ['admin', 'shift-requests'],
+    queryFn: () => workShiftApi.shiftRequests(),
+  })
 
   // ngày → ca → nhân viên (đã lọc vai trò)
   const byDay = useMemo(() => {
@@ -64,7 +75,31 @@ export default function WorkSchedulePage() {
     return map
   }, [schedule.data, role])
 
-  const refresh = () => qc.invalidateQueries({ queryKey: ['admin', 'work-schedule'] })
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ['admin', 'work-schedule'] })
+    qc.invalidateQueries({ queryKey: ['admin', 'shift-requests'] })
+    qc.invalidateQueries({ queryKey: ['admin', 'pending-swap-count'] })
+  }
+  const approveSwap = useMutation({
+    mutationFn: ({ id, note }: { id: number; note?: string }) => workShiftApi.approveSwap(id, note),
+    onSuccess: (res) => {
+      message.success(
+        res.affectedAppointments > 0
+          ? `Đã duyệt đổi ca cho ${res.doctorName}. Lưu ý: ca gốc có ${res.affectedAppointments} lịch hẹn cần phối hợp Lễ tân điều phối.`
+          : `Đã duyệt đổi ca và tự động cập nhật phân ca cho ${res.doctorName}`,
+      )
+      refresh()
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+  const rejectSwap = useMutation({
+    mutationFn: ({ id, note }: { id: number; note: string }) => workShiftApi.rejectSwap(id, note),
+    onSuccess: () => {
+      message.success('Đã từ chối yêu cầu đổi ca')
+      refresh()
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
   const assign = useMutation({
     mutationFn: workShiftApi.assign,
     onSuccess: (created) => {
@@ -218,9 +253,28 @@ export default function WorkSchedulePage() {
       <div className="admin-head">
         <div>
           <h1>Lịch làm việc</h1>
-          <p>Nhân viên đi làm theo ca. Chọn một ngày để phân ca.</p>
+          <p>Nhân viên đi làm theo ca. Chọn một ngày để phân ca hoặc duyệt yêu cầu đổi ca của bác sĩ.</p>
         </div>
+        <Badge count={pendingSwaps.data ?? 0} size="small">
+          <Button icon={<SwapOutlined />} onClick={() => setRequestsOpen(true)}>
+            Yêu cầu đổi ca & Báo bận
+          </Button>
+        </Badge>
       </div>
+
+      {(shiftRequests.data ?? []).some((r) => r.type === 'UNAVAILABLE' && r.status === 'PENDING') && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={`Có ${(shiftRequests.data ?? []).filter((r) => r.type === 'UNAVAILABLE' && r.status === 'PENDING').length} ca bác sĩ báo bận đột xuất đang được Lễ tân điều phối (màn Lễ tân › Bác sĩ báo bận).`}
+          action={
+            <Button size="small" onClick={() => setRequestsOpen(true)}>
+              Xem chi tiết
+            </Button>
+          }
+        />
+      )}
 
       <div className="ws-toolbar">
         <Segmented<Mode>
@@ -295,6 +349,130 @@ export default function WorkSchedulePage() {
             {staff.isSuccess && !staff.data.length && <Empty description="Không có nhân viên" />}
           </Form>
         </Spin>
+      </Modal>
+
+      <Modal
+        title="Yêu cầu đổi ca & Cảnh báo bác sĩ báo bận (D4 / A3)"
+        open={requestsOpen}
+        width={940}
+        footer={<Button onClick={() => setRequestsOpen(false)}>Đóng</Button>}
+        onCancel={() => setRequestsOpen(false)}
+      >
+        <Table<AdminShiftRequestItem>
+          rowKey="id"
+          size="small"
+          loading={shiftRequests.isFetching}
+          dataSource={shiftRequests.data ?? []}
+          pagination={{ pageSize: 6, hideOnSinglePage: true }}
+          scroll={{ x: 'max-content' }}
+          columns={[
+            {
+              title: 'Bác sĩ',
+              key: 'doc',
+              width: 170,
+              render: (_, r) => (
+                <div>
+                  <b>{r.doctorName}</b>
+                  <div style={{ fontSize: 12, color: 'var(--ms-ink-soft)' }}>{r.specialtyName ?? '—'}</div>
+                </div>
+              ),
+            },
+            {
+              title: 'Loại',
+              dataIndex: 'type',
+              width: 120,
+              render: (t: AdminShiftRequestItem['type']) =>
+                t === 'SWAP' ? <Tag color="processing">Đổi ca</Tag> : <Tag color="error">Báo bận</Tag>,
+            },
+            {
+              title: 'Ca trực & Nội dung',
+              key: 'detail',
+              render: (_, r) => (
+                <div style={{ fontSize: 13 }}>
+                  <div>
+                    Gốc: <b>{dayjs(r.workDate).format('DD/MM/YYYY')}</b> · {r.workShiftName} (
+                    {r.workShiftStart ? hhmm(r.workShiftStart) : ''}–{r.workShiftEnd ? hhmm(r.workShiftEnd) : ''})
+                    {r.affectedAppointments > 0 && (
+                      <Tag color="warning" style={{ marginInlineStart: 6 }}>
+                        {r.affectedAppointments} lịch hẹn
+                      </Tag>
+                    )}
+                  </div>
+                  {r.type === 'SWAP' && (
+                    <div>
+                      Đổi sang: <b>{r.targetWorkDate ? dayjs(r.targetWorkDate).format('DD/MM/YYYY') : '—'}</b> ·{' '}
+                      {r.targetWorkShiftName}
+                      {r.targetDoctorName ? ` (hoán đổi với ${r.targetDoctorName})` : ' (ca trống)'}
+                    </div>
+                  )}
+                  <div style={{ color: 'var(--ms-ink-soft)' }}>Lý do: {r.reason}</div>
+                </div>
+              ),
+            },
+            {
+              title: 'Xử lý',
+              key: 'action',
+              width: 280,
+              render: (_, r) => {
+                if (r.type === 'UNAVAILABLE') {
+                  return (
+                    <Tag color={r.status === 'HANDLED' ? 'cyan' : r.status === 'CANCELLED' ? 'default' : 'warning'}>
+                      {r.status === 'HANDLED'
+                        ? `Lễ tân đã điều phối${r.handledByName ? ` (${r.handledByName})` : ''}`
+                        : r.status === 'CANCELLED'
+                          ? 'Đã thu hồi'
+                          : 'Chờ Lễ tân điều phối (R3)'}
+                    </Tag>
+                  )
+                }
+                if (r.status !== 'PENDING') {
+                  return (
+                    <Tag color={r.status === 'APPROVED' ? 'success' : r.status === 'REJECTED' ? 'error' : 'default'}>
+                      {r.status === 'APPROVED'
+                        ? 'Đã duyệt (đã đổi phân ca)'
+                        : r.status === 'REJECTED'
+                          ? `Từ chối${r.decisionNote ? `: ${r.decisionNote}` : ''}`
+                          : 'Đã thu hồi'}
+                    </Tag>
+                  )
+                }
+                return (
+                  <div style={{ display: 'grid', gap: 6 }}>
+                    <Space>
+                      <Button
+                        size="small"
+                        type="primary"
+                        loading={approveSwap.isPending}
+                        onClick={() => approveSwap.mutate({ id: r.id, note: decisionNotes[r.id] })}
+                      >
+                        Duyệt đổi ca
+                      </Button>
+                      <Button
+                        size="small"
+                        danger
+                        loading={rejectSwap.isPending}
+                        onClick={() =>
+                          rejectSwap.mutate({
+                            id: r.id,
+                            note: decisionNotes[r.id]?.trim() || 'Không phù hợp định biên ca trực',
+                          })
+                        }
+                      >
+                        Từ chối
+                      </Button>
+                    </Space>
+                    <Input
+                      size="small"
+                      placeholder="Ghi chú duyệt / lý do từ chối"
+                      value={decisionNotes[r.id] ?? ''}
+                      onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [r.id]: e.target.value }))}
+                    />
+                  </div>
+                )
+              },
+            },
+          ]}
+        />
       </Modal>
     </div>
   )

@@ -76,6 +76,22 @@ Bỏ qua (demo): stream từng chữ, lưu lịch sử, chọn sẵn chuyên kho
   ảnh của lượt đó hiện trong bong bóng (object URL, không gửi lại ở lượt sau).
 - Không dùng bảng `ai_analysis` / MinIO (đó là cho khu bệnh nhân có lưu và bác sĩ duyệt — làm sau nếu cần).
 
+## Lịch trực, gợi ý bác sĩ, đặt lịch qua chat (task ai-doctor-booking)
+
+Chi tiết: `docs/tasks/ai-doctor-booking-ba-spec.md` (AC-16..37), `docs/reviews/design-review-ai-doctor-booking.md`,
+kết quả test `docs/tests/ai-doctor-booking-test-cases.md`. Điều cần nhớ khi sửa tiếp:
+
+- System prompt (bảng khoa, bảng triệu chứng, lịch trực 7 ngày, phí) phải giữ y hệt giữa các lượt để Ollama dùng lại
+  cache: giờ hiện tại, hướng dẫn xem ảnh, lịch tra sẵn theo câu khách hỏi đặt ở tin user cuối. Một dòng đổi theo phút
+  trong system prompt làm mỗi câu mất 2–3 phút thay vì 13–58 s.
+- Model nhỏ hay nói sai nên server chốt: có thẻ đặt lịch thì câu trả lời là câu tóm tắt do server viết; không có lịch
+  thì câu "đã đặt / đã xác nhận" bị thay (cả khi đang stream); câu trả lời rỗng có câu dự phòng. Lịch chỉ tạo khi khách
+  bấm "Xác nhận đặt lịch" (gọi đúng API của form trang chủ).
+- Khung chat hiện từng câu đã trọn; câu trả lời chia 2–3 đoạn.
+- Giới hạn đã biết: tra sẵn chỉ bắt "hôm nay / mai / thứ X / dd/MM", tên ca, khoa, bác sĩ — cách nói khác ("cuối tuần
+  này", "3 hôm nữa") model tự đọc bảng, có thể sai ca; khi chưa có thẻ, model đôi lúc vẫn nêu phí chỉ định cho bác sĩ
+  không nhận chỉ định (thẻ thì đúng). Câu đầu sau khởi động / đổi lịch / sang ngày vẫn ~2 phút.
+
 ## TL review
 
 APPROVED (inline): không đổi schema/quyền, endpoint đơn, theo pattern public + rate limit sẵn có. `needs_api_detail:
