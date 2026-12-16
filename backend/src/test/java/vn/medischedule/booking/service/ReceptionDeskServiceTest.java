@@ -232,6 +232,35 @@ class ReceptionDeskServiceTest {
     }
 
     @Test
+    void walkInPushesEstimatedStartAtToNextAvailableTenMinuteSlot() {
+        // Khung 19:00 đang có 1 người đang khám + 1 người chờ (slot 10p) -> khách vãng lai tiếp theo đẩy lên 19:20
+        Clock evening1900 = Clock.fixed(ZonedDateTime.of(TODAY, LocalTime.of(19, 2), AppointmentService.CLINIC_ZONE).toInstant(),
+                AppointmentService.CLINIC_ZONE);
+        service.clock = evening1900;
+        WorkShiftResponse evening = new WorkShiftResponse(3L, "Tối", LocalTime.of(17, 30), LocalTime.of(21, 0), "#0ea5e9", true);
+        ClinicShift shiftEvening = new ClinicShift(902L, 13L, LocalTime.of(17, 30), LocalTime.of(21, 0), 10, 21);
+        when(schedule.activeShift(3L)).thenReturn(evening);
+        when(schedule.isAssigned(TODAY, 3L, 100L)).thenReturn(true);
+        when(schedule.lockOrCreateClinicShift(eq(50L), eq(TODAY), any(), anyLong(), anyInt())).thenReturn(shiftEvening);
+        when(appointments.maxQueueNumber(902L)).thenReturn(2);
+        when(appointments.countInQueueInShift(902L)).thenReturn(2L);
+        when(appointments.findActiveStartAtInShift(902L)).thenReturn(List.of(
+                TODAY.atTime(19, 0).atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime(),
+                TODAY.atTime(19, 10).atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime()));
+
+        var newPatient = new ReceptionPatientRequest("Khách Tối", null, "Nữ", null, PHONE, null, null, null, null, null);
+        when(patients.createAtReceptionFull(newPatient))
+                .thenReturn(new PatientLite(89L, "BN000089", "Khách Tối", null, "Nữ", PHONE));
+
+        service.walkIn(9L, new WalkInRequest(3L, 100L, PHONE, null, newPatient, null));
+
+        var expected1920 = TODAY.atTime(19, 20).atZone(AppointmentService.CLINIC_ZONE).toOffsetDateTime();
+        verify(appointments).saveAndFlush(argThat(a -> a.getQueueNumber() == (short) 3
+                && a.getStartAt() != null
+                && a.getStartAt().isEqual(expected1920)));
+    }
+
+    @Test
     void markNoShowEnforcesStartTimeAndShiftStartThresholds() {
         Appointment a = new Appointment();
         a.setId(10L);

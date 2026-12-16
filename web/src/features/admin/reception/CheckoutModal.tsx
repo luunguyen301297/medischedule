@@ -90,11 +90,19 @@ export default function CheckoutModal({ appointmentId, onClose, onCheckedOut, on
     [lines],
   )
 
+  const bhytEligibleTotal = useMemo(
+    () =>
+      lines
+        .filter((l) => l.serviceType === 'LAB')
+        .reduce((sum, l) => sum + l.unitPrice * l.quantity, 0),
+    [lines],
+  )
+
   const bhytSuggestedForCurrentTotal = useMemo(() => {
     const d = preview.data
-    if (!d?.bhytActive || !d.bhytRate) return 0
-    return Math.round((total * d.bhytRate) / 100)
-  }, [preview.data, total])
+    if (!d?.bhytActive || !d.bhytRate || bhytEligibleTotal <= 0) return 0
+    return Math.round((bhytEligibleTotal * d.bhytRate) / 100)
+  }, [preview.data, bhytEligibleTotal])
 
   const payable = Math.max(0, total - insuranceAmount - discountAmount)
   const deductionInvalid = insuranceAmount + discountAmount > total
@@ -386,8 +394,13 @@ export default function CheckoutModal({ appointmentId, onClose, onCheckedOut, on
                       style={{ padding: '0 4px', height: 'auto' }}
                       onClick={() => setInsuranceAmount(bhytSuggestedForCurrentTotal)}
                     >
-                      (Gợi ý {d.bhytRate}%)
+                      (Gợi ý {d.bhytRate}% CLS)
                     </Button>
+                  )}
+                  {d.bhytActive && bhytEligibleTotal === 0 && total > 0 && (
+                    <span className="rcp-muted" style={{ fontSize: 12, marginLeft: 4 }}>
+                      (Không áp dụng cho phí khám)
+                    </span>
                   )}
                 </span>
                 <InputNumber

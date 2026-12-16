@@ -94,7 +94,8 @@ class CheckoutBillingServiceTest {
         assertThat(preview.unpaidItems()).hasSize(3);
         assertThat(preview.suggestedTotal()).isEqualByComparingTo("450000");
         assertThat(preview.bhytActive()).isTrue();
-        assertThat(preview.suggestedInsuranceAmount()).isEqualByComparingTo("360000");
+        // BHYT 80% chỉ áp dụng trên 150.000đ cận lâm sàng (LAB) = 120.000đ, không áp dụng cho phí khám & phụ phí chỉ định
+        assertThat(preview.suggestedInsuranceAmount()).isEqualByComparingTo("120000");
     }
 
     @Test
@@ -178,5 +179,28 @@ class CheckoutBillingServiceTest {
 
         assertThat(refunded.status()).isEqualTo(Invoice.Status.REFUNDED);
         assertThat(refunded.refundReason()).isEqualTo("Khách hủy dịch vụ");
+    }
+
+    @Test
+    void checkoutRejectsUncheckedInAppointment() {
+        Object[] bookedCtx = new Object[]{
+                10L, "BK123456", LocalDate.of(2026, 12, 13), "Sáng", null, "BOOKED",
+                20L, "BN000020", "Nguyễn Văn A", "0901234567", "Hà Nội",
+                null, null, null,
+                null, 1L, "Nội tổng quát", null, false
+        };
+        when(invoices.findAppointmentBillingContext(10L)).thenReturn(Collections.singletonList(bookedCtx));
+
+        CheckoutRequest req = new CheckoutRequest(
+                List.of(new CheckoutItemRequest(1L, 1)),
+                Invoice.PaymentMethod.CASH,
+                BigDecimal.ZERO,
+                BigDecimal.ZERO,
+                null,
+                null);
+
+        assertThatThrownBy(() -> service.checkout(10L, 5L, req))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("chưa check-in");
     }
 }

@@ -204,7 +204,7 @@ public class ClinicCatalogService {
         }
         Specialty s = new Specialty();
         s.setName(name);
-        s.setSlotMinutes(slotMinutes(req.slotMinutes(), (short) 15));
+        s.setSlotMinutes(slotMinutes(req.slotMinutes(), (short) 10));
         s = saveUniqueName(specialties, s, specialtyExists());
         assignDoctors(s, req.doctorUserIds());
         return toResponse(s);

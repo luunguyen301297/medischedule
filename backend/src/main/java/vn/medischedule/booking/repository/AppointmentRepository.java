@@ -55,6 +55,24 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @Query("select coalesce(max(a.queueNumber), 0) from Appointment a where a.shiftId = :shiftId")
     int maxQueueNumber(@Param("shiftId") Long shiftId);
 
+    /** Đếm số bệnh nhân đang chờ hoặc đang khám trong ca để đẩy khung giờ dự kiến cho khách tiếp theo. */
+    @Query("""
+            select count(a) from Appointment a
+            where a.shiftId = :shiftId
+              and a.status in (vn.medischedule.booking.domain.Appointment.Status.CHECKED_IN,
+                               vn.medischedule.booking.domain.Appointment.Status.IN_PROGRESS)
+            """)
+    long countInQueueInShift(@Param("shiftId") Long shiftId);
+
+    /** Các mốc start_at đang có trong ca (trừ lịch đã hủy) để tránh trùng slot khi cấp giờ dự kiến. */
+    @Query("""
+            select a.startAt from Appointment a
+            where a.shiftId = :shiftId
+              and a.startAt is not null
+              and a.status <> vn.medischedule.booking.domain.Appointment.Status.CANCELLED
+            """)
+    List<OffsetDateTime> findActiveStartAtInShift(@Param("shiftId") Long shiftId);
+
     /** Giờ đã có lịch (chưa hủy, không tính walk-in) của bác sĩ trong khoảng. */
     @Query("""
             select a.startAt from Appointment a

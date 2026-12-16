@@ -56,14 +56,14 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
             LEFT JOIN room r ON r.id = sh.room_id
             LEFT JOIN work_shift ws ON ws.id = a.work_shift_id
             WHERE a.visit_date = :visitDate
-              AND (a.status <> 'CANCELLED' OR EXISTS (SELECT 1 FROM invoice inv WHERE inv.appointment_id = a.id))
+              AND (a.status IN ('CHECKED_IN', 'IN_PROGRESS', 'DONE')
+                   OR EXISTS (SELECT 1 FROM invoice inv WHERE inv.appointment_id = a.id))
             ORDER BY
               CASE a.status
                 WHEN 'DONE' THEN 1
                 WHEN 'IN_PROGRESS' THEN 2
                 WHEN 'CHECKED_IN' THEN 3
-                WHEN 'BOOKED' THEN 4
-                ELSE 5
+                ELSE 4
               END,
               COALESCE(a.queue_number, 9999),
               a.id DESC

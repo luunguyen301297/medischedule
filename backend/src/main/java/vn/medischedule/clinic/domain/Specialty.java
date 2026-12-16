@@ -29,5 +29,5 @@ public class Specialty {
     private boolean active = true;
 
     /** Thời gian khám một lượt (phút), bội của 5 trong 5–120; là độ dài slot khi sinh ca khám. */
-    private short slotMinutes = 15;
+    private short slotMinutes = 10;
 }
