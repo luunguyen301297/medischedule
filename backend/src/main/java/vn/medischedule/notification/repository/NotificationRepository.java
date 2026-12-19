@@ -10,6 +10,7 @@ import vn.medischedule.notification.domain.Notification;
 
 import java.time.OffsetDateTime;
 import java.util.Collection;
+import java.util.Optional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
@@ -41,4 +42,34 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
               and n.readAt is null
             """)
     int markRead(@Param("userId") Long userId, @Param("ids") Collection<Long> ids, @Param("now") OffsetDateTime now);
+
+    @Modifying
+    @Query(value = """
+            INSERT INTO notification (user_id, channel, content, status, created_at, sent_at, type, ref_id, payload,
+                                      read_at, created_by_user_id, dedupe_key)
+            VALUES (:userId, 'IN_APP', :content, 'SENT', now(), now(), CAST(:type AS varchar), :refId,
+                    CAST(:payload AS jsonb), NULL, :createdByUserId, :dedupeKey)
+            ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
+            """, nativeQuery = true)
+    int insertInAppOnce(@Param("userId") Long userId,
+                        @Param("content") String content,
+                        @Param("type") String type,
+                        @Param("refId") Long refId,
+                        @Param("payload") String payload,
+                        @Param("createdByUserId") Long createdByUserId,
+                        @Param("dedupeKey") String dedupeKey);
+
+    Optional<Notification> findByDedupeKey(String dedupeKey);
+
+    Optional<Notification> findByIdAndUserIdAndChannelAndType(Long id, Long userId,
+                                                               Notification.Channel channel,
+                                                               Notification.Type type);
+
+    @Modifying
+    @Query(value = """
+            UPDATE notification
+            SET payload = jsonb_set(COALESCE(payload, '{}'::jsonb), '{actionRequired}', 'false'::jsonb, true)
+            WHERE id = :id AND user_id = :userId AND channel = 'IN_APP' AND type = 'MEDICATION_REMINDER'
+            """, nativeQuery = true)
+    int markMedicationActionHandled(@Param("userId") Long userId, @Param("id") Long id);
 }

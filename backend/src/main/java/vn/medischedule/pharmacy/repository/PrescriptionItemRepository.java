@@ -6,7 +6,9 @@ import org.springframework.data.repository.query.Param;
 import vn.medischedule.pharmacy.domain.PrescriptionItem;
 
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
 
 public interface PrescriptionItemRepository extends JpaRepository<PrescriptionItem, Long> {
     List<PrescriptionItem> findByPrescriptionId(Long prescriptionId);
@@ -65,5 +67,61 @@ public interface PrescriptionItemRepository extends JpaRepository<PrescriptionIt
         String getSubstituteStatus();
         String getSubstituteNote();
         Instant getSubstituteDecidedAt();
+    }
+
+    @Query(value = """
+            SELECT pi.id AS "itemId", rx.status AS "prescriptionStatus",
+                   rx.dispensed_at AS "dispensedAt", pi.days AS "days", pi.dosage AS "dosage",
+                   d.name AS "drugName", d.active_ingredient AS "activeIngredient",
+                   a.id AS "appointmentId", a.visit_date AS "visitDate", p.owner_user_id AS "ownerUserId"
+            FROM prescription_item pi
+            JOIN prescription rx ON rx.id = pi.prescription_id
+            JOIN appointment a ON a.id = rx.appointment_id
+            JOIN patient p ON p.id = a.patient_id
+            JOIN drug d ON d.id = pi.drug_id
+            WHERE pi.id = :itemId
+            """, nativeQuery = true)
+    Optional<MedicationOwnershipView> findMedicationOwnership(@Param("itemId") Long itemId);
+
+    interface MedicationOwnershipView {
+        Long getItemId();
+        String getPrescriptionStatus();
+        OffsetDateTime getDispensedAt();
+        Short getDays();
+        String getDosage();
+        String getDrugName();
+        String getActiveIngredient();
+        Long getAppointmentId();
+        String getVisitDate();
+        Long getOwnerUserId();
+    }
+
+    @Query(value = """
+            SELECT pi.id AS "itemId", a.id AS "appointmentId", to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate",
+                   COALESCE(sd.name, d.name) AS "drugName", COALESCE(sd.active_ingredient, d.active_ingredient) AS "activeIngredient",
+                   pi.dosage AS "dosage", pi.days AS "days",
+                   to_char(rx.dispensed_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS "dispensedDate"
+            FROM prescription_item pi
+            JOIN prescription rx ON rx.id = pi.prescription_id
+            JOIN appointment a ON a.id = rx.appointment_id
+            JOIN patient p ON p.id = a.patient_id
+            JOIN drug d ON d.id = pi.drug_id
+            LEFT JOIN drug sd ON sd.id = pi.substitute_drug_id AND pi.substitute_status = 'APPROVED'
+            WHERE rx.status = 'DISPENSED'
+              AND p.owner_user_id = :ownerUserId
+              AND p.merged_into_id IS NULL
+            ORDER BY a.visit_date DESC, pi.id DESC
+            """, nativeQuery = true)
+    List<PatientMedicationView> findPatientMedicationItems(@Param("ownerUserId") Long ownerUserId);
+
+    interface PatientMedicationView {
+        Long getItemId();
+        Long getAppointmentId();
+        String getVisitDate();
+        String getDrugName();
+        String getActiveIngredient();
+        String getDosage();
+        Short getDays();
+        String getDispensedDate();
     }
 }

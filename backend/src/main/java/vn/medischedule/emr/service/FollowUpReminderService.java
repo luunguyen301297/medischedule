@@ -1,11 +1,13 @@
 package vn.medischedule.emr.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.web.PagedModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.scheduling.annotation.Scheduled;
 import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.emr.dto.FollowUpDtos.FollowUpFilter;
@@ -18,6 +20,7 @@ import vn.medischedule.emr.repository.FollowUpQueryRepository.FollowUpRowView;
 import vn.medischedule.emr.repository.FollowUpQueryRepository.FollowUpSummaryView;
 import vn.medischedule.notification.domain.Notification;
 import vn.medischedule.notification.service.NotificationService;
+import vn.medischedule.booking.service.AppointmentService;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -40,12 +43,19 @@ public class FollowUpReminderService {
     static final int MAX_RANGE_DAYS = 366;
     static final int MAX_SELECTED = 200;
     static final int MAX_SEND_ALL = 1000;
+    static final int AUTO_PAGE_SIZE = 200;
 
     static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter VN_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final FollowUpQueryRepository followUps;
     private final NotificationService notifications;
+
+    @Autowired
+    AutomaticFollowUpSender automaticFollowUpSender;
+
+    @Autowired
+    private AppointmentService appointmentService;
 
     @Transactional(readOnly = true)
     public FollowUpList list(LocalDate from, LocalDate to, String q, int page, int size) {
@@ -100,11 +110,38 @@ public class FollowUpReminderService {
             if (!req.includeReminded() && r.getRemindCount() != null && r.getRemindCount() > 0) {
                 continue;
             }
-            notifications.sendInApp(r.getOwnerUserId(), Notification.Type.FOLLOW_UP, r.getRecordId(), content(r),
-                    payload(r), me.id());
+            if (appointmentService != null) appointmentService.lockPhoneForReminder(r.getPhone());
+                FollowUpRowView current = followUps.findEligibleByIds(List.of(r.getRecordId())).stream().findFirst().orElse(null);
+                if (current == null || current.getOwnerUserId() == null) continue;
+                if (!req.includeReminded() && current.getRemindCount() != null && current.getRemindCount() > 0) continue;
+                notifications.sendInApp(current.getOwnerUserId(), Notification.Type.FOLLOW_UP, current.getRecordId(), content(current),
+                    payload(current), me.id());
             sent++;
         }
         return new RemindResult(sent, Math.max(requested - sent, 0));
+    }
+
+    @Scheduled(cron = "0 0 9 * * *", zone = "Asia/Ho_Chi_Minh")
+    public void sendAutomaticFollowUps() {
+        LocalDate today = LocalDate.now(CLINIC_ZONE);
+        for (int offset : List.of(3, 1)) {
+            LocalDate target = today.plusDays(offset);
+            long afterId = 0;
+            List<FollowUpRowView> rows;
+            do {
+                rows = followUps.automaticPage(target, afterId, AUTO_PAGE_SIZE);
+                if (!rows.isEmpty()) afterId = rows.get(rows.size() - 1).getRecordId();
+                for (FollowUpRowView row : rows) {
+                try {
+                    automaticFollowUpSender.send(row, offset);
+                } catch (RuntimeException e) {
+                    // Isolated sender transaction: one bad patient must not abort the daily batch.
+                    org.slf4j.LoggerFactory.getLogger(FollowUpReminderService.class)
+                            .warn("Không gửi được nhắc tái khám recordId={}", row.getRecordId(), e);
+                }
+                }
+            } while (rows.size() == AUTO_PAGE_SIZE);
+        }
     }
 
     /** Nội dung cố định (GĐ-06); thiếu bác sĩ / chuyên khoa thì bỏ phần đó. */

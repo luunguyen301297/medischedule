@@ -311,17 +311,23 @@ class AiChatIntegrationTest extends QaIntegrationTest {
         jdbc.update("INSERT INTO medical_record (appointment_id, symptoms, diagnosis) SELECT id, 'x', "
                 + "'CHANDOAN-BIMAT' FROM appointment WHERE booking_code = ?", code);
 
-        JsonNode reply = chat(patient, "tôi bị đau đầu");
+        JsonNode withoutConsent = chat(patient, "tôi bị đau đầu", false);
+        assertThat(withoutConsent.get("doctors").get(0).get("lastVisit").isNull()).isTrue();
+        assertThat(lastRequest().toString()).doesNotContain("CHANDOAN-BIMAT", "NGUOITHAN QA", RELATIVE_PHONE);
+        assertThat(scheduleBlock()).contains("chưa đồng ý dùng hồ sơ").doesNotContain("Bác sĩ đã khám cho khách");
+
+        JsonNode reply = chat(patient, "tôi bị đau đầu", true);
         assertThat(reply.get("doctors").get(0).get("lastVisit").asText()).isEqualTo(visited.toString());
         String prompt = lastRequest().toString();
         assertThat(scheduleBlock()).contains("Bác sĩ đã khám cho khách: " + doctorName,
                 visited.format(DateTimeFormatter.ofPattern("dd/MM/yyyy")))
                 .doesNotContain(today.minusDays(5).format(DateTimeFormatter.ofPattern("dd/MM/yyyy")));
-        assertThat(prompt).doesNotContain("CHANDOAN-BIMAT", "NGUOITHAN QA", RELATIVE_PHONE, ACCOUNT_PHONE);
+        assertThat(prompt).contains("CHANDOAN-BIMAT")
+            .doesNotContain("NGUOITHAN QA", RELATIVE_PHONE, ACCOUNT_PHONE);
 
         // Khách vãng lai, vai trò khác, token hỏng: không có lịch sử khám
         for (String auth : new String[]{null, bearer("bacsi"), bearer("admin"), "Bearer khong-phai-token"}) {
-            JsonNode other = chat(auth, "tôi bị đau đầu");
+            JsonNode other = chat(auth, "tôi bị đau đầu", true);
             assertThat(other.get("doctors").get(0).get("lastVisit").isNull()).as(String.valueOf(auth)).isTrue();
             assertThat(scheduleBlock()).as(String.valueOf(auth)).doesNotContain("Bác sĩ đã khám cho khách");
         }
@@ -470,8 +476,14 @@ class AiChatIntegrationTest extends QaIntegrationTest {
     }
 
     private JsonNode chat(String auth, String question) throws Exception {
+        return chat(auth, question, false);
+    }
+
+    private JsonNode chat(String auth, String question, boolean usePatientContext) throws Exception {
         REQUESTS.clear();
-        var res = send(post("/api/public/ai/chat"), auth, ask(question));
+        Map<String, Object> request = new LinkedHashMap<>(ask(question));
+        request.put("usePatientContext", usePatientContext);
+        var res = send(post("/api/public/ai/chat"), auth, request);
         assertThat(res.getStatus()).as(body(res)).isEqualTo(200);
         return json.readTree(body(res));
     }

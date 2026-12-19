@@ -50,6 +50,11 @@ export default function AiAssistant({ fullName, onBook }: { fullName: string; on
         <div className="as-thread" aria-live="polite">
           <div className="as-thread-head">
             <Button icon={<PlusOutlined />} onClick={chat.reset} disabled={chat.busy}>Cuộc trò chuyện mới</Button>
+            {chat.patient && chat.hasPatientContextConsent && (
+              <Button type="link" onClick={chat.revokePatientContext} disabled={chat.busy}>
+                Ngừng dùng hồ sơ và xóa hội thoại
+              </Button>
+            )}
           </div>
           <AiTurns chat={chat} onBook={onBook} page />
         </div>
@@ -61,6 +66,7 @@ export default function AiAssistant({ fullName, onBook }: { fullName: string; on
         <p className="as-disclaimer">
           Trợ lý AI chỉ gợi ý, không thay cho chẩn đoán của bác sĩ. Dấu hiệu cấp cứu: gọi 115.
         </p>
+        <Button type="link" onClick={onBook}>Đặt thủ công nếu AI không đáp ứng được</Button>
       </div>
     </div>
   )

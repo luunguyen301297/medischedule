@@ -1,4 +1,4 @@
-import { CloseOutlined, PictureOutlined, RobotOutlined } from '@ant-design/icons'
+import { CloseOutlined, PictureOutlined, PlusOutlined, RobotOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
 import { Alert, App, Button, Descriptions, Form, Input, Tooltip } from 'antd'
 import dayjs from 'dayjs'
@@ -181,6 +181,9 @@ export function useAiChat(active: boolean) {
   const [photo, setPhoto] = useState<string | null>(null)
   /** Đã đồng ý gửi ảnh trong phiên trang này (AC-12) */
   const consented = useRef(false)
+  const profileConsented = useRef(false)
+  const profileConsentAsked = useRef(false)
+  const [hasPatientContextConsent, setHasPatientContextConsent] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
   const { message, modal } = App.useApp()
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: authApi.me, enabled: active && !!tokenStore.get() })
@@ -234,7 +237,7 @@ export function useAiChat(active: boolean) {
           'Content-Type': 'application/json', Accept: 'text/event-stream, application/json',
           ...(token && { Authorization: `Bearer ${token}` }),
         },
-        body: JSON.stringify({ messages, image }),
+        body: JSON.stringify({ messages, image, usePatientContext: profileConsented.current }),
       })
       if (!res.ok || !res.body) {
         // 400 / 429: server trả JSON {code, message} trước khi mở stream
@@ -261,11 +264,22 @@ export function useAiChat(active: boolean) {
     }
   }
 
-  const send = (text: string) => {
+  const send = async (text: string) => {
+    if (patient && !profileConsentAsked.current) {
+      const ok = await modal.confirm({
+        title: 'Cho trợ lý AI tham khảo hồ sơ bệnh án của bạn?',
+        content: 'Chỉ dùng dị ứng, bệnh nền/lần khám liên quan, thuốc và tóm tắt xét nghiệm của chính bạn trong cuộc trò chuyện này. AI vẫn không chẩn đoán thay bác sĩ.',
+        okText: 'Đồng ý',
+        cancelText: 'Không dùng hồ sơ',
+      })
+      profileConsentAsked.current = true
+      profileConsented.current = ok
+      setHasPatientContextConsent(ok)
+    }
     const history: Turn[] = [...turns, { role: 'user', content: text, image: photo ?? undefined }]
     setTurns(history)
     setPhoto(null)
-    void ask(history)
+    await ask(history)
   }
 
   /** Cuộc trò chuyện mới (không gọi khi đang trả lời: câu trả lời tới muộn sẽ nối vào hội thoại mới) */
@@ -273,13 +287,20 @@ export function useAiChat(active: boolean) {
     setTurns([])
     setFailed(null)
     setPhoto(null)
+    profileConsented.current = false
+    profileConsentAsked.current = false
+    setHasPatientContextConsent(false)
   }
+
+  /** Rút consent: xóa transcript local ngay để context cũ không được gửi lại ở lượt sau. */
+  const revokePatientContext = () => reset()
 
   const patch = (i: number, change: Partial<Turn>) =>
     setTurns((all) => all.map((t, j) => (j === i ? { ...t, ...change } : t)))
 
   return {
-    turns, busy, failed, photo, setPhoto, fileRef, patient, pickPhoto, ask, send, reset, patch,
+    turns, busy, failed, photo, setPhoto, fileRef, patient, hasPatientContextConsent,
+    pickPhoto, ask, send, reset, revokePatientContext, patch,
     shownDraft: completeSentences(draft ?? ''),
   }
 }
@@ -465,6 +486,19 @@ export default function AiChatWidget() {
               <b>{AI_LABEL}</b>
               <div className="sc-panel-sub">Gợi ý chuyên khoa theo triệu chứng</div>
             </div>
+            {chat.patient && chat.hasPatientContextConsent && (
+              <Tooltip title="Ngừng dùng hồ sơ và xóa hội thoại">
+                <Button type="text" onClick={chat.revokePatientContext} disabled={chat.busy}>
+                  Ngừng dùng hồ sơ
+                </Button>
+              </Tooltip>
+            )}
+            {chat.turns.length > 0 && (
+              <Tooltip title="Cuộc trò chuyện mới">
+                <Button type="text" icon={<PlusOutlined />} onClick={chat.reset} disabled={chat.busy}
+                  aria-label="Cuộc trò chuyện mới" />
+              </Tooltip>
+            )}
             <Button type="text" icon={<CloseOutlined />} onClick={() => setOpen(false)} aria-label="Thu nhỏ trợ lý AI" />
           </header>
           <div className="sc-body" ref={bodyRef} aria-live="polite">

@@ -260,6 +260,19 @@ export interface RecordSummary {
   vitals: SummaryVitals[]
 }
 
+export interface MedicationReminderItem {
+  prescriptionItemId: number
+  appointmentId: number
+  visitDate: string
+  drugName: string
+  activeIngredient: string | null
+  dosage: string
+  days: number
+  courseEndsOn: string
+  reminderTimes: string[]
+  enabled: boolean
+}
+
 /** Loại file được mở trong tab mới; loại khác tải xuống (backend cũng chỉ trả inline cho 4 loại này). */
 export const INLINE_FILE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf']
 
@@ -282,6 +295,9 @@ export const patientApi = {
   labFile: (appointmentId: number, labOrderId: number) =>
     http.get<Blob>(`/patient/records/${appointmentId}/lab-orders/${labOrderId}/file`, { responseType: 'blob' })
       .then((r) => r.data),
+  medicationReminders: () => http.get<MedicationReminderItem[]>('/patient/medication-reminders').then((r) => r.data),
+  putMedicationReminders: (prescriptionItemId: number, reminderTimes: string[]) =>
+    http.put<MedicationReminderItem>(`/patient/medication-reminders/${prescriptionItemId}`, { reminderTimes }).then((r) => r.data),
 }
 
 export const APPOINTMENTS_KEY = ['patient', 'appointments'] as const
