@@ -41,6 +41,7 @@ import java.util.UUID;
 public class PatientService {
 
     private static final Set<Short> BHYT_RATES = Set.of((short) 80, (short) 95, (short) 100);
+    private static final String PHONE_REGEX = "^0\\d{9}$";
     private static final char[] TEMP_PASSWORD_CHARS =
             "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789".toCharArray();
     private static final int TEMP_PASSWORD_LENGTH = 6;
@@ -241,6 +242,12 @@ public class PatientService {
         if (nationalId != null && patients.existsByNationalIdAndIdNot(nationalId, id)) {
             throw new ApiException(HttpStatus.CONFLICT, "NATIONAL_ID_EXISTS", "CCCD đã thuộc hồ sơ khác");
         }
+        if (req.bhytRate() != null && !BHYT_RATES.contains(req.bhytRate())) {
+            throw ApiException.badRequest("BHYT_RATE_INVALID", "Mức hưởng BHYT: 80, 95 hoặc 100");
+        }
+        if (p.getOwnerUserId() != null) {
+            auth.updateContact(p.getOwnerUserId(), req.fullName(), req.phone());
+        }
         apply(p, req);
         return PatientProfile.of(save(p));
     }
@@ -286,7 +293,7 @@ public class PatientService {
         return patients.findById(patientId).map(Patient::getOwnerUserId);
     }
 
-    /** Đọc hồ sơ đầy đủ cho hộp thoại tại quầy lễ tân (kèm email tài khoản nếu đã liên kết). */
+    /** Đọc hồ sơ đầy đủ cho hộp thoại tại quầy lễ tân (kèm email thật nếu có và cờ SĐT đã gắn TK khác). */
     @Transactional(readOnly = true)
     public PatientLite getForReception(Long id) {
         Patient p = patients.findById(id)
@@ -294,10 +301,15 @@ public class PatientService {
                 .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ không tồn tại"));
         String email = p.getOwnerUserId() == null ? null
                 : auth.briefs(List.of(p.getOwnerUserId())).values().stream()
-                .map(UserBrief::email)
+                .map(b -> AuthService.publicEmail(b.email()))
+                .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
-        return PatientLite.of(p, email);
+        boolean phoneUsedByOther = false;
+        if (p.getOwnerUserId() == null && p.getPhone() != null && !p.getPhone().isBlank()) {
+            phoneUsedByOther = auth.phoneOwners(List.of(p.getPhone().trim())).containsKey(p.getPhone().trim());
+        }
+        return PatientLite.of(p, email, phoneUsedByOther);
     }
 
     /** Tìm kiếm phân trang hồ sơ còn hiệu lực tại quầy lễ tân theo tên, SĐT, CCCD hoặc mã bệnh nhân. */
@@ -315,10 +327,20 @@ public class PatientService {
                 .distinct()
                 .toList();
         Map<Long, UserBrief> briefs = ownerIds.isEmpty() ? Map.of() : auth.briefs(ownerIds);
+        List<String> unownedPhones = list.stream()
+                .filter(p -> p.getOwnerUserId() == null && p.getPhone() != null && !p.getPhone().isBlank())
+                .map(p -> p.getPhone().trim())
+                .distinct()
+                .toList();
+        Map<String, Long> phoneOwners = unownedPhones.isEmpty() ? Map.of() : auth.phoneOwners(unownedPhones);
         List<PatientLite> rows = list.stream()
                 .map(p -> {
                     UserBrief b = p.getOwnerUserId() == null ? null : briefs.get(p.getOwnerUserId());
-                    return PatientLite.of(p, b == null ? null : b.email());
+                    String pubEmail = b == null ? null : AuthService.publicEmail(b.email());
+                    boolean phoneUsedByOther = p.getOwnerUserId() == null
+                            && p.getPhone() != null
+                            && phoneOwners.containsKey(p.getPhone().trim());
+                    return PatientLite.of(p, pubEmail, phoneUsedByOther);
                 })
                 .toList();
         long total = patients.countForReception(term, like);
@@ -341,12 +363,34 @@ public class PatientService {
         if (phone.isEmpty()) {
             throw ApiException.badRequest("PHONE_REQUIRED", "Hồ sơ chưa có số điện thoại để tạo tài khoản");
         }
+        if (!phone.matches(PHONE_REGEX)) {
+            throw ApiException.badRequest("PHONE_INVALID",
+                    "Số điện thoại không đúng định dạng 10 chữ số bắt đầu bằng 0");
+        }
         String rawPassword = generateTempPassword();
         User created = auth.createPatientAccountByPhone(rawPassword, p.getFullName(), phone);
         p.setOwnerUserId(created.getId());
         save(p);
         return new PatientAccountCreated(p.getId(), p.getPatientCode(), created.getId(),
                 p.getFullName(), phone, rawPassword);
+    }
+
+    /**
+     * Lễ tân cấp lại mật khẩu tạm 6 ký tự ngẫu nhiên cho hồ sơ bệnh nhân đã có tài khoản.
+     */
+    public PatientAccountCreated resetPasswordForPatient(Long patientId) {
+        Patient p = patients.findById(patientId)
+                .filter(x -> x.getMergedInto() == null)
+                .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ bệnh nhân không tồn tại"));
+        if (p.getOwnerUserId() == null) {
+            throw ApiException.badRequest("PATIENT_HAS_NO_ACCOUNT", "Hồ sơ này chưa được liên kết tài khoản");
+        }
+        String rawPassword = generateTempPassword();
+        User updated = auth.resetPatientPassword(p.getOwnerUserId(), rawPassword);
+        String loginPhone = updated.getPhone() != null && !updated.getPhone().isBlank()
+                ? updated.getPhone() : p.getPhone();
+        return new PatientAccountCreated(p.getId(), p.getPatientCode(), updated.getId(),
+                p.getFullName(), loginPhone, rawPassword);
     }
 
     private static String generateTempPassword() {
@@ -357,7 +401,7 @@ public class PatientService {
         return new String(buf);
     }
 
-    /** Lễ tân cập nhật nhanh CCCD, BHYT, địa chỉ, dị ứng tại quầy mà không đổi chủ sở hữu (AC-11, AC-12). */
+    /** Lễ tân cập nhật nhanh CCCD, BHYT, địa chỉ, dị ứng tại quầy mà không đổi chủ sở hữu; nếu đã có TK thì đồng bộ họ tên + SĐT đăng nhập. */
     public PatientLite updateAtReception(Long id, ReceptionPatientRequest req) {
         Patient p = patients.findById(id)
                 .filter(x -> x.getMergedInto() == null)
@@ -365,6 +409,10 @@ public class PatientService {
         String nationalId = blankToNull(req.nationalId());
         if (nationalId != null && patients.existsByNationalIdAndIdNot(nationalId, id)) {
             throw new ApiException(HttpStatus.CONFLICT, "NATIONAL_ID_EXISTS", "CCCD đã thuộc hồ sơ khác");
+        }
+        validateBhyt(req.bhytNumber(), req.bhytRate());
+        if (p.getOwnerUserId() != null) {
+            auth.updateContact(p.getOwnerUserId(), req.fullName(), req.phone());
         }
         applyReception(p, req);
         return PatientLite.of(save(p));

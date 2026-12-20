@@ -4,17 +4,18 @@ import type { PatientAccountCreated } from './api'
 
 interface Props {
   account: PatientAccountCreated | null
+  mode?: 'created' | 'reset'
   onClose: () => void
 }
 
-/** Hộp thoại hiển thị SĐT đăng nhập và mật khẩu tạm 6 ký tự vừa cấp cho bệnh nhân (chỉ hiển thị một lần). */
-export default function PatientAccountCredentialsModal({ account, onClose }: Props) {
+/** Hộp thoại hiển thị SĐT đăng nhập và mật khẩu tạm 6 ký tự vừa cấp hoặc vừa đặt lại cho bệnh nhân (chỉ hiển thị một lần). */
+export default function PatientAccountCredentialsModal({ account, mode = 'created', onClose }: Props) {
   const { message } = App.useApp()
 
   const handleCopy = async () => {
     if (!account) return
     const text = [
-      'Thông tin đăng nhập MediSchedule',
+      mode === 'reset' ? 'Mật khẩu tạm mới MediSchedule' : 'Thông tin đăng nhập MediSchedule',
       `Bệnh nhân: ${account.fullName} (${account.patientCode})`,
       `SĐT đăng nhập: ${account.phone}`,
       `Mật khẩu tạm: ${account.temporaryPassword}`,
@@ -29,7 +30,7 @@ export default function PatientAccountCredentialsModal({ account, onClose }: Pro
 
   return (
     <Modal
-      title="Đã tạo tài khoản bệnh nhân"
+      title={mode === 'reset' ? 'Đã cấp lại mật khẩu tạm' : 'Đã tạo tài khoản bệnh nhân'}
       open={!!account}
       width={460}
       centered
@@ -51,7 +52,11 @@ export default function PatientAccountCredentialsModal({ account, onClose }: Pro
             showIcon
             style={{ marginBottom: 14 }}
             message="Mật khẩu tạm chỉ hiển thị một lần"
-            description="Vui lòng đọc hoặc sao chép gửi cho bệnh nhân ngay. Bệnh nhân đăng nhập bằng số điện thoại bên dưới."
+            description={
+              mode === 'reset'
+                ? 'Mật khẩu cũ đã hết hiệu lực. Vui lòng đọc hoặc sao chép mật khẩu mới gửi cho bệnh nhân ngay.'
+                : 'Vui lòng đọc hoặc sao chép gửi cho bệnh nhân ngay. Bệnh nhân đăng nhập bằng số điện thoại bên dưới.'
+            }
           />
           <Descriptions bordered size="small" column={1}>
             <Descriptions.Item label="Bệnh nhân">

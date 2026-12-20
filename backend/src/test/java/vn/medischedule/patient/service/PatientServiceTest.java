@@ -2,6 +2,7 @@ package vn.medischedule.patient.service;
 
 import org.junit.jupiter.api.Test;
 import vn.medischedule.auth.domain.User;
+import vn.medischedule.auth.dto.AuthDtos.UserBrief;
 import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.patient.domain.Patient;
@@ -17,6 +18,7 @@ import vn.medischedule.patient.repository.PatientRepository;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -343,6 +345,93 @@ class PatientServiceTest {
                 .extracting("code")
                 .isEqualTo("PHONE_REQUIRED");
         verify(auth, never()).createPatientAccountByPhone(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void createAccountForPatientRejectsInvalidPhoneFormat() {
+        Patient p = patient(12L, "Lê Thị E");
+        p.setPhone("84912345678");
+        when(repo.findById(12L)).thenReturn(Optional.of(p));
+
+        assertThatThrownBy(() -> service.createAccountForPatient(12L))
+                .isInstanceOf(ApiException.class)
+                .extracting("code")
+                .isEqualTo("PHONE_INVALID");
+        verify(auth, never()).createPatientAccountByPhone(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void updateAtReceptionSyncsOwnerContactAndAbortsOnPhoneConflict() {
+        Patient existing = patient(7L, "Nguyễn Văn A");
+        existing.setOwnerUserId(42L);
+        when(repo.findById(7L)).thenReturn(Optional.of(existing));
+        when(repo.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+
+        service.updateAtReception(7L,
+                new ReceptionPatientRequest("Nguyễn Văn An", null, "Nam", null, "0988777666", null, null, null, null, null));
+        verify(auth).updateContact(42L, "Nguyễn Văn An", "0988777666");
+        assertThat(existing.getPhone()).isEqualTo("0988777666");
+
+        doThrow(new ApiException(HttpStatus.CONFLICT, "PHONE_EXISTS", "Trùng SĐT"))
+                .when(auth).updateContact(42L, "Nguyễn Văn An", "0977111222");
+        assertThatThrownBy(() -> service.updateAtReception(7L,
+                new ReceptionPatientRequest("Nguyễn Văn An", null, "Nam", null, "0977111222", null, null, null, null, null)))
+                .isInstanceOf(ApiException.class)
+                .extracting("code")
+                .isEqualTo("PHONE_EXISTS");
+        assertThat(existing.getPhone()).isEqualTo("0988777666");
+    }
+
+    @Test
+    void searchForReceptionHidesInternalEmailAndFlagsSharedPhone() {
+        Patient linkedInternal = patient(1L, "Nguyễn A");
+        linkedInternal.setOwnerUserId(10L);
+        linkedInternal.setPhone("0911111111");
+
+        Patient linkedReal = patient(2L, "Nguyễn B");
+        linkedReal.setOwnerUserId(11L);
+        linkedReal.setPhone("0922222222");
+
+        Patient familyShared = patient(3L, "Bé Con A");
+        familyShared.setPhone("0911111111");
+
+        when(repo.searchForReception("", "%%", 20, 0L)).thenReturn(List.of(linkedInternal, linkedReal, familyShared));
+        when(repo.countForReception("", "%%")).thenReturn(3L);
+        when(auth.briefs(List.of(10L, 11L))).thenReturn(Map.of(
+                10L, new UserBrief(10L, "Nguyễn A", "0911111111", "0911111111@patient.medischedule.local"),
+                11L, new UserBrief(11L, "Nguyễn B", "0922222222", "real@example.com")
+        ));
+        when(auth.phoneOwners(List.of("0911111111"))).thenReturn(Map.of("0911111111", 10L));
+
+        Page<PatientLite> page = service.searchForReception("", 0, 20);
+
+        assertThat(page.getContent().get(0).accountEmail()).isNull();
+        assertThat(page.getContent().get(0).phoneUsedByOtherAccount()).isFalse();
+        assertThat(page.getContent().get(1).accountEmail()).isEqualTo("real@example.com");
+        assertThat(page.getContent().get(2).phoneUsedByOtherAccount()).isTrue();
+    }
+
+    @Test
+    void resetPasswordForPatientGeneratesNewSixCharPasswordAndRejectsUnlinked() {
+        Patient unlinked = patient(15L, "Trần G");
+        when(repo.findById(15L)).thenReturn(Optional.of(unlinked));
+        assertThatThrownBy(() -> service.resetPasswordForPatient(15L))
+                .isInstanceOf(ApiException.class)
+                .extracting("code")
+                .isEqualTo("PATIENT_HAS_NO_ACCOUNT");
+
+        Patient linked = patient(16L, "Trần H");
+        linked.setOwnerUserId(88L);
+        when(repo.findById(16L)).thenReturn(Optional.of(linked));
+        User updatedUser = new User();
+        updatedUser.setId(88L);
+        updatedUser.setPhone(PHONE);
+        when(auth.resetPatientPassword(eq(88L), anyString())).thenReturn(updatedUser);
+
+        var res = service.resetPasswordForPatient(16L);
+        assertThat(res.userId()).isEqualTo(88L);
+        assertThat(res.temporaryPassword()).hasSize(6);
+        verify(auth).resetPatientPassword(88L, res.temporaryPassword());
     }
 
     private static Patient patient(Long id, String name) {

@@ -50,28 +50,40 @@ public final class PatientDtos {
     public record PatientLite(Long id, String patientCode, String fullName, LocalDate dateOfBirth, String gender,
                               String phone, String nationalId, String address, String bhytNumber,
                               LocalDate bhytValidTo, Short bhytRate, String allergyNote,
-                              Long ownerUserId, String accountEmail) {
+                              Long ownerUserId, String accountEmail, boolean phoneUsedByOtherAccount) {
 
         public PatientLite(Long id, String patientCode, String fullName, LocalDate dateOfBirth, String gender,
                            String phone) {
-            this(id, patientCode, fullName, dateOfBirth, gender, phone, null, null, null, null, null, null, null, null);
+            this(id, patientCode, fullName, dateOfBirth, gender, phone, null, null, null, null, null, null, null, null, false);
         }
 
         public PatientLite(Long id, String patientCode, String fullName, LocalDate dateOfBirth, String gender,
                            String phone, String nationalId, String address, String bhytNumber,
                            LocalDate bhytValidTo, Short bhytRate, String allergyNote) {
             this(id, patientCode, fullName, dateOfBirth, gender, phone, nationalId, address, bhytNumber,
-                    bhytValidTo, bhytRate, allergyNote, null, null);
+                    bhytValidTo, bhytRate, allergyNote, null, null, false);
+        }
+
+        public PatientLite(Long id, String patientCode, String fullName, LocalDate dateOfBirth, String gender,
+                           String phone, String nationalId, String address, String bhytNumber,
+                           LocalDate bhytValidTo, Short bhytRate, String allergyNote,
+                           Long ownerUserId, String accountEmail) {
+            this(id, patientCode, fullName, dateOfBirth, gender, phone, nationalId, address, bhytNumber,
+                    bhytValidTo, bhytRate, allergyNote, ownerUserId, accountEmail, false);
         }
 
         public static PatientLite of(Patient p) {
-            return of(p, null);
+            return of(p, null, false);
         }
 
         public static PatientLite of(Patient p, String accountEmail) {
+            return of(p, accountEmail, false);
+        }
+
+        public static PatientLite of(Patient p, String accountEmail, boolean phoneUsedByOtherAccount) {
             return new PatientLite(p.getId(), p.getPatientCode(), p.getFullName(), p.getDateOfBirth(), p.getGender(),
                     p.getPhone(), p.getNationalId(), p.getAddress(), p.getBhytNumber(), p.getBhytValidTo(),
-                    p.getBhytRate(), p.getAllergyNote(), p.getOwnerUserId(), accountEmail);
+                    p.getBhytRate(), p.getAllergyNote(), p.getOwnerUserId(), accountEmail, phoneUsedByOtherAccount);
         }
     }
 

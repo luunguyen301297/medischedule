@@ -2,6 +2,7 @@ package vn.medischedule.auth.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -35,6 +36,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class AuthService {
+
+    public static final String INTERNAL_PATIENT_EMAIL_SUFFIX = "@patient.medischedule.local";
+
+    /** Trả về null nếu là email kỹ thuật nội bộ (@patient.medischedule.local) để không hiển thị ra giao diện nghiệp vụ. */
+    public static String publicEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return null;
+        }
+        String trimmed = email.trim();
+        return isInternalPatientEmail(trimmed) ? null : trimmed;
+    }
+
+    public static boolean isInternalPatientEmail(String email) {
+        return email != null && email.trim().toLowerCase().endsWith(INTERNAL_PATIENT_EMAIL_SUFFIX);
+    }
 
     private final UserRepository users;
     private final RoleRepository roles;
@@ -176,10 +192,7 @@ public class AuthService {
         if (users.existsByPhone(ph)) {
             throw new ApiException(HttpStatus.CONFLICT, "PHONE_EXISTS", "Số điện thoại đã được sử dụng cho tài khoản khác");
         }
-        String email = ph + "@patient.medischedule.local";
-        if (users.existsByEmailIgnoreCase(email)) {
-            email = ph + "." + System.currentTimeMillis() + "@patient.medischedule.local";
-        }
+        String email = nextInternalPatientEmail(ph, null);
         User u = new User();
         u.setEmail(email);
         u.setUsername(null);
@@ -187,7 +200,40 @@ public class AuthService {
         u.setFullName(fullName.trim());
         u.setPhone(ph);
         u.setRole(role(RoleCode.PATIENT));
-        return users.save(u);
+        return saveUser(u);
+    }
+
+    /**
+     * Lễ tân cấp lại mật khẩu tạm cho tài khoản bệnh nhân tại quầy (chỉ cho phép vai trò PATIENT).
+     */
+    @Transactional
+    public User resetPatientPassword(Long userId, String rawPassword) {
+        User u = find(userId);
+        if (!RoleCode.PATIENT.equals(u.getRole().getCode())) {
+            throw new ApiException(HttpStatus.CONFLICT, "ACCOUNT_NOT_PATIENT",
+                    "Chỉ được cấp lại mật khẩu tại quầy cho tài khoản bệnh nhân");
+        }
+        u.setPasswordHash(encoder.encode(rawPassword));
+        return saveUser(u);
+    }
+
+    /** Map SĐT -> userId của các tài khoản đang giữ SĐT đó (một truy vấn batch, phục vụ nhận diện SĐT dùng chung). */
+    @Transactional(readOnly = true)
+    public Map<String, Long> phoneOwners(Collection<String> phones) {
+        if (phones == null || phones.isEmpty()) {
+            return Map.of();
+        }
+        List<String> normalized = phones.stream()
+                .filter(p -> p != null && !p.isBlank())
+                .map(String::trim)
+                .distinct()
+                .toList();
+        if (normalized.isEmpty()) {
+            return Map.of();
+        }
+        return users.findByPhoneIn(normalized).stream()
+                .filter(u -> u.getPhone() != null)
+                .collect(Collectors.toMap(User::getPhone, User::getId, (a, b) -> a));
     }
 
     /** Tài khoản theo id, cho module khác đọc. */
@@ -237,19 +283,50 @@ public class AuthService {
     }
 
     /**
-     * Đồng bộ họ tên + SĐT đăng nhập của tài khoản bệnh nhân khi bệnh nhân tự sửa hồ sơ. Chạy trong transaction của bên
-     * gọi: SĐT đã thuộc tài khoản khác → 409 PHONE_EXISTS và bên gọi rollback toàn bộ.
+     * Đồng bộ họ tên + SĐT đăng nhập của tài khoản bệnh nhân khi bệnh nhân tự sửa hồ sơ hoặc Lễ tân/Admin sửa hồ sơ.
+     * Chạy trong transaction của bên gọi: SĐT đã thuộc tài khoản khác → 409 PHONE_EXISTS và bên gọi rollback toàn bộ.
      */
     @Transactional
     public void updateContact(Long id, String fullName, String phone) {
         User u = find(id);
         String ph = phone.trim();
-        if (!ph.equals(u.getPhone()) && users.existsByPhone(ph)) {
+        boolean phoneChanged = !ph.equals(u.getPhone());
+        if (phoneChanged && users.existsByPhone(ph)) {
             throw new ApiException(HttpStatus.CONFLICT, "PHONE_EXISTS", "Số điện thoại đã được tài khoản khác sử dụng");
+        }
+        if (phoneChanged && isInternalPatientEmail(u.getEmail())) {
+            u.setEmail(nextInternalPatientEmail(ph, u.getId()));
         }
         u.setFullName(fullName.trim());
         u.setPhone(ph);
+        saveUser(u);
         events.publishEvent(new UserUpdatedEvent(u.getId(), u.getFullName(), ph));
+    }
+
+    private String nextInternalPatientEmail(String phone, Long currentUserId) {
+        String candidate = phone + INTERNAL_PATIENT_EMAIL_SUFFIX;
+        Optional<User> existing = users.findByEmailIgnoreCase(candidate);
+        if (existing.isEmpty() || (currentUserId != null && currentUserId.equals(existing.get().getId()))) {
+            return candidate;
+        }
+        return phone + "." + System.currentTimeMillis() + INTERNAL_PATIENT_EMAIL_SUFFIX;
+    }
+
+    /** Flush ngay trong transaction để bắt vi phạm unique index (uq_users_phone, users_email_key) khi ghi đồng thời. */
+    private User saveUser(User u) {
+        try {
+            return users.saveAndFlush(u);
+        } catch (DataIntegrityViolationException e) {
+            String msg = String.valueOf(e.getMostSpecificCause().getMessage()).toLowerCase();
+            if (msg.contains("uq_users_phone") || msg.contains("phone")) {
+                throw new ApiException(HttpStatus.CONFLICT, "PHONE_EXISTS",
+                        "Số điện thoại đã được sử dụng cho tài khoản khác");
+            }
+            if (msg.contains("users_email_key") || msg.contains("email")) {
+                throw new ApiException(HttpStatus.CONFLICT, "EMAIL_EXISTS", "Email đã được sử dụng");
+            }
+            throw e;
+        }
     }
 
     private User find(Long id) {
