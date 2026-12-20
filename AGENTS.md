@@ -108,6 +108,15 @@ Ba quy tắc cốt lõi (chi tiết và bảng dừng ở [HARD-STOPS.md](.claud
    kịch bản test không đạt checklist. TL REVISION / CR REQUEST CHANGES / QA FAILED tự lặp lại, không hỏi.
 3. Không implement khi flow cần Tech Lead duyệt mà chưa có.
 
+### Cổng quy trình bắt buộc (không làm tắt — kể cả khi không dùng Claude Code)
+
+Trước khi sửa bất kỳ file code sản phẩm nào, AI Agent **bắt buộc** tự kiểm qua 4 cổng sau (không bỏ qua dù sau `/compact`):
+
+1. **Khởi động**: chạy `python .claude/scripts/handoff.py status`, đọc `.claude/skills/route-task/SKILL.md`, khai báo `📋 Flow | 📍 Skill | 🧭 Mô hình` và **dừng chờ user xác nhận**.
+2. **Trước khi sửa code**: với Flow C / Full (đổi schema, API contract, quyền hoặc > 5 file), bắt buộc phải tạo `docs/tasks/<ten-task>-ba-spec.md` (ghi rõ AC, API contract, edge cases) và tạo HANDOFF. Chưa có → **không được sửa code**.
+3. **Sau khi code xong**: bắt buộc thực hiện checklist `qa-engineer` (unit test + kiểm thử API/DB/phân quyền theo từng AC + `typecheck`/UI) và báo cáo **bảng kết quả Pass/Fail**.
+4. **Đóng task**: đối chiếu `git diff` với AC trong file `.md`, cập nhật kết quả QA vào file spec và cập nhật trạng thái HANDOFF.
+
 Các task đang chạy trên máy này: `python .claude/scripts/handoff.py status` (Claude Code tự hiện `[HANDOFF]` ở đầu mỗi turn), mỗi task một file `docs/HANDOFF.<task>.local.md`
 (không git-tracked). Lịch sử task đã đóng: `docs/HANDOFF.history.md`. Các file khác (`WORKFLOW.md`, `HARD-STOPS.md`,
 `ORCHESTRATION.md`, `PROJECT/*.md`) chỉ đọc khi cần.

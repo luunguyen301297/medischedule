@@ -49,19 +49,35 @@ public final class PatientDtos {
     /** Hồ sơ cho ô chọn và cập nhật nhanh tại quầy lễ tân. */
     public record PatientLite(Long id, String patientCode, String fullName, LocalDate dateOfBirth, String gender,
                               String phone, String nationalId, String address, String bhytNumber,
-                              LocalDate bhytValidTo, Short bhytRate, String allergyNote) {
+                              LocalDate bhytValidTo, Short bhytRate, String allergyNote,
+                              Long ownerUserId, String accountEmail) {
 
         public PatientLite(Long id, String patientCode, String fullName, LocalDate dateOfBirth, String gender,
                            String phone) {
-            this(id, patientCode, fullName, dateOfBirth, gender, phone, null, null, null, null, null, null);
+            this(id, patientCode, fullName, dateOfBirth, gender, phone, null, null, null, null, null, null, null, null);
+        }
+
+        public PatientLite(Long id, String patientCode, String fullName, LocalDate dateOfBirth, String gender,
+                           String phone, String nationalId, String address, String bhytNumber,
+                           LocalDate bhytValidTo, Short bhytRate, String allergyNote) {
+            this(id, patientCode, fullName, dateOfBirth, gender, phone, nationalId, address, bhytNumber,
+                    bhytValidTo, bhytRate, allergyNote, null, null);
         }
 
         public static PatientLite of(Patient p) {
+            return of(p, null);
+        }
+
+        public static PatientLite of(Patient p, String accountEmail) {
             return new PatientLite(p.getId(), p.getPatientCode(), p.getFullName(), p.getDateOfBirth(), p.getGender(),
                     p.getPhone(), p.getNationalId(), p.getAddress(), p.getBhytNumber(), p.getBhytValidTo(),
-                    p.getBhytRate(), p.getAllergyNote());
+                    p.getBhytRate(), p.getAllergyNote(), p.getOwnerUserId(), accountEmail);
         }
     }
+
+    /** Kết quả sau khi lễ tân cấp tài khoản bệnh nhân bằng SĐT (mật khẩu tạm chỉ trả về một lần). */
+    public record PatientAccountCreated(Long patientId, String patientCode, Long userId, String fullName,
+                                        String phone, String temporaryPassword) {}
 
     /** Thông tin hành chính, BHYT và dị ứng lễ tân nhập/cập nhật nhanh tại quầy (không đổi chủ tài khoản). */
     public record ReceptionPatientRequest(

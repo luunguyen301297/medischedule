@@ -162,6 +162,34 @@ public class AuthService {
         return saved;
     }
 
+    /**
+     * Lễ tân cấp tài khoản bệnh nhân bằng SĐT cho một hồ sơ đã tồn tại.
+     * Tự sinh email nội bộ để thỏa ràng buộc users.email NOT NULL UNIQUE và không phát UserCreatedEvent
+     * để tránh listener tạo thêm hồ sơ bệnh nhân trùng lặp.
+     */
+    @Transactional
+    public User createPatientAccountByPhone(String rawPassword, String fullName, String phone) {
+        String ph = phone == null ? "" : phone.trim();
+        if (ph.isEmpty()) {
+            throw ApiException.badRequest("PHONE_REQUIRED", "Hồ sơ chưa có số điện thoại để tạo tài khoản");
+        }
+        if (users.existsByPhone(ph)) {
+            throw new ApiException(HttpStatus.CONFLICT, "PHONE_EXISTS", "Số điện thoại đã được sử dụng cho tài khoản khác");
+        }
+        String email = ph + "@patient.medischedule.local";
+        if (users.existsByEmailIgnoreCase(email)) {
+            email = ph + "." + System.currentTimeMillis() + "@patient.medischedule.local";
+        }
+        User u = new User();
+        u.setEmail(email);
+        u.setUsername(null);
+        u.setPasswordHash(encoder.encode(rawPassword));
+        u.setFullName(fullName.trim());
+        u.setPhone(ph);
+        u.setRole(role(RoleCode.PATIENT));
+        return users.save(u);
+    }
+
     /** Tài khoản theo id, cho module khác đọc. */
     @Transactional(readOnly = true)
     public UserResponse get(Long id) {

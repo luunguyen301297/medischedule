@@ -10,10 +10,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.medischedule.auth.domain.RoleCode;
+import vn.medischedule.auth.domain.User;
+import vn.medischedule.auth.dto.AuthDtos.UserBrief;
 import vn.medischedule.auth.dto.AuthDtos.UserCreatedEvent;
 import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.patient.domain.Patient;
+import vn.medischedule.patient.dto.PatientDtos.PatientAccountCreated;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.dto.PatientDtos.PatientProfile;
 import vn.medischedule.patient.dto.PatientDtos.PatientRequest;
@@ -21,10 +24,12 @@ import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
 import vn.medischedule.patient.dto.PatientDtos.SelfPatientRequest;
 import vn.medischedule.patient.repository.PatientRepository;
 
+import java.security.SecureRandom;
 import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -36,6 +41,10 @@ import java.util.UUID;
 public class PatientService {
 
     private static final Set<Short> BHYT_RATES = Set.of((short) 80, (short) 95, (short) 100);
+    private static final char[] TEMP_PASSWORD_CHARS =
+            "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789".toCharArray();
+    private static final int TEMP_PASSWORD_LENGTH = 6;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final PatientRepository patients;
     private final AuthService auth;
@@ -277,10 +286,18 @@ public class PatientService {
         return patients.findById(patientId).map(Patient::getOwnerUserId);
     }
 
-    /** Đọc hồ sơ đầy đủ cho hộp thoại tại quầy lễ tân. */
+    /** Đọc hồ sơ đầy đủ cho hộp thoại tại quầy lễ tân (kèm email tài khoản nếu đã liên kết). */
     @Transactional(readOnly = true)
     public PatientLite getForReception(Long id) {
-        return requireActive(id);
+        Patient p = patients.findById(id)
+                .filter(x -> x.getMergedInto() == null)
+                .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ không tồn tại"));
+        String email = p.getOwnerUserId() == null ? null
+                : auth.briefs(List.of(p.getOwnerUserId())).values().stream()
+                .map(UserBrief::email)
+                .findFirst()
+                .orElse(null);
+        return PatientLite.of(p, email);
     }
 
     /** Tìm kiếm phân trang hồ sơ còn hiệu lực tại quầy lễ tân theo tên, SĐT, CCCD hoặc mã bệnh nhân. */
@@ -291,10 +308,53 @@ public class PatientService {
         int pageSize = Math.min(Math.max(size, 1), 100);
         int pageNo = Math.max(page, 0);
         long offset = (long) pageNo * pageSize;
-        List<PatientLite> rows = patients.searchForReception(term, like, pageSize, offset)
-                .stream().map(PatientLite::of).toList();
+        List<Patient> list = patients.searchForReception(term, like, pageSize, offset);
+        List<Long> ownerIds = list.stream()
+                .map(Patient::getOwnerUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, UserBrief> briefs = ownerIds.isEmpty() ? Map.of() : auth.briefs(ownerIds);
+        List<PatientLite> rows = list.stream()
+                .map(p -> {
+                    UserBrief b = p.getOwnerUserId() == null ? null : briefs.get(p.getOwnerUserId());
+                    return PatientLite.of(p, b == null ? null : b.email());
+                })
+                .toList();
         long total = patients.countForReception(term, like);
         return new PageImpl<>(rows, PageRequest.of(pageNo, pageSize), total);
+    }
+
+    /**
+     * Lễ tân cấp tài khoản đăng nhập bằng SĐT cho hồ sơ bệnh nhân đã tồn tại.
+     * Mật khẩu 6 ký tự ngẫu nhiên được sinh an toàn và chỉ trả về một lần trong response.
+     */
+    public PatientAccountCreated createAccountForPatient(Long patientId) {
+        Patient p = patients.findById(patientId)
+                .filter(x -> x.getMergedInto() == null)
+                .orElseThrow(() -> ApiException.notFound("PATIENT_NOT_FOUND", "Hồ sơ bệnh nhân không tồn tại"));
+        if (p.getOwnerUserId() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "PATIENT_ALREADY_HAS_ACCOUNT",
+                    "Hồ sơ này đã được liên kết tài khoản");
+        }
+        String phone = p.getPhone() == null ? "" : p.getPhone().trim();
+        if (phone.isEmpty()) {
+            throw ApiException.badRequest("PHONE_REQUIRED", "Hồ sơ chưa có số điện thoại để tạo tài khoản");
+        }
+        String rawPassword = generateTempPassword();
+        User created = auth.createPatientAccountByPhone(rawPassword, p.getFullName(), phone);
+        p.setOwnerUserId(created.getId());
+        save(p);
+        return new PatientAccountCreated(p.getId(), p.getPatientCode(), created.getId(),
+                p.getFullName(), phone, rawPassword);
+    }
+
+    private static String generateTempPassword() {
+        char[] buf = new char[TEMP_PASSWORD_LENGTH];
+        for (int i = 0; i < buf.length; i++) {
+            buf[i] = TEMP_PASSWORD_CHARS[SECURE_RANDOM.nextInt(TEMP_PASSWORD_CHARS.length)];
+        }
+        return new String(buf);
     }
 
     /** Lễ tân cập nhật nhanh CCCD, BHYT, địa chỉ, dị ứng tại quầy mà không đổi chủ sở hữu (AC-11, AC-12). */

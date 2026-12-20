@@ -1,6 +1,7 @@
 package vn.medischedule.patient.service;
 
 import org.junit.jupiter.api.Test;
+import vn.medischedule.auth.domain.User;
 import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.patient.domain.Patient;
@@ -296,6 +297,52 @@ class PatientServiceTest {
 
         assertThat(res.getTotalElements()).isZero();
         verify(repo).searchForReception("", "%%", 1, 1L);
+    }
+
+    @Test
+    void createAccountForPatientGeneratesSixCharPasswordAndLinksOwner() {
+        Patient p = patient(12L, "Lê Thị E");
+        when(repo.findById(12L)).thenReturn(Optional.of(p));
+        when(repo.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+        User created = new User();
+        created.setId(99L);
+        when(auth.createPatientAccountByPhone(anyString(), eq("Lê Thị E"), eq(PHONE))).thenReturn(created);
+
+        var res = service.createAccountForPatient(12L);
+
+        assertThat(res.patientId()).isEqualTo(12L);
+        assertThat(res.patientCode()).isEqualTo("BN000012");
+        assertThat(res.userId()).isEqualTo(99L);
+        assertThat(res.phone()).isEqualTo(PHONE);
+        assertThat(res.temporaryPassword()).hasSize(6);
+        assertThat(p.getOwnerUserId()).isEqualTo(99L);
+        verify(auth).createPatientAccountByPhone(eq(res.temporaryPassword()), eq("Lê Thị E"), eq(PHONE));
+    }
+
+    @Test
+    void createAccountForPatientRejectsWhenAlreadyLinked() {
+        Patient p = patient(12L, "Lê Thị E");
+        p.setOwnerUserId(55L);
+        when(repo.findById(12L)).thenReturn(Optional.of(p));
+
+        assertThatThrownBy(() -> service.createAccountForPatient(12L))
+                .isInstanceOf(ApiException.class)
+                .extracting("code")
+                .isEqualTo("PATIENT_ALREADY_HAS_ACCOUNT");
+        verify(auth, never()).createPatientAccountByPhone(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void createAccountForPatientRejectsWhenPhoneMissing() {
+        Patient p = patient(12L, "Lê Thị E");
+        p.setPhone("   ");
+        when(repo.findById(12L)).thenReturn(Optional.of(p));
+
+        assertThatThrownBy(() -> service.createAccountForPatient(12L))
+                .isInstanceOf(ApiException.class)
+                .extracting("code")
+                .isEqualTo("PHONE_REQUIRED");
+        verify(auth, never()).createPatientAccountByPhone(anyString(), anyString(), anyString());
     }
 
     private static Patient patient(Long id, String name) {

@@ -33,6 +33,7 @@ import vn.medischedule.booking.dto.DoctorRequestDtos.ScheduleDoctorRequest;
 import vn.medischedule.booking.dto.DoctorRequestDtos.StaffDoctorRequestRow;
 import vn.medischedule.booking.service.AppointmentService;
 import vn.medischedule.booking.service.DoctorRequestService;
+import vn.medischedule.patient.dto.PatientDtos.PatientAccountCreated;
 import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
 import vn.medischedule.patient.service.PatientService;
@@ -164,6 +165,12 @@ public class ReceptionAppointmentController {
     @PutMapping("/patients/{id}")
     public PatientLite updatePatient(@PathVariable Long id, @Valid @RequestBody ReceptionPatientRequest req) {
         return patients.updateAtReception(id, req);
+    }
+
+    @PostMapping("/patients/{id}/account")
+    @ResponseStatus(HttpStatus.CREATED)
+    public PatientAccountCreated createPatientAccount(@PathVariable Long id) {
+        return patients.createAccountForPatient(id);
     }
 
     @GetMapping("/patients/{id}/appointments")
