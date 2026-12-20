@@ -26,7 +26,7 @@ Hoàn thiện trải nghiệm vận hành cho Lễ tân và chuẩn hóa ranh gi
    - Tự động chuyển sang ca đang mở kế tiếp trong ngày (hoặc ca đầu tiên ngày mai nếu hôm nay đã hết ca) và tự chọn sẵn khung giờ trống sớm nhất của bác sĩ.
 
 ### Hạng mục 3 — Tạo tài khoản cho khách hàng tại quầy
-- **Trạng thái:** Tạm hoãn theo yêu cầu người dùng, chưa triển khai trong đợt này.
+- **Trạng thái:** Đã tách sang và triển khai tại [`reception-create-patient-account-ba-spec.md`](reception-create-patient-account-ba-spec.md).
 
 ## 2. Ghi chú các tinh chỉnh liên quan đã áp dụng trong đợt
 - **Khách vãng lai & thời lượng khám 10 phút/lượt**:

@@ -1,9 +1,9 @@
-import { HistoryOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { HistoryOutlined, PlusOutlined, ReloadOutlined, UserAddOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Empty, Form, Input, Modal, Table, Tag } from 'antd'
+import { App, Button, Empty, Form, Input, Modal, Popconfirm, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
 import {
   CHANNEL_LABEL,
@@ -12,7 +12,8 @@ import {
   type AppointmentStatus,
   type PatientLite,
 } from '../booking/api'
-import { receptionDeskApi } from './api'
+import { receptionDeskApi, type PatientAccountCreated } from './api'
+import PatientAccountCredentialsModal from './PatientAccountCredentialsModal'
 import PatientFormFields, { buildPatientRequest, type PatientFieldsModel } from './PatientFormFields'
 import PatientQuickModal from './PatientQuickModal'
 import './reception.css'
@@ -43,6 +44,8 @@ export default function ReceptionPatientsPage() {
   const [editingPatientId, setEditingPatientId] = useState<number | null>(null)
   const [historyPatient, setHistoryPatient] = useState<PatientLite | null>(null)
   const [historyPage, setHistoryPage] = useState(0)
+  const [createdAccount, setCreatedAccount] = useState<PatientAccountCreated | null>(null)
+  const createWithAccountRef = useRef(false)
   const [createForm] = Form.useForm<PatientFieldsModel>()
 
   const patientsQuery = useQuery({
@@ -59,13 +62,39 @@ export default function ReceptionPatientsPage() {
   })
 
   const createMut = useMutation({
-    mutationFn: (v: PatientFieldsModel) =>
-      receptionDeskApi.createPatient(buildPatientRequest(v, v.phone?.trim() ?? '')),
-    onSuccess: (created) => {
-      message.success(`Đã tạo hồ sơ ${created.fullName} (${created.patientCode})`)
+    mutationFn: async ({ v, withAccount }: { v: PatientFieldsModel; withAccount: boolean }) => {
+      const created = await receptionDeskApi.createPatient(buildPatientRequest(v, v.phone?.trim() ?? ''))
+      if (!withAccount) {
+        return { created, account: null as PatientAccountCreated | null, accountError: null as string | null }
+      }
+      try {
+        const account = await receptionDeskApi.createPatientAccount(created.id)
+        return { created, account, accountError: null as string | null }
+      } catch (err) {
+        return { created, account: null as PatientAccountCreated | null, accountError: errorMessage(err) }
+      }
+    },
+    onSuccess: ({ created, account, accountError }) => {
+      if (account) {
+        message.success(`Đã tạo hồ sơ ${created.fullName} (${created.patientCode}) và cấp tài khoản`)
+        setCreatedAccount(account)
+      } else if (accountError) {
+        message.warning(`Đã tạo hồ sơ ${created.patientCode}, nhưng chưa tạo được tài khoản: ${accountError}`)
+      } else {
+        message.success(`Đã tạo hồ sơ ${created.fullName} (${created.patientCode})`)
+      }
       setCreateOpen(false)
       createForm.resetFields()
       setPage(0)
+      qc.invalidateQueries({ queryKey: ['reception'] })
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
+  const createAccountMut = useMutation({
+    mutationFn: (patientId: number) => receptionDeskApi.createPatientAccount(patientId),
+    onSuccess: (res) => {
+      setCreatedAccount(res)
       qc.invalidateQueries({ queryKey: ['reception'] })
     },
     onError: (e) => message.error(errorMessage(e)),
@@ -124,13 +153,20 @@ export default function ReceptionPatientsPage() {
     {
       title: 'Dị ứng',
       dataIndex: 'allergyNote',
-      width: 180,
+      width: 160,
       render: (note: string | null) => (note ? <Tag color="error">{note}</Tag> : '—'),
+    },
+    {
+      title: 'Tài khoản',
+      key: 'account',
+      width: 130,
+      render: (_, p) =>
+        p.ownerUserId ? <Tag color="success">Đã có TK</Tag> : <Tag>Chưa có TK</Tag>,
     },
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 260,
+      width: 310,
       render: (_, p) => (
         <div className="rcp-actions rcp-actions-wide">
           <Button
@@ -140,6 +176,26 @@ export default function ReceptionPatientsPage() {
           >
             Cập nhật
           </Button>
+          {!p.ownerUserId && (
+            <Popconfirm
+              title="Tạo tài khoản bằng SĐT?"
+              description={`Đăng nhập bằng SĐT ${p.phone}, mật khẩu 6 ký tự ngẫu nhiên.`}
+              okText="Tạo tài khoản"
+              cancelText="Đóng"
+              onConfirm={() => createAccountMut.mutate(p.id)}
+            >
+              <Button
+                size="small"
+                type="primary"
+                ghost
+                icon={<UserAddOutlined />}
+                loading={createAccountMut.isPending && createAccountMut.variables === p.id}
+                aria-label={`Tạo tài khoản ${p.patientCode}`}
+              >
+                Tạo TK
+              </Button>
+            </Popconfirm>
+          )}
           <Button
             size="small"
             icon={<HistoryOutlined />}
@@ -280,19 +336,48 @@ export default function ReceptionPatientsPage() {
         open={createOpen}
         width={640}
         centered
-        okText="Tạo hồ sơ"
-        cancelText="Đóng"
-        confirmLoading={createMut.isPending}
         onCancel={() => setCreateOpen(false)}
-        onOk={() => createForm.submit()}
+        footer={[
+          <Button key="cancel" onClick={() => setCreateOpen(false)}>
+            Đóng
+          </Button>,
+          <Button
+            key="create-only"
+            loading={createMut.isPending && !createWithAccountRef.current}
+            onClick={() => {
+              createWithAccountRef.current = false
+              createForm.submit()
+            }}
+          >
+            Chỉ tạo hồ sơ
+          </Button>,
+          <Button
+            key="create-account"
+            type="primary"
+            icon={<UserAddOutlined />}
+            loading={createMut.isPending && createWithAccountRef.current}
+            onClick={() => {
+              createWithAccountRef.current = true
+              createForm.submit()
+            }}
+          >
+            Tạo hồ sơ & Tài khoản
+          </Button>,
+        ]}
         destroyOnClose
       >
-        <Form form={createForm} layout="vertical" requiredMark={false} onFinish={(v) => createMut.mutate(v)}>
+        <Form
+          form={createForm}
+          layout="vertical"
+          requiredMark={false}
+          onFinish={(v) => createMut.mutate({ v, withAccount: createWithAccountRef.current })}
+        >
           <PatientFormFields form={createForm} prefix="rcp-new-patient" />
         </Form>
       </Modal>
 
       <PatientQuickModal patientId={editingPatientId} onClose={() => setEditingPatientId(null)} />
+      <PatientAccountCredentialsModal account={createdAccount} onClose={() => setCreatedAccount(null)} />
 
       <Modal
         title={historyPatient ? `Lịch sử khám · ${historyPatient.fullName} (${historyPatient.patientCode})` : 'Lịch sử khám'}

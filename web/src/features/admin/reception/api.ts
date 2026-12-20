@@ -24,6 +24,15 @@ export interface ReceptionPatientRequest {
   allergyNote?: string | null
 }
 
+export interface PatientAccountCreated {
+  patientId: number
+  patientCode: string
+  userId: number
+  fullName: string
+  phone: string
+  temporaryPassword: string
+}
+
 export interface CheckInRequest {
   doctorUserId?: number
   startTime?: string
@@ -193,6 +202,8 @@ export const receptionDeskApi = {
       .then((r) => r.data),
   createPatient: (body: ReceptionPatientRequest) =>
     http.post<PatientLite>('/reception/patients', body).then((r) => r.data),
+  createPatientAccount: (patientId: number) =>
+    http.post<PatientAccountCreated>(`/reception/patients/${patientId}/account`).then((r) => r.data),
   patientAppointments: (id: number, page = 0, size = 10) =>
     http
       .get<Page<AppointmentRow>>(`/reception/patients/${id}/appointments`, {

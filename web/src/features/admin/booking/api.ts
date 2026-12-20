@@ -131,6 +131,8 @@ export interface PatientLite {
   bhytValidTo: string | null
   bhytRate: number | null
   allergyNote: string | null
+  ownerUserId?: number | null
+  accountEmail?: string | null
 }
 
 /** Buổi (ca làm việc) đang bật và bác sĩ trực: dùng lại endpoint public của form đặt lịch. */
