@@ -173,6 +173,11 @@ public class ReceptionAppointmentController {
         return patients.createAccountForPatient(id);
     }
 
+    @PostMapping("/patients/{id}/account/reset-password")
+    public PatientAccountCreated resetPatientAccountPassword(@PathVariable Long id) {
+        return patients.resetPasswordForPatient(id);
+    }
+
     @GetMapping("/patients/{id}/appointments")
     public Page<AppointmentRow> patientAppointments(@PathVariable Long id,
                                                     @RequestParam(defaultValue = "0") int page,

@@ -133,6 +133,7 @@ export interface PatientLite {
   allergyNote: string | null
   ownerUserId?: number | null
   accountEmail?: string | null
+  phoneUsedByOtherAccount?: boolean
 }
 
 /** Buổi (ca làm việc) đang bật và bác sĩ trực: dùng lại endpoint public của form đặt lịch. */

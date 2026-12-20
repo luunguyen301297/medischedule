@@ -1,6 +1,6 @@
-import { UserAddOutlined } from '@ant-design/icons'
+import { KeyOutlined, UserAddOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, App, Button, Form, Modal, Popconfirm, Spin, Tag } from 'antd'
+import { Alert, App, Button, Form, Modal, Popconfirm, Spin, Tag, Tooltip } from 'antd'
 import { useEffect, useState } from 'react'
 import { errorMessage } from '@/shared/api/http'
 import { receptionDeskApi, type PatientAccountCreated } from './api'
@@ -18,6 +18,7 @@ export default function PatientQuickModal({ patientId, onClose }: Props) {
   const qc = useQueryClient()
   const [form] = Form.useForm<PatientFieldsModel>()
   const [createdAccount, setCreatedAccount] = useState<PatientAccountCreated | null>(null)
+  const [credMode, setCredMode] = useState<'created' | 'reset'>('created')
 
   const detail = useQuery({
     queryKey: ['reception', 'patient-detail', patientId],
@@ -48,6 +49,17 @@ export default function PatientQuickModal({ patientId, onClose }: Props) {
   const createAccount = useMutation({
     mutationFn: (id: number) => receptionDeskApi.createPatientAccount(id),
     onSuccess: (res) => {
+      setCredMode('created')
+      setCreatedAccount(res)
+      qc.invalidateQueries({ queryKey: ['reception'] })
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
+  const resetPassword = useMutation({
+    mutationFn: (id: number) => receptionDeskApi.resetPatientPassword(id),
+    onSuccess: (res) => {
+      setCredMode('reset')
       setCreatedAccount(res)
       qc.invalidateQueries({ queryKey: ['reception'] })
     },
@@ -104,11 +116,39 @@ export default function PatientQuickModal({ patientId, onClose }: Props) {
                   <span style={{ marginRight: 8, fontWeight: 500 }}>Tài khoản đăng nhập:</span>
                   {detail.data.ownerUserId ? (
                     <Tag color="success">Đã có TK · {detail.data.phone}</Tag>
+                  ) : detail.data.phoneUsedByOtherAccount ? (
+                    <Tooltip title="Số điện thoại này đang gắn với một tài khoản khác (ví dụ người thân). Đổi sang SĐT riêng và lưu hồ sơ trước nếu cần tạo tài khoản độc lập.">
+                      <Tag color="warning">SĐT đã gắn TK khác</Tag>
+                    </Tooltip>
                   ) : (
                     <Tag>Chưa có tài khoản</Tag>
                   )}
                 </div>
-                {!detail.data.ownerUserId && (
+                {detail.data.ownerUserId ? (
+                  <Popconfirm
+                    title="Cấp lại mật khẩu tạm?"
+                    description={`Sinh mật khẩu mới 6 ký tự cho tài khoản SĐT ${detail.data.phone}. Mật khẩu cũ sẽ hết hiệu lực.`}
+                    okText="Cấp lại MK"
+                    cancelText="Đóng"
+                    onConfirm={() => resetPassword.mutate(detail.data!.id)}
+                  >
+                    <Button
+                      size="small"
+                      icon={<KeyOutlined />}
+                      loading={resetPassword.isPending}
+                    >
+                      Cấp lại MK
+                    </Button>
+                  </Popconfirm>
+                ) : detail.data.phoneUsedByOtherAccount ? (
+                  <Tooltip title="Đổi sang SĐT riêng và lưu hồ sơ trước khi tạo tài khoản độc lập.">
+                    <span>
+                      <Button size="small" icon={<UserAddOutlined />} disabled>
+                        Tạo tài khoản
+                      </Button>
+                    </span>
+                  </Tooltip>
+                ) : (
                   <Popconfirm
                     title="Tạo tài khoản bằng SĐT?"
                     description={`Tài khoản sẽ đăng nhập bằng SĐT ${detail.data.phone} với mật khẩu 6 ký tự ngẫu nhiên.`}
@@ -136,7 +176,11 @@ export default function PatientQuickModal({ patientId, onClose }: Props) {
           </>
         )}
       </Modal>
-      <PatientAccountCredentialsModal account={createdAccount} onClose={() => setCreatedAccount(null)} />
+      <PatientAccountCredentialsModal
+        account={createdAccount}
+        mode={credMode}
+        onClose={() => setCreatedAccount(null)}
+      />
     </>
   )
 }

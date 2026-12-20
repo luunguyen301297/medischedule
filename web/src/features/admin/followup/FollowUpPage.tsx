@@ -133,7 +133,9 @@ export default function FollowUpPage() {
         <div>
           <a href={`tel:${r.phone}`}>{r.phone}</a>
           {r.hasAccount
-            ? r.accountEmail && <div className="appt-sub">{r.accountEmail}</div>
+            ? r.accountEmail && !r.accountEmail.toLowerCase().endsWith('@patient.medischedule.local') && (
+                <div className="appt-sub">{r.accountEmail}</div>
+              )
             : <div><Tag className="fu-noacc">Không có tài khoản – liên hệ qua SĐT</Tag></div>}
         </div>
       ),

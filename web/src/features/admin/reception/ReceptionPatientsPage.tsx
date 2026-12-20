@@ -1,6 +1,6 @@
-import { HistoryOutlined, PlusOutlined, ReloadOutlined, UserAddOutlined } from '@ant-design/icons'
+import { HistoryOutlined, KeyOutlined, PlusOutlined, ReloadOutlined, UserAddOutlined } from '@ant-design/icons'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Empty, Form, Input, Modal, Popconfirm, Table, Tag } from 'antd'
+import { App, Button, Empty, Form, Input, Modal, Popconfirm, Table, Tag, Tooltip } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import dayjs from 'dayjs'
 import { useRef, useState } from 'react'
@@ -45,6 +45,7 @@ export default function ReceptionPatientsPage() {
   const [historyPatient, setHistoryPatient] = useState<PatientLite | null>(null)
   const [historyPage, setHistoryPage] = useState(0)
   const [createdAccount, setCreatedAccount] = useState<PatientAccountCreated | null>(null)
+  const [credMode, setCredMode] = useState<'created' | 'reset'>('created')
   const createWithAccountRef = useRef(false)
   const [createForm] = Form.useForm<PatientFieldsModel>()
 
@@ -77,6 +78,7 @@ export default function ReceptionPatientsPage() {
     onSuccess: ({ created, account, accountError }) => {
       if (account) {
         message.success(`Đã tạo hồ sơ ${created.fullName} (${created.patientCode}) và cấp tài khoản`)
+        setCredMode('created')
         setCreatedAccount(account)
       } else if (accountError) {
         message.warning(`Đã tạo hồ sơ ${created.patientCode}, nhưng chưa tạo được tài khoản: ${accountError}`)
@@ -94,6 +96,17 @@ export default function ReceptionPatientsPage() {
   const createAccountMut = useMutation({
     mutationFn: (patientId: number) => receptionDeskApi.createPatientAccount(patientId),
     onSuccess: (res) => {
+      setCredMode('created')
+      setCreatedAccount(res)
+      qc.invalidateQueries({ queryKey: ['reception'] })
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
+  const resetPasswordMut = useMutation({
+    mutationFn: (patientId: number) => receptionDeskApi.resetPatientPassword(patientId),
+    onSuccess: (res) => {
+      setCredMode('reset')
       setCreatedAccount(res)
       qc.invalidateQueries({ queryKey: ['reception'] })
     },
@@ -159,14 +172,25 @@ export default function ReceptionPatientsPage() {
     {
       title: 'Tài khoản',
       key: 'account',
-      width: 130,
+      width: 155,
       render: (_, p) =>
-        p.ownerUserId ? <Tag color="success">Đã có TK</Tag> : <Tag>Chưa có TK</Tag>,
+        p.ownerUserId ? (
+          <div>
+            <Tag color="success">Đã có TK</Tag>
+            {p.accountEmail && <div className="appt-sub">{p.accountEmail}</div>}
+          </div>
+        ) : p.phoneUsedByOtherAccount ? (
+          <Tooltip title="Số điện thoại này đang dùng cho một tài khoản khác (người thân). Cập nhật sang SĐT riêng nếu khách cần tạo tài khoản độc lập.">
+            <Tag color="warning">SĐT đã gắn TK khác</Tag>
+          </Tooltip>
+        ) : (
+          <Tag>Chưa có TK</Tag>
+        ),
     },
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 310,
+      width: 330,
       render: (_, p) => (
         <div className="rcp-actions rcp-actions-wide">
           <Button
@@ -176,7 +200,32 @@ export default function ReceptionPatientsPage() {
           >
             Cập nhật
           </Button>
-          {!p.ownerUserId && (
+          {p.ownerUserId ? (
+            <Popconfirm
+              title="Cấp lại mật khẩu tạm?"
+              description={`Sinh mật khẩu mới 6 ký tự cho tài khoản SĐT ${p.phone}. Mật khẩu cũ hết hiệu lực.`}
+              okText="Cấp lại MK"
+              cancelText="Đóng"
+              onConfirm={() => resetPasswordMut.mutate(p.id)}
+            >
+              <Button
+                size="small"
+                icon={<KeyOutlined />}
+                loading={resetPasswordMut.isPending && resetPasswordMut.variables === p.id}
+                aria-label={`Cấp lại mật khẩu ${p.patientCode}`}
+              >
+                Cấp lại MK
+              </Button>
+            </Popconfirm>
+          ) : p.phoneUsedByOtherAccount ? (
+            <Tooltip title="SĐT đã gắn với tài khoản khác. Đổi sang SĐT riêng trước khi tạo tài khoản.">
+              <span>
+                <Button size="small" icon={<UserAddOutlined />} disabled aria-label={`Tạo tài khoản ${p.patientCode}`}>
+                  Tạo TK
+                </Button>
+              </span>
+            </Tooltip>
+          ) : (
             <Popconfirm
               title="Tạo tài khoản bằng SĐT?"
               description={`Đăng nhập bằng SĐT ${p.phone}, mật khẩu 6 ký tự ngẫu nhiên.`}
@@ -377,7 +426,11 @@ export default function ReceptionPatientsPage() {
       </Modal>
 
       <PatientQuickModal patientId={editingPatientId} onClose={() => setEditingPatientId(null)} />
-      <PatientAccountCredentialsModal account={createdAccount} onClose={() => setCreatedAccount(null)} />
+      <PatientAccountCredentialsModal
+        account={createdAccount}
+        mode={credMode}
+        onClose={() => setCreatedAccount(null)}
+      />
 
       <Modal
         title={historyPatient ? `Lịch sử khám · ${historyPatient.fullName} (${historyPatient.patientCode})` : 'Lịch sử khám'}

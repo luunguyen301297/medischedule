@@ -7,6 +7,7 @@ import org.springframework.data.web.PagedModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.medischedule.auth.security.AuthUser;
+import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.emr.dto.FollowUpDtos.FollowUpFilter;
 import vn.medischedule.emr.dto.FollowUpDtos.FollowUpList;
@@ -149,7 +150,8 @@ public class FollowUpReminderService {
 
     private static FollowUpRow toRow(FollowUpRowView v) {
         return new FollowUpRow(v.getRecordId(), v.getPatientId(), v.getPatientCode(), v.getPatientName(),
-                v.getDateOfBirth(), v.getGender(), v.getPhone(), v.getOwnerUserId() != null, v.getAccountEmail(),
+                v.getDateOfBirth(), v.getGender(), v.getPhone(), v.getOwnerUserId() != null,
+                AuthService.publicEmail(v.getAccountEmail()),
                 v.getFollowUpDate(), v.getVisitDate(), v.getBookingCode(), v.getDoctorName(), v.getSpecialtyName(),
                 v.getIcd10Code(), v.getDiagnosis(), v.getAdvice(),
                 v.getRemindCount() == null ? 0 : v.getRemindCount(), clinicTime(v.getLastRemindedAt()));
