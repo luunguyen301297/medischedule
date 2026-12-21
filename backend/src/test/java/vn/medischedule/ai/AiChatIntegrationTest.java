@@ -308,8 +308,8 @@ class AiChatIntegrationTest extends QaIntegrationTest {
         jdbc.update("UPDATE appointment SET status = 'DONE', visit_date = ?, finished_at = now() "
                 + "WHERE booking_code = ?", today.minusDays(5),
                 json.readTree(body(relative)).get("bookingCode").asText());
-        jdbc.update("INSERT INTO medical_record (appointment_id, symptoms, diagnosis) SELECT id, 'x', "
-                + "'CHANDOAN-BIMAT' FROM appointment WHERE booking_code = ?", code);
+        jdbc.update("INSERT INTO medical_record (appointment_id, symptoms, diagnosis, signed_at) SELECT id, 'x', "
+                + "'CHANDOAN-BIMAT', now() FROM appointment WHERE booking_code = ?", code);
 
         JsonNode withoutConsent = chat(patient, "tôi bị đau đầu", false);
         assertThat(withoutConsent.get("doctors").get(0).get("lastVisit").isNull()).isTrue();
@@ -349,7 +349,7 @@ class AiChatIntegrationTest extends QaIntegrationTest {
         // AC-25: bác sĩ từng khám không còn ca trong 7 ngày
         jdbc.update("DELETE FROM work_assignment WHERE work_date >= ?", today);
         modelReply = "Nên khám.\n[[KHOA: " + specialtyName + "; CAP_CUU: KHONG]]";
-        assertThat(chat(patient, "tôi bị đau đầu").get("doctors")).isEmpty();
+        assertThat(chat(patient, "tôi bị đau đầu", true).get("doctors")).isEmpty();
         assertThat(scheduleBlock()).contains(doctorName, "hiện chưa có lịch trực 7 ngày tới");
     }
 
@@ -491,7 +491,7 @@ class AiChatIntegrationTest extends QaIntegrationTest {
     /** Request gần nhất của một câu hỏi thật (bỏ request làm nóng max_tokens = 1). */
     private static JsonNode lastRequest() {
         List<JsonNode> real = new ArrayList<>(REQUESTS);
-        real.removeIf(r -> r.has("max_tokens"));
+        real.removeIf(r -> r.path("max_tokens").asInt(-1) == 1);
         return real.get(real.size() - 1);
     }
 

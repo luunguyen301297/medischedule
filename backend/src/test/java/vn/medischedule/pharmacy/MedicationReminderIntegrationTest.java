@@ -62,7 +62,7 @@ class MedicationReminderIntegrationTest extends QaIntegrationTest {
 
     private String bearer(String username) throws Exception {
         MockHttpServletResponse response = send(post("/api/auth/login"), null,
-                Map.of("username", username, "password", "demo@123"));
+                Map.of("login", username, "password", "demo@123"));
         assertThat(response.getStatus()).as(body(response)).isEqualTo(200);
         return "Bearer " + json.readTree(body(response)).get("accessToken").asText();
     }
