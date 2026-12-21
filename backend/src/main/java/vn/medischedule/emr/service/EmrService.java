@@ -128,6 +128,30 @@ public class EmrService {
         return new RecordSummary(diagnoses, medications, labs, vitalRows);
     }
 
+    public record AiPatientContext(String allergyNote, List<String> diagnoses,
+                                   List<String> medications, List<String> labs) {}
+
+    /** Ngữ cảnh y tế giới hạn cho AI; chỉ gọi sau khi patient consent và kiểm sở hữu trong JWT. */
+    @Transactional(readOnly = true)
+    public AiPatientContext aiContext(Long userId) {
+        PatientProfile profile = patients.ownedBy(userId).orElse(null);
+        if (profile == null) return new AiPatientContext(null, List.of(), List.of(), List.of());
+        RecordSummary summary = summary(userId);
+        List<String> diagnoses = summary.diagnoses().stream()
+                .filter(d -> d.diagnosis() != null)
+                .limit(3)
+                .map(d -> d.icd10Code() == null ? d.diagnosis() : d.icd10Code() + " - " + d.diagnosis())
+                .toList();
+        List<String> medications = prescriptions.currentMedicationContext(profile.id(), LocalDate.now(clock));
+        List<String> labs = summary.labs().stream()
+                .filter(l -> l.value().value() != null)
+                .limit(5)
+                .map(l -> l.serviceName() + ": " + l.value().value()
+                        + (l.value().unit() == null ? "" : " " + l.value().unit()))
+                .toList();
+        return new AiPatientContext(profile.allergyNote(), diagnoses, medications, labs);
+    }
+
     public RecordDetail detail(Long userId, Long appointmentId) {
         Owned o = requireRecord(userId, appointmentId);
         MedicalRecord mr = o.record;

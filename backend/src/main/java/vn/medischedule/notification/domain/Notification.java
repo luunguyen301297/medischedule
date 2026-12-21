@@ -33,7 +33,8 @@ public class Notification {
         APPOINTMENT_CANCELLED,
         DOCTOR_REQUEST_SCHEDULED,
         DOCTOR_REQUEST_REJECTED,
-        QUEUE_REORDERED
+        QUEUE_REORDERED,
+        MEDICATION_REMINDER
     }
 
     public enum Status { QUEUED, SENT, FAILED }
@@ -83,4 +84,7 @@ public class Notification {
 
     /** Người gửi (audit, không hiện ở giao diện). */
     private Long createdByUserId;
+
+    /** Khóa idempotency của thông báo tự động; NULL với thông báo gửi thủ công. */
+    private String dedupeKey;
 }

@@ -9,6 +9,7 @@ export type NotificationType =
   | 'APPOINTMENT_CANCELLED'
   | 'DOCTOR_REQUEST_SCHEDULED'
   | 'DOCTOR_REQUEST_REJECTED'
+  | 'MEDICATION_REMINDER'
 
 /** payload của thông báo nhắc tái khám; followUpDate dạng YYYY-MM-DD */
 export interface FollowUpPayload {
@@ -44,4 +45,11 @@ export const notificationApi = {
   unreadCount: () =>
     http.get<{ count: number }>('/patient/notifications/unread-count').then((r) => r.data.count),
   markRead: (ids: number[]) => http.post<void>('/patient/notifications/read', { ids }).then(() => undefined),
+  medicationAction: (notificationId: number, action: 'TAKEN' | 'SNOOZE', snoozeMinutes?: 15 | 60) =>
+    http
+      .post<{ notificationId: number; occurrenceState: string; snoozedUntil: string | null }>(
+        `/patient/notifications/${notificationId}/medication-action`,
+        { action, ...(snoozeMinutes ? { snoozeMinutes } : {}) },
+      )
+      .then((r) => r.data),
 }

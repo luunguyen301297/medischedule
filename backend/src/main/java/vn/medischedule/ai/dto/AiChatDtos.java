@@ -26,7 +26,12 @@ public final class AiChatDtos {
     public record ChatRequest(
             @NotEmpty(message = "Chưa có câu hỏi")
             @Size(max = 10, message = "Lịch sử tối đa 10 tin") List<@NotNull(message = "Tin không hợp lệ") @Valid ChatMessage> messages,
-            @Size(max = 2_100_000, message = "Ảnh quá lớn, vui lòng chọn ảnh khác") String image) {}
+            @Size(max = 2_100_000, message = "Ảnh quá lớn, vui lòng chọn ảnh khác") String image,
+            Boolean usePatientContext) {
+        public ChatRequest(List<@NotNull(message = "Tin không hợp lệ") @Valid ChatMessage> messages, String image) {
+            this(messages, image, false);
+        }
+    }
 
     /** Bác sĩ đề xuất kèm ca gần nhất; {@code lastVisit} có = đã từng khám cho người đang chat. */
     public record SuggestedDoctor(Long userId, String fullName, String specialtyName, LocalDate date, Long workShiftId,

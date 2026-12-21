@@ -1,6 +1,6 @@
 import { BellOutlined, CalendarOutlined } from '@ant-design/icons'
+import { App, Badge, Button, Empty, Popover, Spin, Space } from 'antd'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Badge, Button, Empty, Popover, Spin } from 'antd'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { BOOKING_PREFILL_KEY, clinicToday, type BookingPrefill } from '@/features/landing'
@@ -10,6 +10,11 @@ import './notification-bell.css'
 
 const isFollowUp = (n: NotificationItem): n is NotificationItem & { payload: FollowUpPayload } =>
   n.type === 'FOLLOW_UP' && !!n.payload && typeof (n.payload as FollowUpPayload).followUpDate === 'string'
+
+const medicationActionRequired = (n: NotificationItem) =>
+  n.type === 'MEDICATION_REMINDER'
+  && !!n.payload
+  && (n.payload as Record<string, unknown>).actionRequired !== false
 
 const APPOINTMENT_TYPES = new Set([
   'APPOINTMENT_RESCHEDULED',
@@ -28,6 +33,7 @@ export default function NotificationBell() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [open, setOpen] = useState(false)
+  const { message } = App.useApp()
 
   const unread = useQuery({
     queryKey: NOTIFICATION_KEYS.unread,
@@ -64,7 +70,18 @@ export default function NotificationBell() {
   const book = (p: FollowUpPayload) => {
     const prefill: BookingPrefill = { date: p.followUpDate >= clinicToday() ? p.followUpDate : null }
     setOpen(false)
-    navigate('/', { state: { [BOOKING_PREFILL_KEY]: prefill } })
+    navigate('/me/assistant', { state: { [BOOKING_PREFILL_KEY]: prefill } })
+  }
+
+  const medicationAction = async (n: NotificationItem, action: 'TAKEN' | 'SNOOZE', snoozeMinutes?: 15 | 60) => {
+    try {
+      await notificationApi.medicationAction(n.id, action, snoozeMinutes)
+      await qc.invalidateQueries({ queryKey: NOTIFICATION_KEYS.list })
+      await qc.invalidateQueries({ queryKey: NOTIFICATION_KEYS.unread })
+      message.success(action === 'TAKEN' ? 'Đã ghi đã uống' : 'Đã đặt nhắc lại')
+    } catch (e) {
+      message.error(e instanceof Error ? e.message : 'Không xử lý được lời nhắc')
+    }
   }
 
   const count = unread.data ?? 0
@@ -117,6 +134,15 @@ export default function NotificationBell() {
                     >
                       Đặt lịch mới
                     </Button>
+                  )}
+                  {medicationActionRequired(n) && (
+                    <Space size="small">
+                      <Button size="small" type="primary" onClick={() => void medicationAction(n, 'TAKEN')}>
+                        Đã uống
+                      </Button>
+                      <Button size="small" onClick={() => void medicationAction(n, 'SNOOZE', 15)}>Nhắc sau 15 phút</Button>
+                      <Button size="small" onClick={() => void medicationAction(n, 'SNOOZE', 60)}>Nhắc sau 1 giờ</Button>
+                    </Space>
                   )}
                 </div>
               </div>

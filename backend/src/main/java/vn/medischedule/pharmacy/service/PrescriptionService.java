@@ -11,6 +11,7 @@ import vn.medischedule.pharmacy.dto.PharmacyDtos.PrescriptionView;
 import vn.medischedule.pharmacy.repository.PrescriptionRepository;
 
 import java.time.ZoneId;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -50,6 +51,11 @@ public class PrescriptionService {
             out.computeIfAbsent(i.getPrescription().getAppointmentId(), k -> new java.util.ArrayList<>()).add(line(i));
         }
         return out;
+    }
+
+    /** Thuốc của các đơn đã cấp phát còn trong liệu trình, dùng cho context AI có đồng ý của bệnh nhân. */
+    public List<String> currentMedicationContext(Long patientId, LocalDate today) {
+        return prescriptions.findCurrentMedicationContext(patientId, today);
     }
 
     static PrescriptionLine line(PrescriptionItem i) {

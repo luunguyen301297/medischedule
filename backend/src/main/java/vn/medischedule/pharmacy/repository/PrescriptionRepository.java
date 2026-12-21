@@ -11,6 +11,7 @@ import vn.medischedule.pharmacy.domain.PrescriptionItem;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDate;
 
 public interface PrescriptionRepository extends JpaRepository<Prescription, Long> {
 
@@ -50,4 +51,22 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
             order by i.id
             """)
     List<PrescriptionItem> findIssuedItemsForAppointments(@Param("appointmentIds") Collection<Long> appointmentIds);
+
+                @Query(value = """
+                                                SELECT COALESCE(sd.name, d.name) || CASE WHEN pi.dosage IS NULL THEN '' ELSE ' - ' || pi.dosage END
+                                                FROM prescription_item pi
+                                                JOIN prescription rx ON rx.id = pi.prescription_id
+                                                JOIN appointment a ON a.id = rx.appointment_id
+                                                JOIN patient p ON p.id = a.patient_id
+                                                JOIN drug d ON d.id = pi.drug_id
+                                                LEFT JOIN drug sd ON sd.id = pi.substitute_drug_id AND pi.substitute_status = 'APPROVED'
+                                                WHERE p.id = :patientId
+                                                        AND p.merged_into_id IS NULL
+                                                        AND rx.status = 'DISPENSED'
+                                                        AND rx.dispensed_at IS NOT NULL
+                                                        AND (rx.dispensed_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + (pi.days - 1) >= :today
+                                                ORDER BY rx.dispensed_at DESC, pi.id DESC
+                                                LIMIT 5
+                                                """, nativeQuery = true)
+                List<String> findCurrentMedicationContext(@Param("patientId") Long patientId, @Param("today") LocalDate today);
 }

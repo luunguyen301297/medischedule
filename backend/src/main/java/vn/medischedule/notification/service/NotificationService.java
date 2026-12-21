@@ -18,6 +18,7 @@ import java.time.ZoneId;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /** Thông báo trong ứng dụng (kênh IN_APP): module khác gửi qua {@link #sendInApp}, bệnh nhân đọc qua hộp thư. */
 @Service
@@ -54,6 +55,14 @@ public class NotificationService {
         return notifications.save(n).getId();
     }
 
+    @Transactional
+    public boolean sendInAppOnce(long userId, Notification.Type type, Long refId, String content, Object payload,
+                                 Long createdByUserId, String dedupeKey) {
+        String json = payload == null ? null : write(payload);
+        int inserted = notifications.insertInAppOnce(userId, content, type.name(), refId, json, createdByUserId, dedupeKey);
+        return inserted > 0;
+    }
+
     @Transactional(readOnly = true)
     public Page<NotificationItem> inbox(long userId, int page, int size) {
         int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
@@ -73,6 +82,22 @@ public class NotificationService {
             return;
         }
         notifications.markRead(userId, distinct, OffsetDateTime.now(clock));
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Notification> findInAppMedication(long userId, Long notificationId) {
+        return notifications.findByIdAndUserIdAndChannelAndType(notificationId, userId,
+                Notification.Channel.IN_APP, Notification.Type.MEDICATION_REMINDER);
+    }
+
+    @Transactional
+    public void markMedicationActionHandled(long userId, Long notificationId) {
+        notifications.markMedicationActionHandled(userId, notificationId);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<Notification> findByDedupeKey(String dedupeKey) {
+        return notifications.findByDedupeKey(dedupeKey);
     }
 
     private NotificationItem toItem(Notification n) {

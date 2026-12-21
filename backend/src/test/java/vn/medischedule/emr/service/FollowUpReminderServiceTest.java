@@ -1,6 +1,7 @@
 package vn.medischedule.emr.service;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.emr.dto.FollowUpDtos.FollowUpFilter;
@@ -33,6 +34,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.isNull;
 
 /** Unit test Nhắc tái khám: validate khoảng ngày / request, gửi theo lựa chọn và gửi tất cả, nội dung thông báo. */
 class FollowUpReminderServiceTest {
@@ -43,7 +45,12 @@ class FollowUpReminderServiceTest {
 
     FollowUpQueryRepository repo = mock(FollowUpQueryRepository.class);
     NotificationService notifications = mock(NotificationService.class);
+    AutomaticFollowUpSender automaticSender = mock(AutomaticFollowUpSender.class);
     FollowUpReminderService service = new FollowUpReminderService(repo, notifications);
+
+    FollowUpReminderServiceTest() {
+        service.automaticFollowUpSender = automaticSender;
+    }
 
     /** Dòng read-model giả (record thay cho mock để dùng được bên trong when(...).thenReturn). */
     record Row(Long getRecordId, Long getPatientId, String getPatientCode, String getPatientName,
@@ -180,6 +187,7 @@ class FollowUpReminderServiceTest {
     void remind_selected_sendsToOwnerAndCountsVanishedAsSkipped() {
         // id 3 không còn trong diện (đã đặt lịch) → không có trong kết quả; id 2 không có tài khoản
         when(repo.findEligibleByIds(List.of(1L, 2L, 3L))).thenReturn(List.of(row(1, 50L, 0), row(2, null, 0)));
+        when(repo.findEligibleByIds(List.of(1L))).thenReturn(List.of(row(1, 50L, 0)));
 
         RemindResult res = service.remind(ME, new RemindRequest(List.of(1L, 2L, 3L, 1L), null, false));
 
@@ -194,6 +202,8 @@ class FollowUpReminderServiceTest {
     @Test
     void remind_selected_skipsRemindedUnlessIncluded() {
         when(repo.findEligibleByIds(List.of(1L, 2L))).thenReturn(List.of(row(1, 50L, 2), row(2, 51L, 0)));
+        when(repo.findEligibleByIds(List.of(1L))).thenReturn(List.of(row(1, 50L, 2)));
+        when(repo.findEligibleByIds(List.of(2L))).thenReturn(List.of(row(2, 51L, 0)));
 
         RemindResult skip = service.remind(ME, new RemindRequest(List.of(1L, 2L), null, false));
         assertThat(skip.sent()).isEqualTo(1);
@@ -207,9 +217,27 @@ class FollowUpReminderServiceTest {
     }
 
     @Test
+    void remind_selectedRechecksReminderCountAfterPhoneLock() {
+        var appointmentService = mock(vn.medischedule.booking.service.AppointmentService.class);
+        ReflectionTestUtils.setField(service, "appointmentService", appointmentService);
+        FollowUpRowView beforeLock = row(9, 59L, 0);
+        FollowUpRowView afterConcurrentReminder = row(9, 59L, 1);
+        when(repo.findEligibleByIds(List.of(9L))).thenReturn(List.of(beforeLock), List.of(afterConcurrentReminder));
+
+        RemindResult result = service.remind(ME, new RemindRequest(List.of(9L), null, false));
+
+        assertThat(result.sent()).isZero();
+        assertThat(result.skipped()).isEqualTo(1);
+        verify(appointmentService).lockPhoneForReminder(beforeLock.getPhone());
+        verify(notifications, never()).sendInApp(anyLong(), any(), anyLong(), anyString(), any(), anyLong());
+    }
+
+    @Test
     void remind_oneNotificationPerProfile() {
         // Hai hồ sơ khác nhau cùng đến hạn → hai thông báo (AC-18)
         when(repo.findEligibleByIds(List.of(1L, 2L))).thenReturn(List.of(row(1, 50L, 0), row(2, 60L, 0)));
+        when(repo.findEligibleByIds(List.of(1L))).thenReturn(List.of(row(1, 50L, 0)));
+        when(repo.findEligibleByIds(List.of(2L))).thenReturn(List.of(row(2, 60L, 0)));
 
         service.remind(ME, new RemindRequest(List.of(1L, 2L), null, false));
 
@@ -223,6 +251,8 @@ class FollowUpReminderServiceTest {
     void remind_all_skipsNoAccountSilentlyAndCountsRemindedAsSkipped() {
         when(repo.search(eq(FROM), eq(TO), eq("an"), anyString(), anyString(), anyString(), eq(1001), eq(0L)))
                 .thenReturn(List.of(row(1, 50L, 0), row(2, null, 0), row(3, 52L, 1)));
+        when(repo.findEligibleByIds(List.of(1L))).thenReturn(List.of(row(1, 50L, 0)));
+        when(repo.findEligibleByIds(List.of(3L))).thenReturn(List.of(row(3, 52L, 1)));
 
         RemindResult res = service.remind(ME, new RemindRequest(null, new FollowUpFilter(FROM, TO, "an"), false));
 
@@ -246,5 +276,58 @@ class FollowUpReminderServiceTest {
         FollowUpRowView r = row(1, 50L, 0, null, null);
         assertThat(FollowUpReminderService.content(r)).contains("theo chỉ định của bác sĩ.");
         verify(repo, never()).search(any(), any(), anyString(), anyString(), anyString(), anyString(), anyInt(), anyLong());
+    }
+
+        @Test
+        void automaticFollowUps_rechecksEligibilityAndUsesStableDedupeKeyPerOffset() {
+        LocalDate today = LocalDate.now(FollowUpReminderService.CLINIC_ZONE);
+        LocalDate inThreeDays = today.plusDays(3);
+        LocalDate tomorrow = today.plusDays(1);
+        FollowUpRowView threeDay = row(31, 51L, 0);
+        FollowUpRowView oneDay = row(32, 52L, 0);
+        when(repo.automaticPage(eq(inThreeDays), eq(0L), eq(FollowUpReminderService.AUTO_PAGE_SIZE)))
+            .thenReturn(List.of(threeDay));
+        when(repo.automaticPage(eq(tomorrow), eq(0L), eq(FollowUpReminderService.AUTO_PAGE_SIZE)))
+            .thenReturn(List.of(oneDay));
+        when(repo.findEligibleByIds(List.of(31L))).thenReturn(List.of(threeDay));
+        when(repo.findEligibleByIds(List.of(32L))).thenReturn(List.of(oneDay));
+
+        service.sendAutomaticFollowUps();
+
+        verify(automaticSender).send(threeDay, inThreeDays, 3);
+        verify(automaticSender).send(oneDay, tomorrow, 1);
+        }
+
+        @Test
+        void automaticFollowUps_skipsRecordThatBecameIneligible() {
+        LocalDate target = LocalDate.now(FollowUpReminderService.CLINIC_ZONE).plusDays(3);
+        FollowUpRowView stale = row(41, 61L, 0);
+        when(repo.automaticPage(eq(target), eq(0L), eq(FollowUpReminderService.AUTO_PAGE_SIZE)))
+            .thenReturn(List.of(stale));
+        when(repo.findEligibleByIds(List.of(41L))).thenReturn(List.of());
+
+        service.sendAutomaticFollowUps();
+
+        verify(automaticSender).send(stale, target, 3);
+        }
+
+    @Test
+    void automaticFollowUpsContinuesBeyondFirstPage() {
+        LocalDate target = LocalDate.now(FollowUpReminderService.CLINIC_ZONE).plusDays(3);
+        FollowUpRowView row = row(51, 71L, 0);
+        List<FollowUpRowView> firstPage = new ArrayList<>();
+        for (long id = 51; id <= 250; id++) firstPage.add(row(id, 71L, 0));
+        FollowUpRowView next = row(251, 71L, 0);
+        when(repo.automaticPage(eq(target), eq(0L), eq(FollowUpReminderService.AUTO_PAGE_SIZE)))
+            .thenReturn(firstPage);
+        when(repo.automaticPage(eq(target), eq(250L), eq(FollowUpReminderService.AUTO_PAGE_SIZE)))
+            .thenReturn(List.of(next));
+
+        service.sendAutomaticFollowUps();
+
+        verify(repo).automaticPage(eq(target), eq(250L), eq(FollowUpReminderService.AUTO_PAGE_SIZE));
+        verify(automaticSender, org.mockito.Mockito.times(FollowUpReminderService.AUTO_PAGE_SIZE + 1))
+            .send(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(target),
+                    org.mockito.ArgumentMatchers.anyInt());
     }
 }

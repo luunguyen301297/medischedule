@@ -884,7 +884,7 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
             try {
                 return a.getDoctorId().equals(catalog.bookingDoctor(req.doctorUserId()).staffId());
             } catch (ApiException e) {
-                return false; // bác sĩ không hợp lệ: để assignSchedule báo lỗi như đặt mới
+                return false;
             }
         }
         return a.getDoctorId() == null && Objects.equals(a.getSpecialtyId(), req.specialtyId());
@@ -1694,5 +1694,11 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
             }
         }
         return false;
+    }
+
+    /** Acquire cùng advisory lock theo SĐT để job nhắc tái khám kiểm lại và gửi không dẫm lịch vừa tạo. */
+    @Transactional
+    public void lockPhoneForReminder(String phone) {
+        if (phone != null && !phone.isBlank()) appointments.lockPhone(phone.trim());
     }
 }

@@ -72,6 +72,12 @@ public interface FollowUpQueryRepository extends Repository<MedicalRecord, Long>
                                  @Param("qLike") String qLike, @Param("qPrefix") String qPrefix,
                                  @Param("qCode") String qCode, @Param("limit") int limit, @Param("offset") long offset);
 
+    /** Keyset page for the automatic job; removals from eligibility cannot shift later rows as OFFSET would. */
+    @Query(value = ROW_SELECT + ELIGIBLE + " AND mr.follow_up_date = :target AND mr.appointment_id > :afterId "
+            + "ORDER BY mr.appointment_id LIMIT :limit", nativeQuery = true)
+    List<FollowUpRowView> automaticPage(@Param("target") LocalDate target, @Param("afterId") long afterId,
+                                        @Param("limit") int limit);
+
     /** Tổng dòng, số có tài khoản, số có tài khoản đã được nhắc — trên toàn bộ kết quả lọc (AC-12, AC-16). */
     @Query(value = "SELECT count(*) AS \"total\","
             + " count(*) FILTER (WHERE ou.id IS NOT NULL) AS \"withAccount\","

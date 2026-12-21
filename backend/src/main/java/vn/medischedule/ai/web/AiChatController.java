@@ -44,7 +44,8 @@ public class AiChatController {
     public ChatReply chat(@Valid @RequestBody ChatRequest body, HttpServletRequest http,
                           @AuthenticationPrincipal AuthUser me) {
         // remoteAddr, không đọc X-Forwarded-For do client tự gửi được
-        return service.chat(body.messages(), body.image(), http.getRemoteAddr(), me);
+        return service.chat(body.messages(), body.image(), http.getRemoteAddr(), me,
+                Boolean.TRUE.equals(body.usePatientContext()));
     }
 
     /**
@@ -54,7 +55,8 @@ public class AiChatController {
     @PostMapping(path = "/chat/stream", produces = {MediaType.TEXT_EVENT_STREAM_VALUE, MediaType.APPLICATION_JSON_VALUE})
     public ResponseEntity<SseEmitter> stream(@Valid @RequestBody ChatRequest body, HttpServletRequest http,
                                              @AuthenticationPrincipal AuthUser me) {
-        AiChatService.Turn turn = service.prepare(body.messages(), body.image(), http.getRemoteAddr(), me);
+        AiChatService.Turn turn = service.prepare(body.messages(), body.image(), http.getRemoteAddr(), me,
+                Boolean.TRUE.equals(body.usePatientContext()));
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
         WORKERS.execute(() -> {
             try {
