@@ -11,6 +11,7 @@ import vn.medischedule.notification.service.NotificationService;
 
 import java.util.List;
 import java.util.Map;
+import java.time.LocalDate;
 
 /** Sends one automatic follow-up in its own transaction so phone locks and failures are isolated per patient. */
 @Service
@@ -22,11 +23,14 @@ public class AutomaticFollowUpSender {
     private final AppointmentService appointments;
 
     @Transactional
-    public void send(FollowUpRowView row, int offsetDays) {
+    public void send(FollowUpRowView row, LocalDate expectedFollowUpDate, int offsetDays) {
         if (row.getOwnerUserId() == null) return;
-        appointments.lockPhoneForReminder(row.getPhone());
+        String lockedPhone = row.getPhone();
+        appointments.lockPhoneForReminder(lockedPhone);
         FollowUpRowView current = followUps.findEligibleByIds(List.of(row.getRecordId())).stream().findFirst().orElse(null);
         if (current == null || current.getOwnerUserId() == null) return;
+        if (!expectedFollowUpDate.toString().equals(current.getFollowUpDate())
+                || !java.util.Objects.equals(lockedPhone, current.getPhone())) return;
         String dedupe = "follow-up:" + current.getRecordId() + ":" + offsetDays;
         notifications.sendInAppOnce(current.getOwnerUserId(), Notification.Type.FOLLOW_UP, current.getRecordId(),
             FollowUpReminderService.content(current), payload(current), null, dedupe);

@@ -294,8 +294,8 @@ class FollowUpReminderServiceTest {
 
         service.sendAutomaticFollowUps();
 
-        verify(automaticSender).send(threeDay, 3);
-        verify(automaticSender).send(oneDay, 1);
+        verify(automaticSender).send(threeDay, inThreeDays, 3);
+        verify(automaticSender).send(oneDay, tomorrow, 1);
         }
 
         @Test
@@ -308,7 +308,7 @@ class FollowUpReminderServiceTest {
 
         service.sendAutomaticFollowUps();
 
-        verify(automaticSender).send(stale, 3);
+        verify(automaticSender).send(stale, target, 3);
         }
 
     @Test
@@ -327,6 +327,7 @@ class FollowUpReminderServiceTest {
 
         verify(repo).automaticPage(eq(target), eq(250L), eq(FollowUpReminderService.AUTO_PAGE_SIZE));
         verify(automaticSender, org.mockito.Mockito.times(FollowUpReminderService.AUTO_PAGE_SIZE + 1))
-            .send(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyInt());
+            .send(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(target),
+                    org.mockito.ArgumentMatchers.anyInt());
     }
 }

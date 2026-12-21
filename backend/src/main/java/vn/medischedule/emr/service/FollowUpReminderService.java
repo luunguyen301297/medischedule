@@ -133,7 +133,7 @@ public class FollowUpReminderService {
                 if (!rows.isEmpty()) afterId = rows.get(rows.size() - 1).getRecordId();
                 for (FollowUpRowView row : rows) {
                 try {
-                    automaticFollowUpSender.send(row, offset);
+                    automaticFollowUpSender.send(row, target, offset);
                 } catch (RuntimeException e) {
                     // Isolated sender transaction: one bad patient must not abort the daily batch.
                     org.slf4j.LoggerFactory.getLogger(FollowUpReminderService.class)
