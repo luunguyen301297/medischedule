@@ -150,7 +150,6 @@ export default function DoctorLayout() {
         />
 
         <div className="doc-user">
-          <DoctorNotificationBell collapsed={collapsed} />
           <Tooltip title="Mở màn hình gọi số khu chờ" placement="right">
             <Button
               size="small"
@@ -198,7 +197,16 @@ export default function DoctorLayout() {
         </div>
       </aside>
       <main className="doc-main">
-        <Outlet />
+        <header className="ms-topbar">
+          <div className="ms-topbar-user">
+            <b>{me.fullName}</b>
+            <span className="ms-topbar-role">{ROLE_LABEL[me.role]}</span>
+          </div>
+          <DoctorNotificationBell />
+        </header>
+        <div className="ms-main-body">
+          <Outlet />
+        </div>
       </main>
     </div>
   )

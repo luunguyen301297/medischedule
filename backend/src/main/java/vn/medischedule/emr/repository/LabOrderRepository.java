@@ -108,4 +108,13 @@ public interface LabOrderRepository extends JpaRepository<LabOrder, Long> {
                                             @Param("status") String status,
                                             @Param("q") String q,
                                             @Param("qLike") String qLike);
+
+    @Query(value = """
+            SELECT st.user_id
+            FROM lab_order lo
+            JOIN appointment a ON a.id = lo.appointment_id
+            JOIN staff st ON st.id = a.doctor_id
+            WHERE lo.id = :orderId
+            """, nativeQuery = true)
+    java.util.Optional<Long> findDoctorUserIdByOrderId(@Param("orderId") Long orderId);
 }

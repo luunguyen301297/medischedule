@@ -150,6 +150,15 @@ public class DoctorRequestService {
             }
             throw e;
         }
+        if (notifications != null) {
+            String content = "Yêu cầu đặt %s ngày %s (%s) từ %s."
+                    .formatted(doctor.fullName(), date.format(DAY_FORMAT), shift.name(), fullName);
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("requestId", r.getId());
+            payload.put("route", "/admin/reception?tab=doctor-requests");
+            notifications.sendInAppToRoleSafe(vn.medischedule.auth.domain.RoleCode.RECEPTIONIST,
+                    Notification.Type.DOCTOR_REQUEST_CREATED, r.getId(), content, payload, bookerUserId);
+        }
         return new DoctorRequestResponse(r.getId(), doctorUserId, doctor.fullName(), date, shift.name(), shift.startTime(),
                 shift.endTime(), fullName, phone, r.getSymptoms(), r.getStatus().name(), r.getCreatedAt());
     }

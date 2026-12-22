@@ -55,3 +55,44 @@ input:-webkit-autofill::first-line { font-family: var(--ms-font); font-size: 15p
 
 /* Lưới 2 cột cho form (đăng ký, tạo tài khoản nhân viên) */
 .auth-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+
+/* ================= Thanh tiêu đề tiện ích phía trên nội dung chính (khu nhân viên / bác sĩ) ================= */
+.ms-topbar {
+  flex: none;
+  height: 48px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  background: var(--ms-surface);
+  border-bottom: 1px solid var(--ms-border);
+}
+.ms-topbar-user { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--ms-ink-soft); }
+.ms-topbar-user b { color: var(--ms-ink); font-weight: 600; }
+.ms-topbar-role {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ms-primary);
+  background: var(--ms-primary-tint);
+}
+.ms-bell-btn.ant-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding-inline: 12px;
+  border-radius: 8px;
+  font-weight: 600;
+  border-color: var(--ms-border);
+  background: var(--ms-surface);
+  color: var(--ms-ink);
+}
+.ms-bell-btn.ant-btn:hover {
+  border-color: var(--ms-primary);
+  color: var(--ms-primary);
+  background: var(--ms-primary-tint);
+}
+.ms-main-body { flex: 1; min-height: 0; overflow: auto; }

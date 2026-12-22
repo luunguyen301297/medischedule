@@ -3,11 +3,13 @@ package vn.medischedule.notification.service;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.notification.domain.Notification;
 import vn.medischedule.notification.dto.NotificationDtos.NotificationItem;
 import vn.medischedule.notification.repository.NotificationRepository;
@@ -20,9 +22,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Thông báo trong ứng dụng (kênh IN_APP): module khác gửi qua {@link #sendInApp}, bệnh nhân đọc qua hộp thư. */
+/** Thông báo trong ứng dụng (kênh IN_APP): module khác gửi qua {@link #sendInApp}, bệnh nhân/nhân viên đọc qua hộp thư. */
+@Slf4j
 @Service
-@RequiredArgsConstructor
 public class NotificationService {
 
     static final int MAX_PAGE_SIZE = 50;
@@ -30,8 +32,20 @@ public class NotificationService {
 
     private final NotificationRepository notifications;
     private final ObjectMapper json;
+    private final AuthService auth;
 
     Clock clock = Clock.systemUTC();
+
+    public NotificationService(NotificationRepository notifications, ObjectMapper json) {
+        this(notifications, json, null);
+    }
+
+    @Autowired
+    public NotificationService(NotificationRepository notifications, ObjectMapper json, AuthService auth) {
+        this.notifications = notifications;
+        this.json = json;
+        this.auth = auth;
+    }
 
     /**
      * Ghi một thông báo trong ứng dụng cho tài khoản userId; không qua hàng đợi nên lưu thẳng trạng thái SENT.
@@ -63,10 +77,45 @@ public class NotificationService {
         return inserted > 0;
     }
 
+    /** Gửi thông báo an toàn tới 1 userId: không ném exception làm hỏng giao dịch nghiệp vụ chính. */
+    @Transactional
+    public void sendInAppSafe(Long userId, Notification.Type type, Long refId, String content, Object payload,
+                              Long createdByUserId) {
+        if (userId == null) {
+            return;
+        }
+        try {
+            sendInApp(userId, type, refId, content, payload, createdByUserId);
+        } catch (RuntimeException ex) {
+            log.warn("Không gửi được thông báo {} tới userId={}: {}", type, userId, ex.getMessage());
+        }
+    }
+
+    /** Gửi thông báo an toàn tới tất cả tài khoản đang hoạt động thuộc một vai trò (vd RECEPTIONIST). */
+    @Transactional
+    public void sendInAppToRoleSafe(String roleCode, Notification.Type type, Long refId, String content, Object payload,
+                                    Long createdByUserId) {
+        if (auth == null || roleCode == null) {
+            return;
+        }
+        try {
+            for (Long uid : auth.activeUserIdsByRole(roleCode)) {
+                sendInAppSafe(uid, type, refId, content, payload, createdByUserId);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Không gửi được thông báo {} tới role={}: {}", type, roleCode, ex.getMessage());
+        }
+    }
+
     @Transactional(readOnly = true)
     public Page<NotificationItem> inbox(long userId, int page, int size) {
+        return inbox(userId, page, size, false);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<NotificationItem> inbox(long userId, int page, int size, boolean unreadOnly) {
         int pageSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
-        return notifications.findInbox(userId, PageRequest.of(Math.max(page, 0), pageSize)).map(this::toItem);
+        return notifications.findInbox(userId, unreadOnly, PageRequest.of(Math.max(page, 0), pageSize)).map(this::toItem);
     }
 
     @Transactional(readOnly = true)
@@ -82,6 +131,12 @@ public class NotificationService {
             return;
         }
         notifications.markRead(userId, distinct, OffsetDateTime.now(clock));
+    }
+
+    /** Đánh dấu tất cả thông báo chưa đọc của userId thành đã đọc. */
+    @Transactional
+    public void markAllRead(long userId) {
+        notifications.markAllRead(userId, OffsetDateTime.now(clock));
     }
 
     @Transactional(readOnly = true)

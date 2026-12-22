@@ -7,6 +7,7 @@ import { authApi, ROLE_LABEL } from '@/features/auth'
 import { contentApi } from '@/features/landing'
 import { StaffChatWidget, useStaffUnread, useSupportStream } from '@/features/support'
 import { tokenStore } from '@/shared/api/http'
+import StaffNotificationBell from '@/shared/ui/StaffNotificationBell'
 import '../admin.css'
 
 type MenuItem = { key: string; icon: JSX.Element; label: ReactNode; children?: MenuItem[] }
@@ -189,7 +190,18 @@ export default function AdminLayout() {
         </div>
       </aside>
       <main className="admin-main">
-        <Outlet />
+        <header className="ms-topbar">
+          <div className="ms-topbar-user">
+            <b>{me.fullName}</b>
+            <span className="ms-topbar-role">{ROLE_LABEL[me.role]}</span>
+          </div>
+          {(me.role === 'RECEPTIONIST' || me.role === 'ADMIN') && (
+            <StaffNotificationBell title="Thông báo lễ tân" />
+          )}
+        </header>
+        <div className="ms-main-body">
+          <Outlet />
+        </div>
       </main>
       {me.role === 'ADMIN' && (
         <Suspense fallback={null}>
