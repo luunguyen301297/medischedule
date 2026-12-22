@@ -3,6 +3,7 @@ package vn.medischedule.emr.service;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,6 +15,8 @@ import vn.medischedule.emr.dto.EmrDtos.LabValue;
 import vn.medischedule.emr.dto.LabTechDtos.LabTechOrderRow;
 import vn.medischedule.emr.repository.LabOrderRepository;
 import vn.medischedule.emr.repository.LabOrderRepository.LabTechOrderView;
+import vn.medischedule.notification.domain.Notification;
+import vn.medischedule.notification.service.NotificationService;
 import vn.medischedule.storage.service.StorageService;
 import vn.medischedule.storage.service.StorageService.StoredObject;
 
@@ -21,8 +24,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Nghiệp vụ tiếp nhận chỉ định và trả kết quả xét nghiệm (LAB_TECH / ADMIN). */
 @Service
@@ -41,6 +46,9 @@ public class LabTechService {
     private final LabOrderRepository labOrders;
     private final StorageService storage;
     private final ObjectMapper json;
+
+    @Autowired(required = false)
+    private NotificationService notifications;
 
     @Transactional(readOnly = true)
     public List<LabTechOrderRow> listOrders(LocalDate date, String status, String q) {
@@ -85,7 +93,9 @@ public class LabTechService {
         lo.setStatus(LabOrder.Status.DONE);
         lo.setResultAt(OffsetDateTime.now(CLINIC_ZONE));
         lo.setPerformedBy(userId);
-        return findRow(orderId);
+        LabTechOrderRow saved = findRow(orderId);
+        notifyDoctorLabReady(saved, userId);
+        return saved;
     }
 
     public LabTechOrderRow uploadResultFile(Long userId, Long orderId, MultipartFile file) {
@@ -103,7 +113,28 @@ public class LabTechService {
         lo.setStatus(LabOrder.Status.DONE);
         lo.setResultAt(OffsetDateTime.now(CLINIC_ZONE));
         lo.setPerformedBy(userId);
-        return findRow(orderId);
+        LabTechOrderRow saved = findRow(orderId);
+        notifyDoctorLabReady(saved, userId);
+        return saved;
+    }
+
+    private void notifyDoctorLabReady(LabTechOrderRow row, Long staffUserId) {
+        if (notifications == null || row == null) {
+            return;
+        }
+        labOrders.findDoctorUserIdByOrderId(row.id()).ifPresent(doctorUserId -> {
+            String patientLabel = row.patientName() != null ? row.patientName() : "bệnh nhân";
+            String serviceLabel = row.serviceName() != null ? row.serviceName() : "cận lâm sàng";
+            String content = "Đã có kết quả %s cho %s (mã %s)."
+                    .formatted(serviceLabel, patientLabel, row.bookingCode());
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("orderId", row.id());
+            payload.put("appointmentId", row.appointmentId());
+            payload.put("bookingCode", row.bookingCode());
+            payload.put("route", "/doctor");
+            notifications.sendInAppSafe(doctorUserId, Notification.Type.LAB_RESULT_READY, row.id(),
+                    content, payload, staffUserId);
+        });
     }
 
     @Transactional(readOnly = true)

@@ -23,7 +23,6 @@ import vn.medischedule.booking.dto.AppointmentDtos.MyAppointment;
 import vn.medischedule.booking.dto.AppointmentDtos.MyAppointments;
 import vn.medischedule.booking.dto.AppointmentDtos.MyPerson;
 import vn.medischedule.booking.dto.AppointmentDtos.NewPatient;
-import vn.medischedule.booking.dto.AppointmentDtos.PastDoctor;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientCancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientRescheduleRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientBookingRequest;
@@ -52,9 +51,7 @@ import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.service.PatientService;
 import vn.medischedule.schedule.dto.ScheduleDtos.ClinicShift;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
-import vn.medischedule.schedule.service.ShiftAppointmentStatsProvider;
 import vn.medischedule.schedule.service.WorkScheduleService;
-import vn.medischedule.commission.service.DoctorVisitIncomeProvider;
 import vn.medischedule.system.service.SystemSettingService;
 
 import java.math.BigDecimal;
@@ -88,7 +85,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @Transactional
-public class AppointmentService implements ShiftAppointmentStatsProvider, DoctorVisitIncomeProvider {
+public class AppointmentService {
 
     static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     /** Đặt được hôm nay → hôm nay + 6, giống form đặt lịch của khách. */
@@ -154,33 +151,6 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
                               ClinicCatalogService catalog, PatientService patients, SystemSettingService settings,
                               AuthService auth, PriceListService prices) {
         this(appointments, schedule, catalog, patients, settings, auth, prices, null, null);
-    }
-
-    // ---------- Bác sĩ từng khám ----------
-
-    /**
-     * Bác sĩ đã khám xong cho hồ sơ chính của tài khoản, kèm ngày khám gần nhất; không đọc chẩn đoán hay hồ sơ người thân.
-     * ponytail: chỉ gồm bác sĩ đang đặt lịch được (hoạt động, có khoa và phòng); cần cả người khác thì thêm hàm ở catalog.
-     */
-    @Transactional(readOnly = true)
-    public List<PastDoctor> pastDoctorsOf(Long userId) {
-        var mine = patients.ownedBy(userId);
-        if (mine.isEmpty()) {
-            return List.of();
-        }
-        List<Long> done = appointments.findDoneIdsByPatientIdOrderByVisitDateDescIdDesc(mine.get().id());
-        if (done.isEmpty()) {
-            return List.of();
-        }
-        Map<Long, LocalDate> lastByStaff = appointments.findAllById(done).stream()
-                .filter(a -> a.getDoctorId() != null)
-                .collect(Collectors.toMap(Appointment::getDoctorId, Appointment::getVisitDate,
-                        (a, b) -> a.isAfter(b) ? a : b));
-        return catalog.bookingDoctorsByUser().values().stream()
-                .filter(d -> lastByStaff.containsKey(d.staffId()))
-                .map(d -> new PastDoctor(d.userId(), d.fullName(), d.specialtyId(), d.specialtyName(),
-                        lastByStaff.get(d.staffId())))
-                .toList();
     }
 
     // ---------- Danh sách ----------
@@ -437,6 +407,15 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         a.setBookedByUserId(d.bookedByUserId());
         a.setSymptoms(d.symptoms() == null || d.symptoms().isBlank() ? null : d.symptoms().trim());
         a = saveFlushCatchingSlotTaken(a);
+        if (d.channel() == Appointment.Channel.GUEST || d.channel() == Appointment.Channel.WEB) {
+            AppointmentRow created = row(a.getId());
+            String patientLabel = created.patientName() != null ? created.patientName() : d.phone();
+            String shiftLabel = created.workShiftName() != null ? created.workShiftName() : "";
+            notifyReceptionistsSafe(Notification.Type.APPOINTMENT_CREATED, a.getId(),
+                    "Lịch hẹn mới mã %s từ %s (%s ngày %s)."
+                            .formatted(created.bookingCode(), patientLabel, shiftLabel, created.visitDate().format(DAY_FORMAT)),
+                    "/admin/bookings", d.bookedByUserId());
+        }
         return a.getId();
     }
 
@@ -579,7 +558,12 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         a.setQueueNumber(nextQueue);
         saveFlushCatchingSlotTaken(a);
         publishQueueAfterCommit(id);
-        return row(id);
+        AppointmentRow saved = row(id);
+        notifyDoctorSafe(saved.doctorUserId(), Notification.Type.PATIENT_CHECKED_IN, saved.id(),
+                "BN %s đã check-in · STT #%s (mã %s)."
+                        .formatted(saved.patientName(), nextQueue, saved.bookingCode()),
+                "/doctor", null);
+        return saved;
     }
 
     /**
@@ -639,7 +623,12 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         a.setSymptoms(req.symptoms() == null || req.symptoms().isBlank() ? null : req.symptoms().trim());
         a = saveFlushCatchingSlotTaken(a);
         publishQueueAfterCommit(a.getId());
-        return row(a.getId());
+        AppointmentRow saved = row(a.getId());
+        notifyDoctorSafe(saved.doctorUserId(), Notification.Type.PATIENT_CHECKED_IN, saved.id(),
+                "Khách vãng lai %s vừa tiếp nhận · STT #%s (mã %s)."
+                        .formatted(saved.patientName(), nextQueue, saved.bookingCode()),
+                "/doctor", staffUserId);
+        return saved;
     }
 
     /** Đánh dấu Không đến khi đã tới hoặc qua mốc giờ hẹn / đầu buổi khám (AC-13, AC-14). */
@@ -702,6 +691,12 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
                 () -> "Lịch hẹn mã %s ngày %s đã được phòng khám hủy. Lý do: %s."
                         .formatted(saved.bookingCode(), saved.visitDate().format(DAY_FORMAT), reason),
                 staffUserId);
+        if (wasCheckedIn) {
+            notifyDoctorSafe(saved.doctorUserId(), Notification.Type.APPOINTMENT_CANCELLED, saved.id(),
+                    "BN %s (mã %s) đã hủy lịch sau check-in. Lý do: %s."
+                            .formatted(saved.patientName(), saved.bookingCode(), reason),
+                    "/doctor", staffUserId);
+        }
         return saved;
     }
 
@@ -819,6 +814,12 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         a.setCancelReason(req.reason().trim());
         a.setCancelledAt(now);
         appointments.flush();
+        AppointmentRow cancelled = row(id);
+        String patientLabel = cancelled.patientName() != null ? cancelled.patientName() : a.getBookerPhone();
+        notifyReceptionistsSafe(Notification.Type.APPOINTMENT_CANCELLED, id,
+                "BN %s đã tự hủy lịch mã %s ngày %s."
+                        .formatted(patientLabel, cancelled.bookingCode(), cancelled.visitDate().format(DAY_FORMAT)),
+                "/admin/bookings", userId);
         return appointments.findMyRow(userId, id).map(v -> toMine(v, hours, now)).orElseThrow(AppointmentService::myNotFound);
     }
 
@@ -884,7 +885,7 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
             try {
                 return a.getDoctorId().equals(catalog.bookingDoctor(req.doctorUserId()).staffId());
             } catch (ApiException e) {
-                return false;
+                return false; // bác sĩ không hợp lệ: để assignSchedule báo lỗi như đặt mới
             }
         }
         return a.getDoctorId() == null && Objects.equals(a.getSpecialtyId(), req.specialtyId());
@@ -1027,6 +1028,10 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
             return "Lượt khám mã %s đã được chuyển sang %s%s · STT #%s."
                     .formatted(saved.bookingCode(), saved.doctorName(), roomPart, nextQueue);
         }, staffUserId);
+        notifyDoctorSafe(saved.doctorUserId(), Notification.Type.APPOINTMENT_REASSIGNED, saved.id(),
+                "BN %s (mã %s) vừa được điều phối sang ca của bạn · STT #%s."
+                        .formatted(saved.patientName(), saved.bookingCode(), nextQueue),
+                "/doctor", staffUserId);
         publishQueueAfterCommit(id);
         return saved;
     }
@@ -1244,6 +1249,29 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         }
     }
 
+    private void notifyDoctorSafe(Long doctorUserId, Notification.Type type, Long refId, String content,
+                                  String route, Long actorUserId) {
+        if (notifications == null || doctorUserId == null) {
+            return;
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("appointmentId", refId);
+        payload.put("route", route);
+        notifications.sendInAppSafe(doctorUserId, type, refId, content, payload, actorUserId);
+    }
+
+    private void notifyReceptionistsSafe(Notification.Type type, Long refId, String content,
+                                         String route, Long actorUserId) {
+        if (notifications == null) {
+            return;
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("appointmentId", refId);
+        payload.put("route", route);
+        notifications.sendInAppToRoleSafe(vn.medischedule.auth.domain.RoleCode.RECEPTIONIST,
+                type, refId, content, payload, actorUserId);
+    }
+
     /**
      * Điều phối lịch hẹn của ca bác sĩ báo bận đột xuất (R3 — AC-15, TL Action Item #3):
      *   - Hỗ trợ cả lịch BOOKED (chưa check-in, ở hôm nay hoặc các ngày tới) và CHECKED_IN (hôm nay).
@@ -1318,7 +1346,14 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         }
         a.setDesignationFee(BigDecimal.ZERO);
         saveFlushCatchingSlotTaken(a);
-        return row(id);
+        AppointmentRow saved = row(id);
+        String patientLabel = saved.patientName() != null ? saved.patientName() : a.getBookerPhone();
+        String queuePart = saved.queueNumber() != null ? " · STT #%s".formatted(saved.queueNumber()) : "";
+        notifyDoctorSafe(saved.doctorUserId(), Notification.Type.APPOINTMENT_REASSIGNED, saved.id(),
+                "BN %s (mã %s) được điều phối sang ca của bạn%s."
+                        .formatted(patientLabel, saved.bookingCode(), queuePart),
+                "/doctor", null);
+        return saved;
     }
 
     /** Danh sách lịch hẹn đang bị ảnh hưởng trong buổi trực của bác sĩ báo bận (R3 — AC-14, AC-15). */
@@ -1509,10 +1544,6 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         if (!schedule.isAssigned(date, workShiftId, doctorUserId)) {
             throw ApiException.badRequest("NOT_ON_SHIFT", "Bác sĩ không trực buổi này");
         }
-        if (schedule.isDoctorUnavailable(date, workShiftId, doctor.staffId())) {
-            throw new ApiException(HttpStatus.CONFLICT, "DOCTOR_UNAVAILABLE_ON_SHIFT",
-                    "Bác sĩ đang báo bận đột xuất ở buổi khám này");
-        }
         return new Context(ws, doctor);
     }
 
@@ -1694,11 +1725,5 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
             }
         }
         return false;
-    }
-
-    /** Acquire cùng advisory lock theo SĐT để job nhắc tái khám kiểm lại và gửi không dẫm lịch vừa tạo. */
-    @Transactional
-    public void lockPhoneForReminder(String phone) {
-        if (phone != null && !phone.isBlank()) appointments.lockPhone(phone.trim());
     }
 }

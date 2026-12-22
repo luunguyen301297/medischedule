@@ -137,6 +137,14 @@ public class AuthService {
                 .toList();
     }
 
+    /** Danh sách userId tài khoản đang hoạt động theo vai trò (dùng gửi thông báo nội bộ theo vai trò). */
+    @Transactional(readOnly = true)
+    public List<Long> activeUserIdsByRole(String roleCode) {
+        return users.findByRole_CodeAndEnabledTrue(roleCode).stream()
+                .map(User::getId)
+                .toList();
+    }
+
     /** Mọi tài khoản nhân viên (trừ bệnh nhân), kể cả đã khóa, để hiện tên trên lịch cũ. */
     @Transactional(readOnly = true)
     public List<StaffAccount> staffAccounts() {

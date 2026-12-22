@@ -34,8 +34,9 @@ public class UserNotificationController {
     @GetMapping
     public Page<NotificationItem> list(@AuthenticationPrincipal AuthUser me,
                                        @RequestParam(defaultValue = "0") int page,
-                                       @RequestParam(defaultValue = "20") int size) {
-        return service.inbox(me.id(), page, size);
+                                       @RequestParam(defaultValue = "20") int size,
+                                       @RequestParam(defaultValue = "false") boolean unreadOnly) {
+        return service.inbox(me.id(), page, size, unreadOnly);
     }
 
     @GetMapping("/unread-count")
@@ -47,5 +48,11 @@ public class UserNotificationController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void read(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody MarkReadRequest req) {
         service.markRead(me.id(), req.ids());
+    }
+
+    @PostMapping("/read-all")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void readAll(@AuthenticationPrincipal AuthUser me) {
+        service.markAllRead(me.id());
     }
 }

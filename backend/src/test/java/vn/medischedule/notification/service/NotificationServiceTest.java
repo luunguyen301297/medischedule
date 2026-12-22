@@ -6,6 +6,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import vn.medischedule.auth.service.AuthService;
 import vn.medischedule.notification.domain.Notification;
 import vn.medischedule.notification.dto.NotificationDtos.NotificationItem;
 import vn.medischedule.notification.repository.NotificationRepository;
@@ -75,12 +76,12 @@ class NotificationServiceTest {
         read.setId(2L);
         read.setContent("B");
         read.setReadAt(OffsetDateTime.now());
-        when(repo.findInbox(eq(50L), any(Pageable.class)))
-                .thenAnswer(inv -> new PageImpl<>(List.of(unread, read), inv.getArgument(1), 2));
+        when(repo.findInbox(eq(50L), eq(false), any(Pageable.class)))
+                .thenAnswer(inv -> new PageImpl<>(List.of(unread, read), inv.getArgument(2), 2));
 
         List<NotificationItem> items = service.inbox(50L, 0, 500).getContent();
 
-        verify(repo).findInbox(50L, PageRequest.of(0, NotificationService.MAX_PAGE_SIZE));
+        verify(repo).findInbox(50L, false, PageRequest.of(0, NotificationService.MAX_PAGE_SIZE));
         assertThat(items.get(0).read()).isFalse();
         assertThat(items.get(0).type()).isEqualTo("FOLLOW_UP");
         assertThat(items.get(0).payload().get("patientId").asLong()).isEqualTo(5L);
@@ -108,5 +109,32 @@ class NotificationServiceTest {
         when(repo.countUnread(50L)).thenReturn(3L);
 
         assertThat(service.unreadCount(50L)).isEqualTo(3L);
+    }
+
+    @Test
+    void markAllRead_updatesAllUnreadForUser() {
+        service.markAllRead(50L);
+
+        verify(repo).markAllRead(50L, OffsetDateTime.ofInstant(NOW, ZoneOffset.UTC));
+    }
+
+    @Test
+    void sendInAppToRoleSafe_sendsToEachActiveUserAndSwallowsErrors() {
+        AuthService auth = mock(AuthService.class);
+        when(auth.activeUserIdsByRole("RECEPTIONIST")).thenReturn(List.of(10L, 11L));
+        NotificationService withAuth = new NotificationService(repo, new ObjectMapper(), auth);
+        withAuth.clock = Clock.fixed(NOW, ZoneOffset.UTC);
+
+        withAuth.sendInAppToRoleSafe("RECEPTIONIST", Notification.Type.APPOINTMENT_CREATED, 99L,
+                "Lịch mới", Map.of("route", "/admin/bookings"), 1L);
+
+        verify(repo, org.mockito.Mockito.times(2)).save(any());
+    }
+
+    @Test
+    void sendInAppSafe_doesNotThrowWhenSaveFails() {
+        org.mockito.Mockito.doThrow(new RuntimeException("DB error")).when(repo).save(any());
+
+        service.sendInAppSafe(50L, Notification.Type.PATIENT_CHECKED_IN, 1L, "Check-in", null, null);
     }
 }

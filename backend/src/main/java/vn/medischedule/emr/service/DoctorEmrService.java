@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +40,8 @@ import vn.medischedule.emr.repository.LabOrderRepository;
 import vn.medischedule.emr.repository.LabOrderRepository.LabOrderView;
 import vn.medischedule.emr.repository.MedicalRecordRepository;
 import vn.medischedule.emr.repository.MedicalRecordRepository.HistoryRowView;
+import vn.medischedule.notification.domain.Notification;
+import vn.medischedule.notification.service.NotificationService;
 import vn.medischedule.patient.dto.PatientDtos.PatientProfile;
 import vn.medischedule.patient.service.PatientService;
 import vn.medischedule.pharmacy.dto.DoctorPrescriptionDtos.DoctorPrescriptionView;
@@ -91,6 +94,9 @@ public class DoctorEmrService {
     private final ClinicCatalogService catalog;
     private final AuthService auth;
     private final ObjectMapper json;
+
+    @Autowired(required = false)
+    private NotificationService notifications;
 
     Clock clock = Clock.system(CLINIC_ZONE);
 
@@ -172,6 +178,15 @@ public class DoctorEmrService {
         mr.setSignedBy(doc.staffId());
         MedicalRecord saved = records.saveAndFlush(mr);
         visits.completeVisitByDoctor(appointmentId, doc.staffId());
+        if (notifications != null) {
+            String content = "BS %s đã hoàn tất khám lượt #%d — chờ lễ tân kiểm tra thanh toán/check-out."
+                    .formatted(doc.fullName(), appointmentId);
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("appointmentId", appointmentId);
+            payload.put("route", "/admin/reception?tab=checkout");
+            notifications.sendInAppToRoleSafe(RoleCode.RECEPTIONIST, Notification.Type.DOCTOR_VISIT_COMPLETED,
+                    appointmentId, content, payload, userId);
+        }
         return toRecordView(saved);
     }
 

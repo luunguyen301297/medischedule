@@ -2,6 +2,7 @@ import { DesktopOutlined } from '@ant-design/icons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Tabs } from 'antd'
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { receptionDeskApi } from './api'
 import CheckoutBillingTab from './CheckoutBillingTab'
 import ClinicQueueTab from './ClinicQueueTab'
@@ -14,7 +15,19 @@ import './reception.css'
 /** Màn Lễ tân (/admin/reception): Tiếp đón check-in hôm nay, Hàng đợi phòng khám, Điều phối STT, Yêu cầu đặt bác sĩ và Điều phối bác sĩ báo bận (R3). */
 export default function ReceptionPage() {
   const qc = useQueryClient()
-  const [activeTab, setActiveTab] = useState('checkin')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tabParam = searchParams.get('tab')
+  const [activeTab, setActiveTab] = useState(
+    tabParam === 'doctor-requests' ? 'requests' : (tabParam ?? 'checkin'),
+  )
+
+  useEffect(() => {
+    if (!tabParam) return
+    const resolved = tabParam === 'doctor-requests' ? 'requests' : tabParam
+    if (['checkin', 'queue', 'dispatch', 'checkout', 'requests', 'unavailable'].includes(resolved)) {
+      setActiveTab(resolved)
+    }
+  }, [tabParam])
 
   const pendingCount = useQuery({
     queryKey: ['reception', 'doctor-requests-pending-count'],
@@ -86,6 +99,11 @@ export default function ReceptionPage() {
           activeKey={activeTab}
           onChange={(k) => {
             setActiveTab(k)
+            if (searchParams.has('tab')) {
+              const next = new URLSearchParams(searchParams)
+              next.delete('tab')
+              setSearchParams(next, { replace: true })
+            }
             pendingCount.refetch()
             alertCountQuery.refetch()
           }}

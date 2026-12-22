@@ -18,13 +18,19 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query(value = """
             select n from Notification n
             where n.userId = :userId and n.channel = vn.medischedule.notification.domain.Notification.Channel.IN_APP
+              and (:unreadOnly = false or n.readAt is null)
             order by n.createdAt desc, n.id desc
             """,
             countQuery = """
             select count(n) from Notification n
             where n.userId = :userId and n.channel = vn.medischedule.notification.domain.Notification.Channel.IN_APP
+              and (:unreadOnly = false or n.readAt is null)
             """)
-    Page<Notification> findInbox(@Param("userId") Long userId, Pageable pageable);
+    Page<Notification> findInbox(@Param("userId") Long userId, @Param("unreadOnly") boolean unreadOnly, Pageable pageable);
+
+    default Page<Notification> findInbox(Long userId, Pageable pageable) {
+        return findInbox(userId, false, pageable);
+    }
 
     @Query("""
             select count(n) from Notification n
@@ -42,6 +48,16 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
               and n.readAt is null
             """)
     int markRead(@Param("userId") Long userId, @Param("ids") Collection<Long> ids, @Param("now") OffsetDateTime now);
+
+    /** Đánh dấu toàn bộ thông báo chưa đọc của tài khoản thành đã đọc. */
+    @Modifying
+    @Query("""
+            update Notification n set n.readAt = :now
+            where n.userId = :userId
+              and n.channel = vn.medischedule.notification.domain.Notification.Channel.IN_APP
+              and n.readAt is null
+            """)
+    int markAllRead(@Param("userId") Long userId, @Param("now") OffsetDateTime now);
 
     @Modifying
     @Query(value = """
