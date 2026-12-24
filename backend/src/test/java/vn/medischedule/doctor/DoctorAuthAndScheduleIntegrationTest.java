@@ -56,10 +56,9 @@ class DoctorAuthAndScheduleIntegrationTest {
         adminToken = loginRaw("admin", "admin@123").get("accessToken").asText();
         receptionToken = loginRaw("letan", "demo@123").get("accessToken").asText();
         specialtyId = jdbc.queryForObject("SELECT id FROM specialty WHERE active ORDER BY id LIMIT 1", Long.class);
-        morningShiftId = jdbc.queryForObject("SELECT id FROM work_shift WHERE active ORDER BY start_time LIMIT 1", Long.class);
-        afternoonShiftId = jdbc.queryForObject(
-                "SELECT id FROM work_shift WHERE active AND id <> ? ORDER BY start_time LIMIT 1",
-                Long.class, morningShiftId);
+        // Chọn theo tên (V10): lấy theo giờ sẽ dính ca 00:00 "QA Ca Cả Ngày" do test khác để lại
+        morningShiftId = shiftId("Sáng");
+        afternoonShiftId = shiftId("Chiều");
     }
 
     @AfterEach
@@ -333,6 +332,10 @@ class DoctorAuthAndScheduleIntegrationTest {
         jdbc.update("UPDATE users SET activation_required = FALSE WHERE id = ?", uid);
         jdbc.update("UPDATE staff SET specialty_id = ? WHERE user_id = ?", specialtyId, uid);
         return uid;
+    }
+
+    private Long shiftId(String name) {
+        return jdbc.queryForObject("SELECT id FROM work_shift WHERE active AND name = ?", Long.class, name);
     }
 
     private JsonNode loginRaw(String login, String password) throws Exception {

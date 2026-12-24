@@ -58,6 +58,8 @@ jobs:
       POSTGRES_USER: ci
       POSTGRES_PASSWORD: ci-only
       JWT_SECRET: ci-only-ci-only-ci-only-ci-only-ci-only-ci-only
+      # Tài khoản admin mà test tích hợp đăng nhập; trống thì AdminInitializer bỏ qua (giá trị mẫu trong .env.example)
+      ADMIN_PASSWORD: admin@123
       # MinIO tạm cho StaffDocumentIntegrationTest (cổng 9010 như docker-compose); MinIO đòi mật khẩu >= 8 ký tự
       MINIO_ROOT_USER: medischedule
       MINIO_ROOT_PASSWORD: ci-only-minio
