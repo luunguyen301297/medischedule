@@ -33,6 +33,12 @@ export interface PrescriptionItemRow {
   substituteDrugId: number | null
   substituteDrugName: string | null
   substituteStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null
+  intakeText: string | null
+}
+
+export interface SafetyWarning {
+  type: string
+  message: string
 }
 
 export interface PrescriptionRow {
@@ -53,6 +59,10 @@ export interface PrescriptionDetail {
   signedAt: string | null
   dispensedAt: string | null
   items: PrescriptionItemRow[]
+  /** Cảnh báo tại lúc bác sĩ ký */
+  warnings: SafetyWarning[]
+  overrideReason: string | null
+  aiReview: { status: string; signedWithoutAi: boolean; lateFindings: SafetyWarning[] }
 }
 
 export interface StockAlerts {

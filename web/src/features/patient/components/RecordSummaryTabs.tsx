@@ -74,7 +74,7 @@ function Medications({ rows }: { rows: SummaryMedication[] }) {
         </>
       ),
     },
-    { title: 'Liều dùng', render: (_, r) => r.line.dosage },
+    { title: 'Liều dùng', render: (_, r) => <>{r.line.dosage}{r.line.intakeText && <div className="pt-muted pt-small">{r.line.intakeText}</div>}</> },
     { title: 'Số ngày', width: 90, render: (_, r) => r.line.days },
     { title: 'Số lượng', width: 110, render: (_, r) => `${r.line.quantity}${r.line.unit ? ` ${r.line.unit.toLowerCase()}` : ''}` },
     { title: '', width: 100, render: (_, r) => recordLink(r.appointmentId) },

@@ -13,6 +13,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import vn.medischedule.pharmacy.dto.Intake;
+
 import java.time.OffsetDateTime;
 
 /** Dòng thuốc; dược sĩ đề xuất thuốc thay thế, bác sĩ duyệt. */
@@ -47,6 +49,13 @@ public class PrescriptionItem {
     /** Số ngày dùng. */
     private short days;
 
+    /** Buổi uống (MORNING,NOON,EVENING,BEDTIME); ba cột cách uống cùng NULL khi bác sĩ không ghi. */
+    private String intakeSlots;
+
+    private String mealRelation;
+
+    private Short mealOffsetMinutes;
+
     /** Thuốc thay thế dược sĩ đề xuất khi hết hàng. */
     @ManyToOne(fetch = FetchType.LAZY)
     private Drug substituteDrug;
@@ -63,4 +72,14 @@ public class PrescriptionItem {
 
     /** Thời điểm bác sĩ duyệt / từ chối thay thế. */
     private OffsetDateTime substituteDecidedAt;
+
+    public Intake intake() {
+        return Intake.of(intakeSlots, mealRelation, mealOffsetMinutes);
+    }
+
+    public void applyIntake(Intake in) {
+        intakeSlots = in == null ? null : in.slotsCsv();
+        mealRelation = in == null ? null : in.relation().name();
+        mealOffsetMinutes = in == null ? null : (short) in.minutes();
+    }
 }

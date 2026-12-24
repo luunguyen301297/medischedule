@@ -2,6 +2,7 @@ package vn.medischedule.emr;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,15 +13,21 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import vn.medischedule.QaIntegrationTest;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -49,6 +56,30 @@ class DoctorCoreIntegrationTest extends QaIntegrationTest {
     private static final String DRUG_ALLERGY = "QA Hapacol 500";
     private static final String DRUG_DUP = "QA Efferalgan 500";
     private static final String DRUG_SAFE = "QA Vitamin C 500";
+
+    /** AI giả: giữ mọi yêu cầu tới khi test mở chốt, rồi trả một phát hiện. */
+    static final CountDownLatch AI_GATE = new CountDownLatch(1);
+
+    @DynamicPropertySource
+    static void ai(DynamicPropertyRegistry registry) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/chat/completions", ex -> {
+            try {
+                AI_GATE.await(120, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            byte[] res = """
+                    {"choices":[{"message":{"content":"{\\"findings\\":[{\\"drug\\":1,\\"issue\\":\\"QA phát hiện\\"}]}"}}]}
+                    """.getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().add("Content-Type", "application/json");
+            ex.sendResponseHeaders(200, res.length);
+            ex.getResponseBody().write(res);
+            ex.close();
+        });
+        server.start();
+        registry.add("app.ai.base-url", () -> "http://127.0.0.1:" + server.getAddress().getPort() + "/v1");
+    }
 
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -349,13 +380,36 @@ class DoctorCoreIntegrationTest extends QaIntegrationTest {
         assertThat(send(put("/api/doctor/visits/" + appt1 + "/prescription"), docA, Map.of(
                 "items", List.of(Map.of("drugId", drugSafeId, "quantity", 14, "dosage", "Sáng 1, chiều 1", "days", 7))))
                 .getStatus()).isEqualTo(200);
-        var signRes = send(post("/api/doctor/visits/" + appt1 + "/prescription/sign"), docA, Map.of());
+        // AI đang soát: ký phải kèm xác nhận (AC-14)
+        var unreviewed = send(post("/api/doctor/visits/" + appt1 + "/prescription/sign"), docA, Map.of());
+        assertThat(unreviewed.getStatus()).isEqualTo(409);
+        assertThat(json.readTree(body(unreviewed)).get("code").asText()).isEqualTo("AI_REVIEW_NOT_DONE");
+        var signRes = send(post("/api/doctor/visits/" + appt1 + "/prescription/sign"), docA,
+                Map.of("confirmWithoutAi", true));
         assertThat(signRes.getStatus()).as(body(signRes)).isEqualTo(200);
         JsonNode signedRx = json.readTree(body(signRes));
         long rxId = signedRx.get("id").asLong();
         long rxItemId = signedRx.get("items").get(0).get("id").asLong();
         assertThat(signedRx.get("status").asText()).isEqualTo("SIGNED");
         assertThat(signedRx.get("nationalRxCode").asText()).startsWith("RX");
+
+        // AI xong sau khi ký: kết quả của đơn nháp đã xóa bị bỏ, phát hiện của đơn đã ký hiện riêng (AC-10, AC-17)
+        String reviewUrl = "/api/doctor/visits/" + appt1 + "/prescription/review";
+        assertThat(json.readTree(body(send(get(reviewUrl), docA, null))).get("status").asText()).isEqualTo("PENDING");
+        assertThat(send(get(reviewUrl), docB, null).getStatus()).isEqualTo(403);
+        AI_GATE.countDown();
+        JsonNode review = null;
+        for (int i = 0; i < 100; i++) {
+            review = json.readTree(body(send(get(reviewUrl), docA, null)));
+            if (!review.get("status").asText().equals("PENDING")) break;
+            Thread.sleep(100);
+        }
+        assertThat(review.get("status").asText()).isEqualTo("DONE");
+        assertThat(review.get("signedWithoutAi").asBoolean()).isTrue();
+        assertThat(review.get("lateFindings").get(0).get("message").asText()).isEqualTo(DRUG_SAFE + ": QA phát hiện");
+        assertThat(send(post(reviewUrl), docA, null).getStatus()).isEqualTo(409);
+        var pharmacistView = body(send(get("/api/pharmacy/prescriptions/" + rxId), duocsi, null));
+        assertThat(pharmacistView).contains("QA phát hiện");
 
         assertThat(send(put("/api/doctor/visits/" + appt1 + "/prescription"), docA, Map.of(
                 "items", List.of(Map.of("drugId", drugSafeId, "quantity", 5, "dosage", "Sáng 1", "days", 5))))

@@ -113,13 +113,23 @@ public class DoctorEmrService {
                         new VitalSigns(null, null, null, null, null),
                         null, null, null, null, null, null));
         List<LabResult> labs = labOrders.findForAppointment(appointmentId).stream().map(this::toLab).toList();
-        DoctorPrescriptionView rx = doctorRx.forDoctorVisit(appointmentId, patient.allergyNote()).orElse(null);
+        DoctorPrescriptionView rx = doctorRx.forDoctorVisit(appointmentId, patient).orElse(null);
         List<CarePlanRow> plans = carePlans.byPatient(visit.patientId());
         List<HistoryVisit> previous = records.findHistoryRows(visit.patientId()).stream()
                 .filter(v -> !appointmentId.equals(v.getAppointmentId()))
                 .map(DoctorEmrService::toVisit)
                 .toList();
         return new VisitWorkspace(visit, patient, record, labs, rx, plans, previous);
+    }
+
+    /** Chẩn đoán và tiền sử đã lưu của lượt khám, cho AI soát đơn thuốc. */
+    public record ClinicalNote(String icd10Code, String diagnosis, String medicalHistory) {}
+
+    @Transactional(readOnly = true)
+    public ClinicalNote clinicalNote(Long appointmentId) {
+        return records.findById(appointmentId)
+                .map(r -> new ClinicalNote(r.getIcd10Code(), r.getDiagnosis(), r.getMedicalHistory()))
+                .orElse(new ClinicalNote(null, null, null));
     }
 
     public MedicalRecordView saveRecordDraft(Long userId, Long appointmentId, SaveRecordRequest req) {

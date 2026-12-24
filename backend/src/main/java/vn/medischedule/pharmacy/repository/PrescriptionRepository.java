@@ -52,6 +52,27 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
             """)
     List<PrescriptionItem> findIssuedItemsForAppointments(@Param("appointmentIds") Collection<Long> appointmentIds);
 
+    /** Thuốc bệnh nhân còn trong đợt dùng, từ các đơn đã cấp của lượt khám khác. */
+    @Query(value = """
+            SELECT DISTINCT COALESCE(sd.name, d.name) AS "name",
+                   COALESCE(sd.active_ingredient, d.active_ingredient) AS "ingredient"
+            FROM prescription_item pi
+            JOIN prescription rx ON rx.id = pi.prescription_id
+            JOIN appointment a ON a.id = rx.appointment_id
+            JOIN drug d ON d.id = pi.drug_id
+            LEFT JOIN drug sd ON sd.id = pi.substitute_drug_id AND pi.substitute_status = 'APPROVED'
+            WHERE a.patient_id = :patientId AND a.id <> :appointmentId
+              AND rx.status = 'DISPENSED'
+              AND (rx.dispensed_at AT TIME ZONE 'Asia/Ho_Chi_Minh')::date + (pi.days - 1) >= :today
+            """, nativeQuery = true)
+    List<TakenView> findTaken(@Param("patientId") Long patientId, @Param("appointmentId") Long appointmentId,
+                              @Param("today") LocalDate today);
+
+    interface TakenView {
+        String getName();
+        String getIngredient();
+    }
+
                 @Query(value = """
                                                 SELECT COALESCE(sd.name, d.name) || CASE WHEN pi.dosage IS NULL THEN '' ELSE ' - ' || pi.dosage END
                                                 FROM prescription_item pi

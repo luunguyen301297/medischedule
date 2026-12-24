@@ -276,13 +276,24 @@ export interface DrugOption {
   active: boolean
   availableQuantity: number
   lowStock: boolean
+  /** Gợi ý từ bảng quy tắc; slots rỗng = bác sĩ tự chọn buổi */
+  suggestedIntake: Intake | null
+}
+
+export type IntakeSlot = 'MORNING' | 'NOON' | 'EVENING' | 'BEDTIME'
+export type MealRelation = 'BEFORE_MEAL' | 'WITH_MEAL' | 'AFTER_MEAL' | 'ANY'
+
+export interface Intake {
+  slots: IntakeSlot[]
+  relation: MealRelation
+  minutes: number
 }
 
 export interface SafetyWarning {
-  type: 'ALLERGY' | 'DUPLICATE_INGREDIENT'
-  drugId: number
-  drugName: string
-  activeIngredient: string
+  type: 'ALLERGY' | 'DUPLICATE_INGREDIENT' | 'INTERACTION' | 'OVERDOSE' | 'AI'
+  drugId: number | null
+  drugName: string | null
+  activeIngredient: string | null
   message: string
 }
 
@@ -300,6 +311,16 @@ export interface DoctorPrescriptionItemView {
   substituteStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | null
   substituteNote: string | null
   substituteDecidedAt: string | null
+  intake: Intake | null
+  intakeText: string | null
+}
+
+export interface AiReview {
+  /** STALE: đã soát nhưng ghi chú dị ứng đổi sau đó */
+  status: 'NONE' | 'PENDING' | 'DONE' | 'FAILED' | 'STALE'
+  signedWithoutAi: boolean
+  /** AI phát hiện sau khi đơn đã ký */
+  lateFindings: SafetyWarning[]
 }
 
 export interface DoctorPrescriptionView {
@@ -312,6 +333,7 @@ export interface DoctorPrescriptionView {
   allergyOverrideReason: string | null
   items: DoctorPrescriptionItemView[]
   warnings: SafetyWarning[]
+  aiReview: AiReview
 }
 
 export interface PrescriptionItemInput {
@@ -319,6 +341,7 @@ export interface PrescriptionItemInput {
   quantity: number
   dosage: string
   days: number
+  intake: Intake | null
 }
 
 export interface HistoricalPrescription {
@@ -378,6 +401,7 @@ export interface PrescriptionLine {
   days: number
   quantity: number
   substituted: boolean
+  intakeText: string | null
 }
 
 export interface SignedPrescriptionView {
@@ -624,10 +648,15 @@ export const doctorApi = {
     http.get<HistoricalPrescription[]>(`/doctor/visits/${appointmentId}/prescriptions/history`).then((r) => r.data),
   copyPrescription: (appointmentId: number, sourcePrescriptionId: number) =>
     http.post<DoctorPrescriptionView>(`/doctor/visits/${appointmentId}/prescription/copy/${sourcePrescriptionId}`).then((r) => r.data),
-  signPrescription: (appointmentId: number, overrideReason?: string | null) =>
-    http.post<DoctorPrescriptionView>(`/doctor/visits/${appointmentId}/prescription/sign`, {
-      overrideReason: overrideReason || null,
-    }).then((r) => r.data),
+  signPrescription: (
+    appointmentId: number,
+    body: { overrideReason: string | null; confirmWithoutAi: boolean; seenWarnings: string[] },
+  ) =>
+    http.post<DoctorPrescriptionView>(`/doctor/visits/${appointmentId}/prescription/sign`, body).then((r) => r.data),
+  prescriptionReview: (appointmentId: number) =>
+    http.get<AiReview>(`/doctor/visits/${appointmentId}/prescription/review`).then((r) => r.data),
+  rerunPrescriptionReview: (appointmentId: number) =>
+    http.post<DoctorPrescriptionView>(`/doctor/visits/${appointmentId}/prescription/review`).then((r) => r.data),
   substitutions: (status?: string) =>
     http.get<SubstituteApprovalItem[]>('/doctor/substitutions', { params: status ? { status } : undefined }).then((r) => r.data),
   decideSubstitution: (prescriptionId: number, itemId: number, approve: boolean, note?: string | null) =>

@@ -195,3 +195,14 @@
   .pt-book-fab { right: 12px; bottom: 70px; }
   .pt-book-fab .ant-btn { width: 48px; height: 48px; font-size: 20px; }
 }
+
+/* Nhắc uống thuốc */
+.pt-meals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 16px; }
+.pt-med { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+
+/* Điện thoại: menu xuống hàng riêng dưới logo, đủ chỗ để thấy "Nhắc uống thuốc" cạnh "Trợ lý y tế" */
+@media (max-width: 600px) {
+  .pt-shell .site-nav { grid-template-columns: 1fr auto; height: auto; padding-block: 8px; gap: 6px 12px; }
+  .pt-shell .site-nav nav { grid-area: 2 / 1 / 3 / -1; }
+  .pt-shell .as-page { min-height: calc(100dvh - 108px); }
+}

@@ -15,3 +15,7 @@
 .nb-text { margin: 0 0 6px; color: var(--ms-ink); line-height: 1.45; }
 .nb-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px;
   color: var(--ms-ink-soft); }
+
+/* Nội dung thông báo bấm được (mở trang Nhắc uống thuốc) */
+.nb-link { display: block; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.nb-link:hover { color: var(--ms-primary); }

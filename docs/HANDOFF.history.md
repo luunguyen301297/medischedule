@@ -1976,3 +1976,38 @@ Chat AI: ô nhập trống khi gửi, chọn đúng giờ khám, nút dừng, ti
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
 - 2026-12-24: dev, review (4 Major đã sửa), QA xong; chưa commit. Nhánh feature/ai-chat-booking-ux
+
+---
+
+### C — AI rà soát đơn thuốc và nhắc uống thuốc theo bữa ăn (`prescription-safety`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-24).
+
+AI và bảng quy tắc soát đơn trước khi ký; cách uống theo bữa ăn, trang Nhắc uống thuốc riêng. Sửa kèm lỗi 500 khi lưu giờ nhắc. Bảng quy tắc thuốc chờ dược sĩ / bác sĩ duyệt.
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 9p | 0p | 9p |
+| tl-review | 0p | 0p | 0p |
+| dev | 43p | 0p | 43p |
+| code-review | 0p | 0p | 0p |
+| qa-run | 5p | 0p | 5p |
+| **Cộng** | 58p | 0p | 58p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/prescription-safety-ba-spec.md |
+| Tech Design | ⬜ | docs/design/prescription-safety-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-prescription-safety.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/prescription-safety-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/prescription-safety-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/prescription-safety-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
