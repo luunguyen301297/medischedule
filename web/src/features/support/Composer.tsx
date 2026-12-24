@@ -11,6 +11,7 @@ export default function Composer({
   id,
   onSend,
   busy,
+  onStop,
   placeholder = 'Nhập tin nhắn…',
   before,
 }: {
@@ -20,6 +21,8 @@ export default function Composer({
   /** Trả false thì giữ nguyên nội dung ô nhập (gửi lỗi) */
   onSend: (body: string) => void | boolean | Promise<void | boolean>
   busy?: boolean
+  /** Có thì khi busy nút gửi đổi thành nút dừng (trợ lý AI) */
+  onStop?: () => void
   placeholder?: string
 }) {
   const [text, setText] = useState('')
@@ -56,17 +59,32 @@ export default function Composer({
         />
         {tooLong && <div className="sc-meta is-error">Tin nhắn tối đa 2.000 ký tự</div>}
       </div>
-      <Button
-        type="primary"
-        shape="circle"
-        size="large"
-        className="sc-send"
-        icon={<SendOutlined />}
-        onClick={() => void submit()}
-        disabled={!trimmed || tooLong}
-        loading={busy}
-        aria-label="Gửi tin nhắn"
-      />
+      {busy && onStop ? (
+        <Button
+          key="stop"
+          type="primary"
+          shape="circle"
+          size="large"
+          className="sc-send"
+          icon={<span className="sc-stop" aria-hidden />}
+          onClick={onStop}
+          aria-label="Dừng trả lời"
+          title="Dừng trả lời"
+        />
+      ) : (
+        <Button
+          key="send"
+          type="primary"
+          shape="circle"
+          size="large"
+          className="sc-send"
+          icon={<SendOutlined />}
+          onClick={() => void submit()}
+          disabled={!trimmed || tooLong}
+          loading={busy}
+          aria-label="Gửi tin nhắn"
+        />
+      )}
     </div>
   )
 }

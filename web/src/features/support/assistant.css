@@ -51,7 +51,7 @@
 }
 
 /* Gợi ý bác sĩ, thẻ đặt lịch, cảnh báo: thụt vào thẳng chữ trả lời (34 avatar + 12 khoảng cách) */
-.as-thread .ai-extra { padding-left: 46px; }
+.as-thread .ai-extra, .as-thread .ai-chips { padding-left: 46px; }
 .as-thread .ai-extra:empty { display: none; }
 .as-thread .ai-alert { margin-top: 10px; }
 .as-thread .ai-doctors { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
@@ -98,6 +98,6 @@
   .as-thread { padding: 12px 14px 16px; }
   .as-msg.is-mine .as-msg-body { max-width: 88%; }
   .as-ai-avatar { width: 28px; height: 28px; font-size: 14px; }
-  .as-thread .ai-extra { padding-left: 0; }
+  .as-thread .ai-extra, .as-thread .ai-chips { padding-left: 0; }
   .as-dock { padding: 0 70px 8px 10px; }
 }

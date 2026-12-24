@@ -23,6 +23,7 @@ import vn.medischedule.booking.dto.AppointmentDtos.MyAppointment;
 import vn.medischedule.booking.dto.AppointmentDtos.MyAppointments;
 import vn.medischedule.booking.dto.AppointmentDtos.MyPerson;
 import vn.medischedule.booking.dto.AppointmentDtos.NewPatient;
+import vn.medischedule.booking.dto.AppointmentDtos.PastDoctor;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientCancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientRescheduleRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.PatientBookingRequest;
@@ -51,7 +52,9 @@ import vn.medischedule.patient.dto.PatientDtos.PatientLite;
 import vn.medischedule.patient.service.PatientService;
 import vn.medischedule.schedule.dto.ScheduleDtos.ClinicShift;
 import vn.medischedule.schedule.dto.ScheduleDtos.WorkShiftResponse;
+import vn.medischedule.schedule.service.ShiftAppointmentStatsProvider;
 import vn.medischedule.schedule.service.WorkScheduleService;
+import vn.medischedule.commission.service.DoctorVisitIncomeProvider;
 import vn.medischedule.system.service.SystemSettingService;
 
 import java.math.BigDecimal;
@@ -85,7 +88,7 @@ import java.util.stream.Collectors;
  */
 @Service
 @Transactional
-public class AppointmentService {
+public class AppointmentService implements ShiftAppointmentStatsProvider, DoctorVisitIncomeProvider {
 
     static final ZoneId CLINIC_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     /** Đặt được hôm nay → hôm nay + 6, giống form đặt lịch của khách. */
@@ -151,6 +154,33 @@ public class AppointmentService {
                               ClinicCatalogService catalog, PatientService patients, SystemSettingService settings,
                               AuthService auth, PriceListService prices) {
         this(appointments, schedule, catalog, patients, settings, auth, prices, null, null);
+    }
+
+    // ---------- Bác sĩ từng khám ----------
+
+    /**
+     * Bác sĩ đã khám xong cho hồ sơ chính của tài khoản, kèm ngày khám gần nhất; không đọc chẩn đoán hay hồ sơ người thân.
+     * ponytail: chỉ gồm bác sĩ đang đặt lịch được (hoạt động, có khoa và phòng); cần cả người khác thì thêm hàm ở catalog.
+     */
+    @Transactional(readOnly = true)
+    public List<PastDoctor> pastDoctorsOf(Long userId) {
+        var mine = patients.ownedBy(userId);
+        if (mine.isEmpty()) {
+            return List.of();
+        }
+        List<Long> done = appointments.findDoneIdsByPatientIdOrderByVisitDateDescIdDesc(mine.get().id());
+        if (done.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, LocalDate> lastByStaff = appointments.findAllById(done).stream()
+                .filter(a -> a.getDoctorId() != null)
+                .collect(Collectors.toMap(Appointment::getDoctorId, Appointment::getVisitDate,
+                        (a, b) -> a.isAfter(b) ? a : b));
+        return catalog.bookingDoctorsByUser().values().stream()
+                .filter(d -> lastByStaff.containsKey(d.staffId()))
+                .map(d -> new PastDoctor(d.userId(), d.fullName(), d.specialtyId(), d.specialtyName(),
+                        lastByStaff.get(d.staffId())))
+                .toList();
     }
 
     // ---------- Danh sách ----------
@@ -273,10 +303,10 @@ public class AppointmentService {
 
     // ---------- Khách / bệnh nhân tự đặt trên trang chủ ----------
 
-    /** Khách chưa đăng nhập: kênh GUEST, hồ sơ tìm/tạo theo họ tên + SĐT. Chọn bác sĩ thì tự xếp giờ trống sớm nhất. */
+    /** Khách chưa đăng nhập: kênh GUEST, hồ sơ tìm/tạo theo họ tên + SĐT. Chọn bác sĩ mà không chọn giờ thì tự xếp giờ trống sớm nhất. */
     public WebBookingResponse createByGuest(GuestBookingRequest req) {
         String phone = req.phone().trim();
-        Long id = place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), null, phone,
+        Long id = place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), req.startTime(), phone,
                 Appointment.Channel.GUEST, null, req.symptoms(), null), () -> patients.findOrCreateGuest(req.fullName(), phone));
         return webRow(id);
     }
@@ -308,7 +338,7 @@ public class AppointmentService {
                 patient = () -> patients.findOrCreateSelf(userId, me.fullName(), phone);
             }
         }
-        Long id = place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), null, phone,
+        Long id = place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), req.startTime(), phone,
                 Appointment.Channel.WEB, null, req.symptoms(), userId), patient, patientName);
         return webRow(id);
     }
@@ -1544,6 +1574,10 @@ public class AppointmentService {
         if (!schedule.isAssigned(date, workShiftId, doctorUserId)) {
             throw ApiException.badRequest("NOT_ON_SHIFT", "Bác sĩ không trực buổi này");
         }
+        if (schedule.isDoctorUnavailable(date, workShiftId, doctor.staffId())) {
+            throw new ApiException(HttpStatus.CONFLICT, "DOCTOR_UNAVAILABLE_ON_SHIFT",
+                    "Bác sĩ đang báo bận đột xuất ở buổi khám này");
+        }
         return new Context(ws, doctor);
     }
 
@@ -1725,5 +1759,11 @@ public class AppointmentService {
             }
         }
         return false;
+    }
+
+    /** Acquire cùng advisory lock theo SĐT để job nhắc tái khám kiểm lại và gửi không dẫm lịch vừa tạo. */
+    @Transactional
+    public void lockPhoneForReminder(String phone) {
+        if (phone != null && !phone.isBlank()) appointments.lockPhone(phone.trim());
     }
 }

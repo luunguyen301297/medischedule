@@ -72,6 +72,10 @@ class PatientAppointmentServiceTest {
         when(patients.isOwnedBy(44L, ME)).thenReturn(true);
         MyAppointmentView cancelled = view(1L, "CANCELLED", true, null, null, false);
         when(appointments.findMyRow(eq(ME), anyLong())).thenReturn(Optional.of(cancelled));
+        // Huỷ xong service đọc lại lịch để báo lễ tân
+        AppointmentRepository.AppointmentRowView row = mock(AppointmentRepository.AppointmentRowView.class);
+        when(row.getVisitDate()).thenReturn(TODAY.toString());
+        when(appointments.findRow(anyLong())).thenReturn(Optional.of(row));
     }
 
     // ---------- Bác sĩ từng khám (trợ lý AI) ----------

@@ -137,7 +137,15 @@ public final class AppointmentDtos {
             @NotBlank(message = "Nhập họ và tên") @Size(max = 120, message = "Họ tên tối đa 120 ký tự") String fullName,
             @NotBlank(message = "Nhập số điện thoại")
             @Pattern(regexp = "^0\\d{9}$", message = "Số điện thoại gồm 10 số, bắt đầu bằng 0") String phone,
-            @Size(max = 500, message = "Mô tả triệu chứng tối đa 500 ký tự") String symptoms) {}
+            @Size(max = 500, message = "Mô tả triệu chứng tối đa 500 ký tự") String symptoms,
+            /* Giờ khách chọn khi có bác sĩ; null = tự xếp giờ trống sớm nhất. Không có bác sĩ thì bỏ qua. */
+            LocalTime startTime) {
+
+        public GuestBookingRequest(LocalDate date, Long workShiftId, Long specialtyId, Long doctorUserId,
+                                   String fullName, String phone, String symptoms) {
+            this(date, workShiftId, specialtyId, doctorUserId, fullName, phone, symptoms, null);
+        }
+    }
 
     /** Bác sĩ đã từng khám (lịch DONE) cho hồ sơ chính của tài khoản; chỉ tên, khoa, ngày (trợ lý AI). */
     public record PastDoctor(Long doctorUserId, String fullName, Long specialtyId, String specialtyName,
@@ -150,7 +158,15 @@ public final class AppointmentDtos {
             Long specialtyId,
             Long doctorUserId,
             @Size(max = 500, message = "Mô tả triệu chứng tối đa 500 ký tự") String symptoms,
-            @Valid BookingFor other) {}
+            @Valid BookingFor other,
+            /* Như GuestBookingRequest.startTime */
+            LocalTime startTime) {
+
+        public PatientBookingRequest(LocalDate date, Long workShiftId, Long specialtyId, Long doctorUserId,
+                                     String symptoms, BookingFor other) {
+            this(date, workShiftId, specialtyId, doctorUserId, symptoms, other, null);
+        }
+    }
 
     /** Người khám khi bệnh nhân đặt cho người khác. */
     public record BookingFor(

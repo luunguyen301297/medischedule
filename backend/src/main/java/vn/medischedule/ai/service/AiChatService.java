@@ -25,6 +25,7 @@ import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.billing.dto.BillingDtos.SpecialtyFeeRow;
 import vn.medischedule.billing.service.PriceListService;
 import vn.medischedule.booking.dto.AppointmentDtos.PastDoctor;
+import vn.medischedule.booking.dto.AppointmentDtos.Slot;
 import vn.medischedule.booking.service.AppointmentService;
 import vn.medischedule.clinic.dto.ClinicDtos.PublicDoctor;
 import vn.medischedule.clinic.dto.ClinicDtos.SpecialtyOption;
@@ -54,6 +55,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
@@ -126,10 +128,23 @@ public class AiChatService {
             "(?:đã|vừa) (?:được )?(?:\\p{L}+ (?:\\p{L}+ )?(?:và|,) )?(?:đặt|xác nhận|ghi nhận|tiếp nhận|nhận|tạo|giữ|lên)(?!\\p{L})"
                     + "|(?:phòng khám|hệ thống|tôi|mình) (?:xin )?(?:xác nhận|ghi nhận) (?:lại )?lịch|đặt lịch thành công");
     private static final Pattern SENTENCE_END = Pattern.compile("(?<=[.!?…:]\\s|\\n)(?<!(?:BS|TS|ThS)\\.\\s)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ASKED_VISIT = Pattern.compile("(?<!\\p{L})(?:khám|trực|đặt|lịch|hẹn|bác sĩ|bs|chọn|đổi|muốn|rảnh)(?!\\p{L})");
+    /** Câu chỉ gồm giờ và từ đệm: khách đang trả lời "bạn muốn khám lúc nào?" */
+    private static final Pattern TIME_ANSWER = Pattern.compile("(?:(?:\\d{1,2}(?: ?(?:h|giờ|:)(?:\\d{2})?)?|rưỡi|phút|giờ|lúc|vào|khoảng|tầm|không|phải|thì|là|"
+            + "sáng|trưa|chiều|tối|nhé|nha|nhá|ạ|đi|được|ok|cho|tôi|mình|em|anh|chị|vâng|dạ|ừ)(?!\\p{L})[\\s,.:!?]*)+");
+    /** Sau khi đã đặt xong, khách muốn đặt thêm lịch khác (không phải hỏi về lịch vừa đặt). */
+    private static final Pattern REBOOK = Pattern.compile(
+            "đặt (?:thêm|nữa|tiếp|lại|giúp|cho|khám|lịch (?:mới|khác|khám))|(?:muốn|cần) (?:đặt|khám)|khám thêm|lịch (?:mới|khác)");
     private static final Pattern ASKED_WEEKDAY = Pattern.compile(
             "(?<!\\p{L})(?:thứ (2|3|4|5|6|7|hai|ba|tư|năm|sáu|bảy)|chủ nhật)(?![\\p{L}\\d])");
     private static final Pattern ASKED_TOMORROW = Pattern.compile("(?<!\\p{L})(?:ngày|sáng|chiều|tối) mai(?!\\p{L})");
     private static final Pattern ASKED_DAY_MONTH = Pattern.compile("(?<![\\d/])(\\d{1,2})/(\\d{1,2})(?![\\d])");
+    /** "9h", "9h30", "9 giờ rưỡi", "14:00", "3 giờ chiều"; bỏ khoảng thời gian ("2 giờ trước", "suốt 3 giờ"). */
+    private static final Pattern ASKED_TIME = Pattern.compile(
+            "(?<![\\d:/.,])(?<!(?:mỗi|cứ|suốt|hơn|cách đây|trong|từ) )(\\d{1,2}) ?(?:(?:h|giờ|g(?=\\d{2}(?!\\d)))(?!\\p{L})(?: ?(\\d{2}|rưỡi)(?![\\d/]))?|"
+                    + ":(\\d{2})(?!\\d))(?: ?phút)?(?! (?:nay|trước|qua|rồi|liền|đồng hồ))(?: (sáng|trưa|chiều|tối))?");
+    /** Mở đầu tin xác nhận web chèn vào hội thoại sau khi API đặt lịch trả thành công (BOOKED_PREFIX ở AiChatWidget.tsx). */
+    static final String BOOKED_PREFIX = "Đã đặt lịch thành công";
     private static final Pattern LOOSE_EMERGENCY = Pattern.compile("\\bCAP_CUU\\s*:\\s*CO\\b");
     private static final String[] WEEKDAYS = {"Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy", "Chủ nhật"};
 
@@ -206,9 +221,53 @@ public class AiChatService {
                 .collect(Collectors.joining("\n")).strip();
     }
 
-    /** Một lượt hỏi đã qua kiểm tra: request gửi Ollama + dữ liệu để đọc thẻ cuối câu trả lời. */
+    /**
+     * Một lượt hỏi đã qua kiểm tra: request gửi Ollama + dữ liệu để đọc thẻ cuối câu trả lời. {@code asked}: giờ khám
+     * khách nêu gần nhất; {@code booked}: tin xác nhận đã đặt gần nhất; {@code rebook}: sau tin đó khách lại nói chuyện đặt.
+     */
     public record Turn(List<Map<String, Object>> messages, List<SpecialtyOption> specialties, String lastQuestion,
-                       Context context) {}
+                       Context context, AskedTime asked, String booked, boolean rebook) {
+        Turn(List<Map<String, Object>> messages, List<SpecialtyOption> specialties, String lastQuestion, Context context) {
+            this(messages, specialties, lastQuestion, context, null, null, false);
+        }
+    }
+
+    /** {@code exact}: khách nói rõ buổi hoặc dùng giờ 24h; false ("3h") thì có thể là 3h hoặc 15h, xét theo ca. */
+    record AskedTime(LocalTime time, boolean exact) {
+        /** Giờ khách muốn trong ca này; null nếu không thuộc ca. */
+        LocalTime in(WorkShiftResponse shift) {
+            return in(shift.startTime(), shift.endTime());
+        }
+
+        LocalTime in(LocalTime start, LocalTime end) {
+            if (!time.isBefore(start) && time.isBefore(end)) return time;
+            LocalTime pm = time.plusHours(12);
+            return !exact && !pm.isBefore(start) && pm.isBefore(end) ? pm : null;
+        }
+    }
+
+    /** Như {@link #askedTime} nhưng bỏ giờ khởi phát triệu chứng ("9h tối đau bụng"): câu phải nói chuyện khám / ngày, hoặc chỉ trả lời giờ. */
+    static AskedTime visitTime(String question) {
+        String q = nameKey(question);
+        return ASKED_VISIT.matcher(q).find() || ASKED_TOMORROW.matcher(q).find() || ASKED_WEEKDAY.matcher(q).find()
+                || ASKED_DAY_MONTH.matcher(q).find() || TIME_ANSWER.matcher(q).matches() ? askedTime(question) : null;
+    }
+
+    /** Giờ khám khách nêu trong câu (nêu nhiều giờ thì lấy giờ cuối: "không phải 9h, 10h nhé"); không có → null. */
+    static AskedTime askedTime(String question) {
+        AskedTime found = null;
+        for (Matcher m = ASKED_TIME.matcher(nameKey(question)); m.find(); ) {
+            int hour = Integer.parseInt(m.group(1));
+            String min = m.group(2) != null ? m.group(2) : m.group(3);
+            int minute = min == null ? 0 : min.equals("rưỡi") ? 30 : Integer.parseInt(min);
+            String part = m.group(4);
+            if (hour > 23 || minute > 59) continue;
+            boolean pm = "chiều".equals(part) || "tối".equals(part) || ("trưa".equals(part) && hour < 10);
+            if (pm && hour < 12) hour += 12;
+            found = new AskedTime(LocalTime.of(hour, minute), part != null || hour >= 12);
+        }
+        return found;
+    }
 
     /**
      * Dữ liệu thật đọc một lần cho cả lượt hỏi: dựng prompt, rồi kiểm lại những gì model trả về. {@code duty} đã bỏ ca
@@ -255,6 +314,20 @@ public class AiChatService {
             // Giữ context riêng theo lượt ở sau system prompt tĩnh để không làm mất cache prompt chung của Ollama.
             msgs.add(Map.of("role", "system", "content", patientContext));
         }
+        AskedTime asked = null;
+        String booked = null;
+        boolean rebook = false;
+        for (ChatMessage m : messages) {
+            if ("user".equals(m.role())) {
+                AskedTime t = visitTime(m.content());
+                if (t != null) asked = t;
+                rebook |= booked != null && REBOOK.matcher(nameKey(m.content())).find();
+            } else if (m.content().startsWith(BOOKED_PREFIX)) {
+                booked = m.content();
+                rebook = false;
+                asked = null; // giờ của lịch đã đặt xong, không mang sang lịch mới
+            }
+        }
         for (int i = 0; i < messages.size(); i++) {
             ChatMessage m = messages.get(i);
             Object content = m.content();
@@ -262,6 +335,9 @@ public class AiChatService {
                 // Giờ hiện tại và hướng dẫn xem ảnh đi kèm tin cuối, KHÔNG nằm trong system prompt: đổi một ký tự ở đó
                 // là Ollama (gemma, sliding window) bỏ cache và đọc lại cả ~4.000 token (~100 s trên CPU)
                 String text = m.content() + "\n\n" + nowNote(context.now()) + lookup(m.content(), specialties, context);
+                if (booked != null) {
+                    text += "\n(Hệ thống: lịch trong tin \"" + BOOKED_PREFIX + "\" ở trên ĐÃ được đặt, đừng nói là chưa đặt.)";
+                }
                 if (imageUrl != null) text += "\n\n" + imageGuide;
                 content = imageUrl == null ? text
                         // Dạng nhiều phần của OpenAI: Ollama chuyển ảnh cho model có khả năng vision
@@ -270,7 +346,7 @@ public class AiChatService {
             }
             msgs.add(Map.of("role", m.role(), "content", content));
         }
-        return new Turn(msgs, specialties, last, context);
+        return new Turn(msgs, specialties, last, context, asked, booked, rebook);
     }
 
     /** Hồ sơ chỉ được đưa vào request sau khi role PATIENT đã đồng ý; serialize thành JSON để ranh giới dữ liệu rõ ràng. */
@@ -327,6 +403,10 @@ public class AiChatService {
 
     /** Bỏ các câu {@link #falseVisit} khỏi câu trả lời đầy đủ (kể cả câu cuối chưa có dấu kết thúc). */
     static String dropFalseVisits(String text, List<PastDoctor> past) {
+        return keepSentences(text, s -> !falseVisit(s, past));
+    }
+
+    private static String keepSentences(String text, java.util.function.Predicate<String> keep) {
         StringBuilder out = new StringBuilder();
         int from = 0;
         Matcher m = SENTENCE_END.matcher(text);
@@ -334,7 +414,7 @@ public class AiChatService {
             int end = m.find() ? m.start() : text.length();
             if (end <= from) continue;
             String sentence = text.substring(from, end);
-            if (!falseVisit(sentence, past)) out.append(sentence);
+            if (keep.test(sentence)) out.append(sentence);
             from = end;
         }
         return out.toString().strip();
@@ -375,11 +455,24 @@ public class AiChatService {
                 .filter(s -> hasWord(q, nameKey(s.name())))
                 .toList();
         List<SpecialtyOption> asked = specialties.stream().filter(s -> q.contains(nameKey(s.name()))).toList();
+        List<String> lines = new ArrayList<>();
+        AskedTime time = askedTime(question);
+        // "đau từ 9h tối" không phải hỏi giờ khám: chỉ tra khi câu có nhắc ngày hoặc chuyện khám
+        if (time != null && shifts.isEmpty() && (!dates.isEmpty() || ASKED_VISIT.matcher(q).find())) {
+            // "9h" ưu tiên ca có 9h sáng; không ca nào có thì mới hiểu là 21h
+            shifts = c.shifts().stream().filter(s -> time.time().equals(time.in(s))).toList();
+            if (shifts.isEmpty()) shifts = c.shifts().stream().filter(s -> time.in(s) != null).toList();
+            if (shifts.isEmpty() && !c.shifts().isEmpty()) {
+                lines.add(hhmm(time.time()) + " ngoài giờ khám. Các ca trong ngày: " + c.shifts().stream()
+                        .map(s -> "%s %s–%s".formatted(s.name(), hhmm(s.startTime()), hhmm(s.endTime())))
+                        .collect(Collectors.joining(", ")));
+            }
+            shifts.forEach(s -> lines.add(hhmm(time.in(s)) + " thuộc ca " + s.name()));
+        }
         if (dates.isEmpty() && !shifts.isEmpty() && !q.contains("tuần sau")) dates.add(today);
 
-        List<String> lines = new ArrayList<>();
         for (LocalDate date : dates) {
-            (shifts.isEmpty() ? c.shifts() : shifts).forEach(s -> lines.add(slot(date, s, asked, c)));
+            for (WorkShiftResponse s : shifts.isEmpty() ? c.shifts() : shifts) lines.add(slot(date, s, asked, c));
         }
         c.duty().stream().filter(r -> hasWord(q, doctorKey(r.fullName())))
                 .collect(Collectors.groupingBy(DutyRow::fullName, LinkedHashMap::new, Collectors.toList()))
@@ -730,9 +823,26 @@ public class AiChatService {
         boolean asking = reply.contains("?");
         // Model còn đang hỏi thì khách chưa chốt: không hiện thẻ xác nhận (B-03)
         BookingDraft booking = specialty == null || asking ? null : draft(dat, specialty, turn.context());
-        if (booking != null) {
+        // Đã đặt xong mà model chép lại thẻ DAT cũ: hiện lại thẻ là khách đặt trùng
+        boolean repeated = booking != null && turn.booked() != null
+                && turn.booked().contains(DAY.format(booking.date()) + ", ca " + booking.shiftName() + ", khoa " + booking.specialtyName());
+        String full = null;
+        if (repeated) {
+            booking = null;
+        } else if (booking != null) {
+            BookingDraft timed = withTime(booking, turn.asked());
+            if (timed == null) full = doctorFull(booking, turn.context());
+            booking = timed;
+        }
+        if (full != null) {
+            reply = full;
+        } else if (booking != null) {
             // Có thẻ thì luôn dùng câu của server: chữ của model hay nói "đã xác nhận", nêu sai bác sĩ / phí (B-07, B-13)
             reply = summary(booking);
+        } else if (repeated || (turn.booked() != null && !turn.rebook() && claimsBooked(reply))) {
+            // Chỉ tin xác nhận thật mới được nói "đã đặt": thay các câu model tự khẳng định bằng đúng tin đó
+            // và không kèm khoa / bác sĩ: khách vừa đặt xong, đừng mời đặt lại
+            return new ChatReply((turn.booked() + "\n\n" + keepSentences(reply, s -> !claimsBooked(s))).strip(), null, false);
         } else if (claimsBooked(reply) || (!asking && dat != null && dat.contains("|"))) {
             reply = notBooked(dat, specialty, turn.context());
         }
@@ -749,11 +859,55 @@ public class AiChatService {
     }
 
     static String summary(BookingDraft b) {
-        String who = b.note() != null ? ". " + b.note()
-                : b.doctorName() != null ? ", bác sĩ " + b.doctorName() : ", phòng khám sẽ xếp bác sĩ";
-        return "Lịch bạn chọn: ca %s %s %s, khoa %s%s. Lịch chưa được đặt, bạn kiểm tra thông tin rồi bấm xác nhận giúp nhé.".formatted(
-                b.shiftName(), WEEKDAYS[b.date().getDayOfWeek().getValue() - 1].toLowerCase(Locale.ROOT),
+        String time = b.time() == null ? "" : b.doctorUserId() != null ? hhmm(b.time()) + " "
+                : "(giờ mong muốn " + hhmm(b.time()) + ", phòng khám sẽ xếp giờ) ";
+        String who = b.doctorName() != null ? ", bác sĩ " + b.doctorName() + (b.note() == null ? "" : ". " + b.note())
+                : b.note() != null ? ". " + b.note() : ", phòng khám sẽ xếp bác sĩ";
+        return "Lịch bạn chọn: %sca %s %s %s, khoa %s%s. Lịch chưa được đặt, bạn kiểm tra thông tin rồi bấm xác nhận giúp nhé.".formatted(
+                time, b.shiftName(), WEEKDAYS[b.date().getDayOfWeek().getValue() - 1].toLowerCase(Locale.ROOT),
                 DAY.format(b.date()), b.specialtyName(), who);
+    }
+
+    /**
+     * Gắn giờ khám vào thẻ: chỉ định bác sĩ thì lấy lưới giờ còn trống, chọn giờ gần giờ khách muốn nhất (chưa nêu giờ =
+     * sớm nhất); không chỉ định thì chỉ ghi giờ mong muốn. Bác sĩ kín cả ca hoặc báo bận → null.
+     */
+    private BookingDraft withTime(BookingDraft b, AskedTime asked) {
+        LocalTime wanted = asked == null ? null : asked.in(b.start(), b.end());
+        if (b.doctorUserId() == null) {
+            return b.withTime(wanted, List.of(), asked == null || wanted != null || b.note() != null ? b.note()
+                    : "%s không thuộc ca %s, phòng khám sẽ xếp bác sĩ và giờ trong ca".formatted(hhmm(asked.time()), b.shiftName()));
+        }
+        if (asked != null && wanted == null) wanted = asked.time(); // ngoài ca: vẫn chọn giờ gần nhất và báo khách
+        List<LocalTime> free;
+        try {
+            free = appointments.slots(b.date(), b.workShiftId(), b.doctorUserId()).slots().stream()
+                    .filter(Slot::available).map(Slot::time).toList();
+        } catch (ApiException e) {
+            return null; // bác sĩ vừa báo bận / bị gỡ khỏi ca: xác nhận cũng sẽ bị từ chối
+        } catch (RuntimeException e) {
+            // Không có lưới giờ thì vẫn đặt được như form trang chủ: server tự xếp giờ trống sớm nhất
+            log.warn("Không đọc được giờ trống cho AI: {}", e.getMessage());
+            return b;
+        }
+        if (free.isEmpty()) return null;
+        if (wanted == null) return b.withTime(free.get(0), free, b.note());
+        LocalTime target = wanted;
+        LocalTime nearest = free.stream()
+                .min(Comparator.comparing(t -> Duration.between(target, t).abs())).orElseThrow();
+        return b.withTime(nearest, free, nearest.equals(wanted) ? b.note()
+                : "%s không đặt được, giờ trống gần nhất là %s".formatted(hhmm(wanted), hhmm(nearest)));
+    }
+
+    private static String doctorFull(BookingDraft b, Context c) {
+        String next = c.duty().stream()
+                .filter(r -> r.doctorUserId().equals(b.doctorUserId())
+                        && !(r.date().equals(b.date()) && r.workShiftId().equals(b.workShiftId())))
+                .limit(3).map(r -> "ca " + r.shiftName() + " " + dayLabel(r.date(), c.now().toLocalDate()))
+                .collect(Collectors.joining(", "));
+        return "Lịch chưa được đặt: %s không còn giờ trống ca %s ngày %s.".formatted(b.doctorName(), b.shiftName(), DAY.format(b.date()))
+                + (next.isEmpty() ? "" : "\n\nCác ca trực khác của bác sĩ: " + next + ".")
+                + "\n\nBạn muốn chọn ca khác hay để phòng khám xếp bác sĩ?";
     }
 
     /** Tối đa 3 bác sĩ của khoa, mỗi người một ca gần nhất; người từng khám đứng trước. */
@@ -943,7 +1097,8 @@ public class AiChatService {
                 muốn chỉ định bác sĩ không (nêu phí chỉ định; phí này CHỈ có khi chọn bác sĩ ghi "(nhận chỉ định)"). Khách chọn
                 bác sĩ ghi "(không nhận chỉ định)" thì KHÔNG nói đặt với bác sĩ đó, không nêu phí chỉ định; nói rõ bác sĩ
                 không nhận chỉ định, lịch đặt theo khoa và phòng khám xếp bác sĩ. Khách nói thời gian mơ hồ ("tuần sau", "lúc nào rảnh") thì đề xuất 2-3 ca gần nhất có bác sĩ
-                khoa đó để khách chọn, không tự chọn. Bạn KHÔNG tự đặt được: không bao giờ viết "đã đặt", "đã xác nhận", "đã ghi nhận" lịch, và không bao giờ nhắc
+                khoa đó để khách chọn, không tự chọn. Khách nêu giờ cụ thể ("9h") thì lấy ca chứa giờ đó, không bắt chọn lại ca; hệ
+                thống tự giữ giờ khách nêu. Bạn KHÔNG tự đặt được: không bao giờ viết "đã đặt", "đã xác nhận", "đã ghi nhận" lịch, và không bao giờ nhắc
                 tới thẻ, nút hay khung xác nhận (hệ thống tự hiện). Khách đã từ chối đặt lịch thì không hỏi lại.
                 Nhiệm vụ 5 — khách hỏi về lần khám trước / bác sĩ từng khám / muốn khám lại bác sĩ cũ: CHỈ dựa vào dòng "Bác
                 sĩ đã khám cho khách" (tên bác sĩ, khoa, ngày khám gần nhất; không nói chẩn đoán vì bạn không có), kèm ca trực
