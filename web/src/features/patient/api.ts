@@ -143,6 +143,8 @@ export interface PrescriptionLine {
   days: number
   quantity: number
   substituted: boolean
+  /** "Sáng, tối · trước ăn 30 phút"; null khi bác sĩ không ghi riêng */
+  intakeText: string | null
 }
 
 export interface Prescription {
@@ -271,6 +273,17 @@ export interface MedicationReminderItem {
   courseEndsOn: string
   reminderTimes: string[]
   enabled: boolean
+  intakeText: string | null
+  /** Tính từ giờ ăn của bệnh nhân; rỗng khi đơn không có cách uống theo bữa */
+  suggestedTimes: { time: string; label: string }[]
+}
+
+/** Giờ dạng HH:mm */
+export interface MealTimes {
+  breakfast: string
+  lunch: string
+  dinner: string
+  bedtime: string
 }
 
 /** Loại file được mở trong tab mới; loại khác tải xuống (backend cũng chỉ trả inline cho 4 loại này). */
@@ -296,6 +309,9 @@ export const patientApi = {
     http.get<Blob>(`/patient/records/${appointmentId}/lab-orders/${labOrderId}/file`, { responseType: 'blob' })
       .then((r) => r.data),
   medicationReminders: () => http.get<MedicationReminderItem[]>('/patient/medication-reminders').then((r) => r.data),
+  mealTimes: () => http.get<MealTimes>('/patient/medication-reminders/meal-times').then((r) => r.data),
+  putMealTimes: (body: MealTimes) =>
+    http.put<MealTimes>('/patient/medication-reminders/meal-times', body).then((r) => r.data),
   putMedicationReminders: (prescriptionItemId: number, reminderTimes: string[]) =>
     http.put<MedicationReminderItem>(`/patient/medication-reminders/${prescriptionItemId}`, { reminderTimes }).then((r) => r.data),
 }

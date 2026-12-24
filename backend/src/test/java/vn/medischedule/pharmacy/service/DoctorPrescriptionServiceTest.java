@@ -49,6 +49,7 @@ class DoctorPrescriptionServiceTest {
     private ClinicCatalogService catalog;
     private PharmacyService pharmacy;
     private AuthService auth;
+    private org.springframework.context.ApplicationEventPublisher events;
     private DoctorPrescriptionService service;
 
     @BeforeEach
@@ -61,7 +62,9 @@ class DoctorPrescriptionServiceTest {
         catalog = mock(ClinicCatalogService.class);
         pharmacy = mock(PharmacyService.class);
         auth = mock(AuthService.class);
-        service = new DoctorPrescriptionService(prescriptions, items, drugs, visits, patients, catalog, pharmacy, auth);
+        events = mock(org.springframework.context.ApplicationEventPublisher.class);
+        service = new DoctorPrescriptionService(prescriptions, items, drugs, visits, patients, catalog, pharmacy, auth,
+                new DrugRules(), events);
         service.clock = FIXED_CLOCK;
 
         when(catalog.requireDoctorStaff(10L)).thenReturn(
@@ -110,7 +113,7 @@ class DoctorPrescriptionServiceTest {
         when(prescriptions.lockByAppointmentId(50L)).thenReturn(Optional.of(rx));
         when(prescriptions.findItems(7L)).thenReturn(List.of(item(1L, drug(1L, "Augmentin", "Amoxicillin"))));
 
-        assertThatThrownBy(() -> service.signPrescription(10L, 50L, new SignPrescriptionRequest(null)))
+        assertThatThrownBy(() -> service.signPrescription(10L, 50L, new SignPrescriptionRequest(null, true, null)))
                 .isInstanceOf(ApiException.class)
                 .extracting("code").isEqualTo("ALLERGY_OR_INTERACTION_WARNING");
     }
@@ -125,11 +128,117 @@ class DoctorPrescriptionServiceTest {
         when(prescriptions.lockByAppointmentId(50L)).thenReturn(Optional.of(rx));
         when(prescriptions.findItems(7L)).thenReturn(List.of(item(1L, drug(1L, "Augmentin", "Amoxicillin"))));
 
-        var view = service.signPrescription(10L, 50L, new SignPrescriptionRequest("Bác sĩ đánh giá lợi ích vượt nguy cơ"));
+        var view = service.signPrescription(10L, 50L, new SignPrescriptionRequest(
+                "Bác sĩ đánh giá lợi ích vượt nguy cơ", true, null));
 
         assertThat(view.status()).isEqualTo("SIGNED");
         assertThat(view.nationalRxCode()).isEqualTo("RX261208000007");
         assertThat(view.allergyOverrideReason()).isEqualTo("Bác sĩ đánh giá lợi ích vượt nguy cơ");
+    }
+
+    @Test
+    void signPrescription_aiFindingsBlockAndUnfinishedReviewNeedsConfirm() {
+        setupInProgressVisit(50L, 1L, null);
+        List<PrescriptionItem> rows = List.of(item(1L, drug(1L, "Paracetamol 500mg", "Paracetamol")));
+        Prescription rx = new Prescription();
+        rx.setId(7L);
+        rx.setAppointmentId(50L);
+        when(prescriptions.lockByAppointmentId(50L)).thenReturn(Optional.of(rx));
+        when(prescriptions.findItems(7L)).thenReturn(rows);
+
+        // AI chưa xong: phải xác nhận (AC-14)
+        assertCode("AI_REVIEW_NOT_DONE", new SignPrescriptionRequest(null, false, null));
+
+        // AI nêu vấn đề: phải có lý do (AC-13), và lý do chỉ tính cho cảnh báo đã nhìn thấy
+        SafetyWarning ai = new SafetyWarning("AI", 1L, "Paracetamol 500mg", "Paracetamol", "Paracetamol: cần xem lại");
+        rx.setAiReviewStatus(Prescription.AiReviewStatus.DONE);
+        rx.setAiReviewFingerprint(DoctorPrescriptionService.fingerprint(rows, null));
+        rx.setAiReviewFindings(List.of(ai));
+        assertCode("ALLERGY_OR_INTERACTION_WARNING", new SignPrescriptionRequest(null, true, null));
+        assertCode("NEW_SAFETY_WARNING", new SignPrescriptionRequest("Đã cân nhắc", false, List.of("cảnh báo khác")));
+
+        var view = service.signPrescription(10L, 50L,
+                new SignPrescriptionRequest("Đã cân nhắc", false, List.of(ai.message())));
+        assertThat(view.warnings()).containsExactly(ai);
+        assertThat(rx.getSignedWarnings()).containsExactly(ai);
+        assertThat(rx.isSignedWithoutAi()).isFalse();
+    }
+
+    @Test
+    void signPrescription_ignoresAiResultOfOtherContent() {
+        setupInProgressVisit(50L, 1L, null);
+        Prescription rx = new Prescription();
+        rx.setId(7L);
+        rx.setAppointmentId(50L);
+        rx.setAiReviewStatus(Prescription.AiReviewStatus.DONE);
+        rx.setAiReviewFingerprint("đơn cũ");
+        rx.setAiReviewFindings(List.of());
+        when(prescriptions.lockByAppointmentId(50L)).thenReturn(Optional.of(rx));
+        when(prescriptions.findItems(7L)).thenReturn(List.of(item(1L, drug(1L, "Paracetamol 500mg", "Paracetamol"))));
+
+        assertCode("AI_REVIEW_NOT_DONE", new SignPrescriptionRequest(null, false, null));
+        service.signPrescription(10L, 50L, new SignPrescriptionRequest(null, true, null));
+        assertThat(rx.isSignedWithoutAi()).isTrue();
+        // Kết quả của nội dung cũ không được hiện như đã soát đơn này
+        assertThat(rx.getAiReviewStatus()).isEqualTo(Prescription.AiReviewStatus.PENDING);
+        assertThat(rx.getAiReviewFingerprint()).isNotEqualTo("đơn cũ");
+    }
+
+    /** Soát lại không được làm mất phát hiện cũ, kể cả khi lượt mới lỗi (AC-13). */
+    @Test
+    void rerunKeepsPreviousFindingsUntilNewResult() {
+        setupInProgressVisit(50L, 1L, null);
+        List<PrescriptionItem> rows = List.of(item(1L, drug(1L, "Paracetamol 500mg", "Paracetamol")));
+        SafetyWarning ai = new SafetyWarning("AI", 1L, "Paracetamol 500mg", "Paracetamol", "cần xem lại");
+        String fp = DoctorPrescriptionService.fingerprint(rows, null);
+        Prescription rx = new Prescription();
+        rx.setId(7L);
+        rx.setAppointmentId(50L);
+        rx.setAiReviewStatus(Prescription.AiReviewStatus.DONE);
+        rx.setAiReviewFingerprint(fp);
+        rx.setAiReviewFindings(List.of(ai));
+        when(prescriptions.lockByAppointmentId(50L)).thenReturn(Optional.of(rx));
+        when(prescriptions.lockById(7L)).thenReturn(Optional.of(rx));
+        when(prescriptions.findItems(7L)).thenReturn(rows);
+
+        assertThat(service.rerunReview(10L, 50L).warnings()).containsExactly(ai);
+        assertCode("ALLERGY_OR_INTERACTION_WARNING", new SignPrescriptionRequest(null, true, null));
+        service.finishReview(7L, fp, null, "m");
+        assertCode("ALLERGY_OR_INTERACTION_WARNING", new SignPrescriptionRequest(null, true, null));
+
+        service.rerunReview(10L, 50L);
+        service.finishReview(7L, "khác", List.of(ai), "m"); // kết quả của đơn khác bị bỏ
+        assertThat(rx.getAiReviewStatus()).isEqualTo(Prescription.AiReviewStatus.PENDING);
+        service.finishReview(7L, fp, List.of(), "m");
+        assertThat(service.signPrescription(10L, 50L, new SignPrescriptionRequest(null, false, null)).warnings()).isEmpty();
+    }
+
+    /** Thuốc thay thế tương tác với thuốc khác trong đơn: phải có ghi chú mới duyệt được (AC-06). */
+    @Test
+    void decideSubstitution_interactionWithRestOfOrderNeedsNote() {
+        setupInProgressVisit(50L, 1L, null);
+        Prescription rx = new Prescription();
+        rx.setId(7L);
+        rx.setAppointmentId(50L);
+        rx.setStatus(Prescription.Status.SIGNED);
+        PrescriptionItem warfarin = item(1L, drug(1L, "Warfarin 5mg", "Warfarin"));
+        PrescriptionItem pain = item(2L, drug(2L, "Paracetamol 500mg", "Paracetamol"));
+        warfarin.setPrescription(rx);
+        pain.setPrescription(rx);
+        pain.setSubstituteDrug(drug(3L, "Ibuprofen 400mg", "Ibuprofen"));
+        pain.setSubstituteStatus(PrescriptionItem.SubstituteStatus.PENDING);
+        when(prescriptions.lockById(7L)).thenReturn(Optional.of(rx));
+        when(prescriptions.findItems(7L)).thenReturn(List.of(warfarin, pain));
+        when(items.findById(2L)).thenReturn(Optional.of(pain));
+
+        assertThatThrownBy(() -> service.decideSubstitution(10L, 7L, 2L, new SubstituteDecisionRequest(true, null)))
+                .isInstanceOf(ApiException.class).hasMessageContaining("Warfarin 5mg");
+        assertThat(pain.getSubstituteStatus()).isEqualTo(PrescriptionItem.SubstituteStatus.PENDING);
+    }
+
+    private void assertCode(String code, SignPrescriptionRequest req) {
+        assertThatThrownBy(() -> service.signPrescription(10L, 50L, req))
+                .isInstanceOf(ApiException.class).extracting("code").isEqualTo(code);
     }
 
     @Test

@@ -14,7 +14,14 @@ import vn.medischedule.pharmacy.dto.MedicationReminderDtos.ReminderRequest;
 import vn.medischedule.pharmacy.repository.MedicationReminderAttemptRepository;
 import vn.medischedule.pharmacy.repository.MedicationReminderOccurrenceRepository;
 import vn.medischedule.pharmacy.repository.MedicationReminderRepository;
+import vn.medischedule.pharmacy.repository.PatientMealTimeRepository;
 import vn.medischedule.pharmacy.repository.PrescriptionItemRepository;
+import vn.medischedule.pharmacy.domain.PatientMealTime;
+import vn.medischedule.pharmacy.dto.Intake;
+import vn.medischedule.pharmacy.dto.MedicationReminderDtos.MealTimes;
+import org.mockito.ArgumentCaptor;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Optional;
 import java.time.LocalDate;
@@ -37,8 +44,58 @@ class MedicationReminderServiceTest {
     private final MedicationReminderOccurrenceRepository occurrences = mock(MedicationReminderOccurrenceRepository.class);
     private final MedicationReminderAttemptRepository attempts = mock(MedicationReminderAttemptRepository.class);
     private final NotificationService notifications = mock(NotificationService.class);
+    private final PatientMealTimeRepository mealTimes = mock(PatientMealTimeRepository.class);
     private final MedicationReminderService service =
-            new MedicationReminderService(patients, items, reminders, occurrences, attempts, notifications);
+            new MedicationReminderService(patients, items, reminders, occurrences, attempts, notifications,
+                    mealTimes);
+
+    /** Nội dung nhắc theo cách uống và giờ ăn mặc định 07:00 / 12:00 / 19:00 / 22:00 (AC-22, AC-25). */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "-", value = {
+            "MORNING,EVENING | BEFORE_MEAL | 30 | Omeprazol 20mg | Uống Omeprazol 20mg trước bữa sáng 30 phút.",
+            "NOON | AFTER_MEAL | 0 | Ibuprofen | Đến giờ uống Ibuprofen. Cách uống: ngay sau khi ăn.",
+            "BEDTIME | ANY | 0 | Atorvastatin | Đến giờ uống Atorvastatin trước khi ngủ.",
+            "- | - | - | Thuốc cũ | Đến giờ uống Thuốc cũ theo đơn của bạn."})
+    void dueReminderSaysDrugAndHowToTakeIt(String slots, String relation, Short minutes, String drug, String expected) {
+        LocalTime at = LocalTime.of(6, 30);
+        MedicationReminder r = new MedicationReminder();
+        r.setPrescriptionItemId(20L);
+        r.setReminderTime(at);
+        when(reminders.findEnabledAt(org.mockito.ArgumentMatchers.any())).thenReturn(List.of(r));
+        var own = mock(PrescriptionItemRepository.MedicationOwnershipView.class);
+        when(items.findMedicationOwnership(20L)).thenReturn(Optional.of(own));
+        when(own.getItemId()).thenReturn(20L);
+        when(own.getOwnerUserId()).thenReturn(1L);
+        when(own.getPrescriptionStatus()).thenReturn("DISPENSED");
+        when(own.getDispensedAt()).thenReturn(OffsetDateTime.now().toInstant());
+        when(own.getDays()).thenReturn((short) 5);
+        when(own.getDrugName()).thenReturn(drug);
+        when(own.getIntakeSlots()).thenReturn(slots);
+        when(own.getMealRelation()).thenReturn(relation);
+        when(own.getMealOffsetMinutes()).thenReturn(minutes);
+        when(occurrences.insertPendingIfAbsent(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any())).thenReturn(1);
+        MedicationReminderOccurrence occ = new MedicationReminderOccurrence();
+        occ.setId(40L);
+        when(occurrences.findByMedicationReminderIdAndScheduledAt(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(Optional.of(occ));
+
+        service.sendDueReminders();
+
+        ArgumentCaptor<String> content = ArgumentCaptor.forClass(String.class);
+        verify(notifications).sendInAppOnce(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), content.capture(), org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        assertThat(content.getValue()).isEqualTo(expected);
+    }
+
+    @Test
+    void mealTimesMustBeInOrder() {
+        assertThatThrownBy(() -> service.putMealTimes(1L, new MealTimes("07:00", "06:00", "19:00", "22:00")))
+                .isInstanceOf(ApiException.class);
+        verify(mealTimes, never()).save(org.mockito.ArgumentMatchers.any());
+        assertThat(service.putMealTimes(1L, new MealTimes("06:15", "11:30", "18:00", "21:30")).breakfast())
+                .isEqualTo("06:15");
+    }
 
     @Test
     void put_hidesMedicationOwnedByAnotherPatient() {
@@ -58,7 +115,7 @@ class MedicationReminderServiceTest {
         when(ownership.getItemId()).thenReturn(20L);
         when(ownership.getOwnerUserId()).thenReturn(1L);
         when(ownership.getPrescriptionStatus()).thenReturn("DISPENSED");
-        when(ownership.getDispensedAt()).thenReturn(OffsetDateTime.now().minusDays(1));
+        when(ownership.getDispensedAt()).thenReturn(OffsetDateTime.now().minusDays(1).toInstant());
         when(ownership.getDays()).thenReturn((short) 5);
 
         var profile = new PatientProfile(1L, "BN1", "Bệnh nhân", null, null, null, null, null,
@@ -169,7 +226,7 @@ class MedicationReminderServiceTest {
         when(items.findMedicationOwnership(70L)).thenReturn(Optional.of(ownership));
         when(ownership.getOwnerUserId()).thenReturn(1L);
         when(ownership.getPrescriptionStatus()).thenReturn("DISPENSED");
-        when(ownership.getDispensedAt()).thenReturn(OffsetDateTime.now().minusDays(5));
+        when(ownership.getDispensedAt()).thenReturn(OffsetDateTime.now().minusDays(5).toInstant());
         when(ownership.getDays()).thenReturn((short) 1);
 
         service.sendDueSnoozes();

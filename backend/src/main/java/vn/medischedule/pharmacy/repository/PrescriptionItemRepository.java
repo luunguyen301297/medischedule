@@ -6,7 +6,6 @@ import org.springframework.data.repository.query.Param;
 import vn.medischedule.pharmacy.domain.PrescriptionItem;
 
 import java.time.Instant;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -72,13 +71,17 @@ public interface PrescriptionItemRepository extends JpaRepository<PrescriptionIt
     @Query(value = """
             SELECT pi.id AS "itemId", rx.status AS "prescriptionStatus",
                    rx.dispensed_at AS "dispensedAt", pi.days AS "days", pi.dosage AS "dosage",
-                   d.name AS "drugName", d.active_ingredient AS "activeIngredient",
-                   a.id AS "appointmentId", a.visit_date AS "visitDate", p.owner_user_id AS "ownerUserId"
+                   COALESCE(sd.name, d.name) AS "drugName",
+                   COALESCE(sd.active_ingredient, d.active_ingredient) AS "activeIngredient",
+                   a.id AS "appointmentId", a.visit_date AS "visitDate", p.owner_user_id AS "ownerUserId",
+                   pi.intake_slots AS "intakeSlots", pi.meal_relation AS "mealRelation",
+                   pi.meal_offset_minutes AS "mealOffsetMinutes"
             FROM prescription_item pi
             JOIN prescription rx ON rx.id = pi.prescription_id
             JOIN appointment a ON a.id = rx.appointment_id
             JOIN patient p ON p.id = a.patient_id
             JOIN drug d ON d.id = pi.drug_id
+            LEFT JOIN drug sd ON sd.id = pi.substitute_drug_id AND pi.substitute_status = 'APPROVED'
             WHERE pi.id = :itemId
             """, nativeQuery = true)
     Optional<MedicationOwnershipView> findMedicationOwnership(@Param("itemId") Long itemId);
@@ -86,7 +89,8 @@ public interface PrescriptionItemRepository extends JpaRepository<PrescriptionIt
     interface MedicationOwnershipView {
         Long getItemId();
         String getPrescriptionStatus();
-        OffsetDateTime getDispensedAt();
+        /** Native query trả Instant; khai báo OffsetDateTime thì Spring Data ném lỗi khi đọc. */
+        Instant getDispensedAt();
         Short getDays();
         String getDosage();
         String getDrugName();
@@ -94,12 +98,17 @@ public interface PrescriptionItemRepository extends JpaRepository<PrescriptionIt
         Long getAppointmentId();
         String getVisitDate();
         Long getOwnerUserId();
+        String getIntakeSlots();
+        String getMealRelation();
+        Short getMealOffsetMinutes();
     }
 
     @Query(value = """
             SELECT pi.id AS "itemId", a.id AS "appointmentId", to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate",
                    COALESCE(sd.name, d.name) AS "drugName", COALESCE(sd.active_ingredient, d.active_ingredient) AS "activeIngredient",
                    pi.dosage AS "dosage", pi.days AS "days",
+                   pi.intake_slots AS "intakeSlots", pi.meal_relation AS "mealRelation",
+                   pi.meal_offset_minutes AS "mealOffsetMinutes",
                    to_char(rx.dispensed_at AT TIME ZONE 'Asia/Ho_Chi_Minh', 'YYYY-MM-DD') AS "dispensedDate"
             FROM prescription_item pi
             JOIN prescription rx ON rx.id = pi.prescription_id
@@ -123,5 +132,8 @@ public interface PrescriptionItemRepository extends JpaRepository<PrescriptionIt
         String getDosage();
         Short getDays();
         String getDispensedDate();
+        String getIntakeSlots();
+        String getMealRelation();
+        Short getMealOffsetMinutes();
     }
 }

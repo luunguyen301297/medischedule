@@ -5,15 +5,13 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import vn.medischedule.pharmacy.domain.MedicationReminder;
 
-import java.time.LocalTime;
 import java.util.List;
-import java.util.Optional;
 
 public interface MedicationReminderRepository extends JpaRepository<MedicationReminder, Long> {
     List<MedicationReminder> findByPrescriptionItemIdOrderByReminderTime(Long prescriptionItemId);
 
-    Optional<MedicationReminder> findByPrescriptionItemIdAndReminderTime(Long prescriptionItemId, LocalTime reminderTime);
-
-    @Query("select r from MedicationReminder r where r.enabled = true and r.reminderTime = :reminderTime")
-    List<MedicationReminder> findEnabledAt(@Param("reminderTime") LocalTime reminderTime);
+    /** hhmm là chuỗi: tham số LocalTime bị Hibernate đổi múi giờ nên không khớp khi server chạy UTC (xem WorkShift). */
+    @Query(value = "SELECT * FROM medication_reminder WHERE enabled AND reminder_time = CAST(:hhmm AS time)",
+            nativeQuery = true)
+    List<MedicationReminder> findEnabledAt(@Param("hhmm") String hhmm);
 }

@@ -11,6 +11,9 @@ import vn.medischedule.pharmacy.domain.Drug;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import vn.medischedule.pharmacy.dto.DoctorPrescriptionDtos.AiReview;
+import vn.medischedule.pharmacy.dto.DoctorPrescriptionDtos.SafetyWarning;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -32,7 +35,7 @@ public final class PharmacyDtos {
      * dạng bào chế riêng).
      */
     public record PrescriptionLine(String drugName, String activeIngredient, String unit, String dosage, short days,
-                                   int quantity, boolean substituted) {}
+                                   int quantity, boolean substituted, String intakeText) {}
 
     public record DrugRow(Long id, String name, String activeIngredient, String unit,
                           BigDecimal salePrice, int minStock, boolean active, int availableQuantity, boolean lowStock) {
@@ -67,14 +70,15 @@ public final class PharmacyDtos {
 
     public record PrescriptionItemRow(Long id, Long drugId, String drugName, int quantity,
                                       String dosage, short days, Long substituteDrugId,
-                                      String substituteDrugName, String substituteStatus) {}
+                                      String substituteDrugName, String substituteStatus, String intakeText) {}
 
     public record PrescriptionRow(Long id, Long appointmentId, String nationalRxCode, String status,
                                   OffsetDateTime signedAt, OffsetDateTime dispensedAt, int itemCount) {}
 
     public record PrescriptionDetail(Long id, Long appointmentId, String nationalRxCode, String status,
                                      OffsetDateTime signedAt, OffsetDateTime dispensedAt,
-                                     List<PrescriptionItemRow> items) {}
+                                     List<PrescriptionItemRow> items, List<SafetyWarning> warnings,
+                                     String overrideReason, AiReview aiReview) {}
 
     public record DispenseResult(Long id, String status, OffsetDateTime dispensedAt,
                                  List<PrescriptionItemRow> items) {}

@@ -153,7 +153,7 @@ function Record({ r }: { r: RecordDetail }) {
                           {i.substituted && ' · thay thế, bác sĩ đã đồng ý'}
                         </div>
                       </td>
-                      <td>{i.dosage}</td>
+                      <td>{i.dosage}{i.intakeText && <div className="pt-muted pt-small">{i.intakeText}</div>}</td>
                       <td>{i.days}</td>
                       <td>{i.quantity} {i.unit?.toLowerCase()}</td>
                     </tr>

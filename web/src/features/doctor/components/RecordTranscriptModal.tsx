@@ -140,7 +140,7 @@ export default function RecordTranscriptModal({ record, title, printable, onClos
                   columns={[
                     { title: 'Tên thuốc', render: (_, i) => <>{i.drugName} ({i.activeIngredient}){i.substituted && <Tag style={{ marginLeft: 6 }}>Đã duyệt thay thế</Tag>}</> },
                     { title: 'Số lượng', render: (_, i) => `${i.quantity} ${i.unit}` },
-                    { title: 'Liều dùng', dataIndex: 'dosage' },
+                    { title: 'Liều dùng', render: (_, i) => <>{i.dosage}{i.intakeText && <div>{i.intakeText}</div>}</> },
                     { title: 'Số ngày', render: (_, i) => `${i.days} ngày` },
                   ]}
                 />

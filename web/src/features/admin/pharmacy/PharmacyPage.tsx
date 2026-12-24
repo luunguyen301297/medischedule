@@ -134,11 +134,30 @@ function PrescriptionDetailView({ detail }: { detail: PrescriptionDetail }) {
   const columns: ColumnsType<PrescriptionDetail['items'][number]> = [
     { title: 'Thuốc', dataIndex: 'drugName' },
     { title: 'Số lượng', dataIndex: 'quantity' },
-    { title: 'Liều dùng', dataIndex: 'dosage' },
+    { title: 'Liều dùng', render: (_, r) => <>{r.dosage}{r.intakeText && <div>{r.intakeText}</div>}</> },
     { title: 'Số ngày', dataIndex: 'days' },
     { title: 'Thay thế', render: (_, r) => r.substituteDrugName ? `${r.substituteDrugName} — ${r.substituteStatus}` : 'Không' },
   ]
-  return <Table rowKey="id" size="small" pagination={false} dataSource={detail.items} columns={columns} />
+  const { warnings, overrideReason, aiReview } = detail
+  const list = (ws: typeof warnings) => (
+    <ul style={{ margin: 0, paddingLeft: 18 }}>
+      {ws.map((w) => <li key={w.message}>{w.type === 'AI' && 'AI gợi ý: '}{w.message}</li>)}
+    </ul>
+  )
+  return (
+    <Space direction="vertical" style={{ width: '100%' }}>
+      {warnings.length > 0 && (
+        <Alert type="warning" showIcon message="Đơn được ký kèm cảnh báo an toàn thuốc"
+          description={<>{list(warnings)}{overrideReason && <div><b>Lý do của bác sĩ:</b> {overrideReason}</div>}</>} />
+      )}
+      {aiReview.lateFindings.length > 0 ? (
+        <Alert type="warning" showIcon message="AI phát hiện sau khi ký" description={list(aiReview.lateFindings)} />
+      ) : aiReview.signedWithoutAi && aiReview.status !== 'DONE' && (
+        <Alert type="info" showIcon message="AI chưa soát đơn này" />
+      )}
+      <Table rowKey="id" size="small" pagination={false} dataSource={detail.items} columns={columns} />
+    </Space>
+  )
 }
 
 function BatchModal({ drug, onClose, onSubmit, loading }: { drug: DrugRow | null; onClose: (body?: never) => void; onSubmit: (body: { drugId: number; batchNo: string; expiryDate: string; quantity: number; importPrice: number; supplier?: string }) => void; loading: boolean }) {

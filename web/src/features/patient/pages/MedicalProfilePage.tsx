@@ -4,7 +4,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { errorCode, errorMessage, fieldErrors } from '@/shared/api/http'
-import { MY_PROFILE_KEY, patientApi, SUMMARY_KEY, type MedicationReminderItem, type MyProfile } from '../api'
+import { MY_PROFILE_KEY, patientApi, SUMMARY_KEY, type MyProfile } from '../api'
 import RecordSummaryTabs from '../components/RecordSummaryTabs'
 import { BOOKING_PATH, dmy } from '../labels'
 
@@ -24,13 +24,6 @@ interface FormValues {
 }
 
 const today = () => dayjs().format('YYYY-MM-DD')
-
-const REMINDER_OPTIONS = Array.from({ length: 48 }, (_, i) => {
-  const h = String(Math.floor(i / 2)).padStart(2, '0')
-  const m = i % 2 === 0 ? '00' : '30'
-  const value = `${h}:${m}`
-  return { value, label: value }
-})
 
 /**
  * Tab "Hồ sơ bệnh án" (patient-medical-profile): thông tin cá nhân bệnh nhân tự xem / sửa + tổng hợp bệnh án đã ký kèm biểu đồ.
@@ -53,7 +46,6 @@ export default function MedicalProfilePage() {
       ) : (
         <>
           <ProfileCard p={profile.data} />
-          <MedicationReminders />
           <section className="pt-card pt-section" aria-labelledby="sum-title">
             <h2 id="sum-title" className="pt-h2">Tổng hợp bệnh án</h2>
             {summary.isLoading ? <Spin className="pt-center" /> : summary.isError ? <Alert type="error" showIcon message={errorMessage(summary.error)} /> : summary.data && summary.data.diagnoses.length > 0 ? <RecordSummaryTabs data={summary.data} /> : <Empty description="Chưa có lần khám nào" />}
@@ -128,55 +120,5 @@ function ProfileForm({ p, onDone }: { p: MyProfile; onDone: () => void }) {
       <Form.Item name="allergyNote" label="Dị ứng" rules={[{ max: 1000, message: 'Ghi chú dị ứng tối đa 1000 ký tự' }]}><Input.TextArea rows={3} placeholder="Ví dụ: dị ứng Penicillin, hải sản" showCount maxLength={1000} /></Form.Item>
       <div className="pt-actions"><Button onClick={onDone} disabled={save.isPending}>Hủy</Button><Button type="primary" htmlType="submit" loading={save.isPending}>Lưu</Button></div>
     </Form>
-  )
-}
-
-function MedicationReminders() {
-  const { message } = App.useApp()
-  const qc = useQueryClient()
-  const reminders = useQuery({
-    queryKey: ['patient', 'medication-reminders'],
-    queryFn: patientApi.medicationReminders,
-  })
-  const save = useMutation({
-    mutationFn: ({ item, times }: { item: MedicationReminderItem; times: string[] }) =>
-      patientApi.putMedicationReminders(item.prescriptionItemId, times),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['patient', 'medication-reminders'] })
-      message.success('Đã cập nhật giờ nhắc thuốc')
-    },
-    onError: (e) => message.error(errorMessage(e)),
-  })
-
-  return (
-    <section className="pt-card pt-section" aria-labelledby="med-reminder-title">
-      <h2 id="med-reminder-title" className="pt-h2">Nhắc uống thuốc</h2>
-      {reminders.isLoading ? <Spin /> : reminders.isError ? (
-        <Alert type="error" showIcon message={errorMessage(reminders.error)} />
-      ) : !reminders.data?.length ? (
-        <Empty description="Hiện không có đơn thuốc đang trong thời gian nhắc" />
-      ) : (
-        <div className="pt-stack">
-          {reminders.data.map((item) => (
-            <div className="pt-card" key={item.prescriptionItemId}>
-              <div className="pt-strong">{item.drugName}</div>
-              {item.activeIngredient && <div className="pt-muted pt-small">{item.activeIngredient}</div>}
-              <div className="pt-muted pt-small">Liều bác sĩ ghi: {item.dosage} · đến {dmy(item.courseEndsOn)}</div>
-              <Select
-                mode="multiple"
-                aria-label={`Giờ nhắc ${item.drugName}`}
-                placeholder="Chọn giờ nhắc"
-                style={{ width: '100%', marginTop: 12 }}
-                maxCount={8}
-                options={REMINDER_OPTIONS}
-                value={item.reminderTimes}
-                disabled={save.isPending}
-                onChange={(times) => save.mutate({ item, times })}
-              />
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
   )
 }

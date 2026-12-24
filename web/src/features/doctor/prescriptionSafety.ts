@@ -17,6 +17,7 @@ function norm(s?: string | null) {
 }
 
 /**
+ * Kiểm nhanh khi đang sửa đơn; tương tác, liều, dị ứng chéo và AI chỉ có ở backend sau khi lưu nháp.
  * Công thức kiểm tra dị ứng & trùng hoạt chất trên trình duyệt, đồng bộ 1-1 với
  * DoctorPrescriptionService.checkSafety (kể cả ngưỡng độ dài >= 3 ký tự).
  */

@@ -26,7 +26,21 @@ public final class MedicationReminderDtos {
             Short days,
             LocalDate courseEndsOn,
             List<String> reminderTimes,
-            boolean enabled) {}
+            boolean enabled,
+            /** "Sáng, tối · trước ăn 30 phút"; null khi bác sĩ không ghi dạng cấu trúc. */
+            String intakeText,
+            /** Giờ gợi ý theo giờ ăn của bệnh nhân; rỗng khi không có cách uống dạng cấu trúc. */
+            List<SuggestedTime> suggestedTimes) {}
+
+    public record SuggestedTime(String time, String label) {}
+
+    private static final String HHMM = "^([01]\\d|2[0-3]):[0-5]\\d$";
+
+    public record MealTimes(
+            @NotNull(message = "Nhập giờ ăn sáng") @Pattern(regexp = HHMM, message = "Giờ dạng HH:mm") String breakfast,
+            @NotNull(message = "Nhập giờ ăn trưa") @Pattern(regexp = HHMM, message = "Giờ dạng HH:mm") String lunch,
+            @NotNull(message = "Nhập giờ ăn tối") @Pattern(regexp = HHMM, message = "Giờ dạng HH:mm") String dinner,
+            @NotNull(message = "Nhập giờ đi ngủ") @Pattern(regexp = HHMM, message = "Giờ dạng HH:mm") String bedtime) {}
 
     public record ReminderAction(
             @NotNull(message = "Chọn thao tác")

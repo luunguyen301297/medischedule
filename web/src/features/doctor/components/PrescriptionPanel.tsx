@@ -5,6 +5,7 @@ import {
   PlusOutlined,
   SafetyCertificateOutlined,
   SaveOutlined,
+  SyncOutlined,
 } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -18,6 +19,7 @@ import {
   Popconfirm,
   Select,
   Space,
+  Spin,
   Table,
   Tag,
 } from 'antd'
@@ -28,6 +30,9 @@ import {
   doctorApi,
   type DoctorPrescriptionView,
   type DrugOption,
+  type Intake,
+  type IntakeSlot,
+  type MealRelation,
   type PrescriptionItemInput,
 } from '../api'
 import { computePrescriptionWarnings } from '../prescriptionSafety'
@@ -35,6 +40,7 @@ import { computePrescriptionWarnings } from '../prescriptionSafety'
 interface Props {
   appointmentId: number
   allergyNote: string | null
+  dateOfBirth: string | null
   prescription: DoctorPrescriptionView | null
   editable: boolean
 }
@@ -48,9 +54,51 @@ interface DraftRow {
   quantity: number
   dosage: string
   days: number
+  slots: IntakeSlot[]
+  relation: MealRelation | null
+  minutes: number
 }
 
-export default function PrescriptionPanel({ appointmentId, allergyNote, prescription, editable }: Props) {
+const SLOT_OPTIONS: { value: IntakeSlot; label: string }[] = [
+  { value: 'MORNING', label: 'Sáng' },
+  { value: 'NOON', label: 'Trưa' },
+  { value: 'EVENING', label: 'Tối' },
+  { value: 'BEDTIME', label: 'Trước khi ngủ' },
+]
+const RELATION_OPTIONS: { value: MealRelation; label: string }[] = [
+  { value: 'BEFORE_MEAL', label: 'Trước ăn' },
+  { value: 'WITH_MEAL', label: 'Trong bữa ăn' },
+  { value: 'AFTER_MEAL', label: 'Sau ăn' },
+  { value: 'ANY', label: 'Không phụ thuộc bữa ăn' },
+]
+const hasMinutes = (r: MealRelation | null) => r === 'BEFORE_MEAL' || r === 'AFTER_MEAL'
+const bedtimeOnly = (r: DraftRow) => r.slots.length === 1 && r.slots[0] === 'BEDTIME'
+
+/** Chọn buổi mà thiếu cách uống (hoặc ngược lại): không tự đoán thay bác sĩ */
+const intakeError = (r: DraftRow) =>
+  bedtimeOnly(r) || (r.slots.length > 0) === (r.relation != null)
+    ? null
+    : r.slots.length === 0
+      ? `Chọn buổi uống cho ${r.drugName}, hoặc xóa cách uống`
+      : `Chọn cách uống theo bữa ăn cho ${r.drugName}`
+
+const toIntake = (r: DraftRow): Intake | null => {
+  if (bedtimeOnly(r)) return { slots: r.slots, relation: 'ANY', minutes: 0 }
+  return r.slots.length > 0 && r.relation
+    ? { slots: r.slots, relation: r.relation, minutes: hasMinutes(r.relation) ? r.minutes : 0 }
+    : null
+}
+
+const toPayload = (rows: DraftRow[]): PrescriptionItemInput[] =>
+  rows.map((r) => ({
+    drugId: r.drugId,
+    quantity: r.quantity,
+    dosage: r.dosage.trim() || 'Theo chỉ dẫn',
+    days: r.days,
+    intake: toIntake(r),
+  }))
+
+export default function PrescriptionPanel({ appointmentId, allergyNote, dateOfBirth, prescription, editable }: Props) {
   const { message } = App.useApp()
   const qc = useQueryClient()
 
@@ -91,13 +139,16 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
           quantity: i.quantity,
           dosage: i.dosage,
           days: i.days,
+          slots: i.intake?.slots ?? [],
+          relation: i.intake?.relation ?? null,
+          minutes: i.intake?.minutes ?? 0,
         })),
       )
-      setOverrideReason(prescription.allergyOverrideReason ?? '')
     } else {
       setRows([])
-      setOverrideReason('')
     }
+    // Refetch (AI soát xong) không được xóa lý do bác sĩ đang gõ
+    if (switching || isLocked) setOverrideReason(prescription?.allergyOverrideReason ?? '')
   }, [appointmentId, prescription, isLocked])
 
   const { data: drugs, isLoading: loadingDrugs } = useQuery({
@@ -118,6 +169,23 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
     return computePrescriptionWarnings(rows, allergyNote)
   }, [dirty, prescription, rows, allergyNote])
 
+  const review = prescription?.aiReview
+  const aiDone = !dirty && review?.status === 'DONE'
+  const isChild = dateOfBirth != null && dayjs().diff(dayjs(dateOfBirth), 'year') < 18
+
+  // Đang soát: hỏi trạng thái mỗi 4 giây, xong thì tải lại lượt khám để lấy cảnh báo
+  useQuery({
+    queryKey: ['doctor', 'rx-review', appointmentId],
+    queryFn: async () => {
+      const r = await doctorApi.prescriptionReview(appointmentId)
+      if (r.status !== 'PENDING') void qc.invalidateQueries({ queryKey: ['doctor', 'visit', appointmentId] })
+      return r
+    },
+    enabled: review?.status === 'PENDING',
+    refetchInterval: 4000,
+    gcTime: 0,
+  })
+
   const refreshAll = () => {
     qc.invalidateQueries({ queryKey: ['doctor', 'visit', appointmentId] })
     qc.invalidateQueries({ queryKey: ['doctor', 'substitutions'] })
@@ -136,6 +204,26 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
     onError: (e) => message.error(errorMessage(e)),
   })
 
+  const rerunMut = useMutation({
+    mutationFn: () => doctorApi.rerunPrescriptionReview(appointmentId),
+    onSuccess: refreshAll,
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
+  // Ghi chú dị ứng đổi sau khi AI soát: tự soát lại (AC-10)
+  const stale = canEdit && !dirty && review?.status === 'STALE'
+  const { mutate: rerun } = rerunMut
+  useEffect(() => {
+    if (stale) rerun()
+  }, [stale, rerun])
+
+  /** Báo lỗi cách uống ghi dở; true = được lưu / ký */
+  const intakeOk = () => {
+    const err = rows.map(intakeError).find(Boolean)
+    if (err) message.warning(err)
+    return !err
+  }
+
   const copyMut = useMutation({
     mutationFn: (sourceId: number) => doctorApi.copyPrescription(appointmentId, sourceId),
     onSuccess: () => {
@@ -149,21 +237,27 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
 
   const signMut = useMutation({
     mutationFn: async () => {
-      const payload: PrescriptionItemInput[] = rows.map((r) => ({
-        drugId: r.drugId,
-        quantity: r.quantity,
-        dosage: r.dosage.trim(),
-        days: r.days,
-      }))
-      await doctorApi.savePrescription(appointmentId, payload)
-      return doctorApi.signPrescription(appointmentId, overrideReason.trim() || null)
+      const confirmWithoutAi = !aiDone
+      const seenWarnings = activeWarnings.map((w) => w.message)
+      if (dirtyRef.current) {
+        await doctorApi.savePrescription(appointmentId, toPayload(rows))
+        markDirty(false)
+      }
+      return doctorApi.signPrescription(appointmentId, {
+        overrideReason: overrideReason.trim() || null,
+        confirmWithoutAi,
+        seenWarnings,
+      })
     },
     onSuccess: (rx) => {
       markDirty(false)
       message.success(`Đã ký số đơn thuốc (${rx.nationalRxCode})`)
       refreshAll()
     },
-    onError: (e) => message.error(errorMessage(e)),
+    onError: (e) => {
+      message.error(errorMessage(e))
+      refreshAll() // backend có thể vừa thêm cảnh báo mới
+    },
   })
 
   const subDecisionMut = useMutation({
@@ -189,8 +283,11 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
         activeIngredient: d.activeIngredient,
         unit: d.unit,
         quantity: 10,
-        dosage: 'Sáng 1, tối 1 sau ăn',
+        dosage: /viên/i.test(d.unit) ? 'Mỗi lần 1 viên' : '',
         days: 5,
+        slots: d.suggestedIntake?.slots ?? [],
+        relation: d.suggestedIntake?.relation ?? null,
+        minutes: d.suggestedIntake?.minutes ?? 0,
       },
     ])
     setSelectedDrugId(undefined)
@@ -231,27 +328,26 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
                 icon={rows.length === 0 ? <DeleteOutlined /> : <SaveOutlined />}
                 danger={rows.length === 0}
                 loading={saveMut.isPending}
-                onClick={() =>
-                  saveMut.mutate(
-                    rows.map((r) => ({
-                      drugId: r.drugId,
-                      quantity: r.quantity,
-                      dosage: r.dosage.trim() || 'Theo chỉ dẫn',
-                      days: r.days,
-                    })),
-                  )
-                }
+                onClick={() => intakeOk() && saveMut.mutate(toPayload(rows))}
               >
                 {rows.length === 0 ? 'Xóa đơn nháp' : 'Lưu nháp đơn'}
               </Button>
             )}
             <Popconfirm
-              title="Ký số đơn thuốc và chuyển sang quầy dược?"
-              description="Sau khi ký số, không thể thêm/xóa/sửa dòng thuốc gốc."
-              okText="Ký số đơn thuốc"
+              title={aiDone ? 'Ký số đơn thuốc và chuyển sang quầy dược?' : 'AI chưa soát xong đơn này. Vẫn ký?'}
+              description={
+                aiDone
+                  ? 'Sau khi ký số, không thể thêm/xóa/sửa dòng thuốc gốc.'
+                  : 'Đơn sẽ ghi "AI chưa soát" và dược sĩ thấy ghi chú này. Sau khi ký số, không thể sửa dòng thuốc gốc.'
+              }
+              okText={aiDone ? 'Ký số đơn thuốc' : 'Ký khi AI chưa soát'}
               cancelText="Hủy"
               disabled={rows.length === 0 || (activeWarnings.length > 0 && !overrideReason.trim())}
-              onConfirm={() => signMut.mutate()}
+              onConfirm={() => {
+                const noDose = rows.find((r) => !r.dosage.trim())
+                if (noDose) message.warning(`Nhập liều dùng cho ${noDose.drugName} trước khi ký`)
+                else if (intakeOk()) signMut.mutate()
+              }}
             >
               <Button
                 type="primary"
@@ -271,21 +367,21 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
           type="error"
           showIcon
           style={{ marginBottom: 14 }}
-          message="Phát hiện cảnh báo an toàn thuốc (Dị ứng / Trùng hoạt chất)"
+          message={isLocked ? 'Cảnh báo an toàn thuốc tại lúc ký' : 'Phát hiện cảnh báo an toàn thuốc'}
           description={
             <div>
               <ul style={{ margin: '4px 0 8px', paddingLeft: 18 }}>
                 {activeWarnings.map((w, idx) => (
-                  <li key={`${w.drugId}-${idx}`}>{w.message}</li>
+                  <li key={`${w.drugId}-${idx}`}>
+                    {w.type === 'AI' && <Tag color="processing">AI gợi ý</Tag>}
+                    {w.message}
+                  </li>
                 ))}
               </ul>
               {canEdit ? (
                 <Input
                   value={overrideReason}
-                  onChange={(e) => {
-                    markDirty(true)
-                    setOverrideReason(e.target.value)
-                  }}
+                  onChange={(e) => setOverrideReason(e.target.value)}
                   maxLength={500}
                   placeholder="Bắt buộc gỡ thuốc gây cảnh báo HOẶC nhập lý do xác nhận ngoại lệ lâm sàng tại đây mới được ký số..."
                 />
@@ -299,6 +395,57 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
         />
       )}
 
+      {review && review.lateFindings.length > 0 && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 14 }}
+          message="AI phát hiện sau khi ký"
+          description={
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {review.lateFindings.map((w) => <li key={w.message}>{w.message}</li>)}
+            </ul>
+          }
+        />
+      )}
+      {isLocked && review?.signedWithoutAi && review.lateFindings.length === 0 && (
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 14 }}
+          message={
+            review.status === 'DONE'
+              ? 'Đơn ký khi AI chưa soát; AI soát sau đó không phát hiện thêm vấn đề'
+              : 'Đơn ký khi AI chưa soát'
+          }
+        />
+      )}
+      {canEdit && rows.length > 0 && (
+        <div className="doc-muted" role="status" style={{ marginBottom: 14 }}>
+          <Space wrap>
+            {dirty || !review || review.status === 'NONE' ? (
+              'Lưu nháp để kiểm tra tương tác, liều dùng và để AI soát đơn.'
+            ) : review.status === 'PENDING' ? (
+              <><Spin size="small" /> AI đang soát đơn, thường mất 1–2 phút. Bạn có thể làm việc khác.</>
+            ) : (
+              <>
+                {review.status !== 'DONE'
+                  ? review.status === 'STALE'
+                    ? 'Ghi chú dị ứng đã đổi, AI chưa soát lại đơn.'
+                    : 'AI chưa soát được đơn.'
+                  : activeWarnings.some((w) => w.type === 'AI')
+                    ? 'AI đã soát đơn.'
+                    : 'AI không phát hiện thêm vấn đề. Bác sĩ vẫn cần tự kiểm tra đơn.'}
+                <Button size="small" icon={<SyncOutlined />} loading={rerunMut.isPending} onClick={() => rerunMut.mutate()}>
+                  Soát lại
+                </Button>
+              </>
+            )}
+          </Space>
+          {isChild && <div>Bệnh nhân dưới 18 tuổi: hệ thống chưa kiểm liều trẻ em, bác sĩ tự kiểm tra liều.</div>}
+        </div>
+      )}
+
       {canEdit && (
         <Space wrap style={{ marginBottom: 14 }}>
           <Select
@@ -306,7 +453,7 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
             style={{ minWidth: 420 }}
             placeholder="Tìm thuốc theo biệt dược hoặc hoạt chất..."
             loading={loadingDrugs}
-            value={selectedDrugId}
+            value={selectedDrugId ?? null}
             optionFilterProp="label"
             onChange={(id) => {
               const found = drugs?.find((x) => x.id === id)
@@ -335,7 +482,7 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
               ),
             },
             { title: 'Số lượng', render: (_, i) => `${i.quantity} ${i.unit}`, width: 120 },
-            { title: 'Liều dùng', dataIndex: 'dosage' },
+            { title: 'Liều dùng', render: (_, i) => <>{i.dosage}{i.intakeText && <div>{i.intakeText}</div>}</> },
             { title: 'Số ngày', render: (_, i) => `${i.days} ngày`, width: 100 },
             {
               title: 'Đề xuất thay thế từ Dược sĩ',
@@ -405,6 +552,7 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
         <Table
           rowKey="key"
           pagination={false}
+          scroll={{ x: 960 }}
           dataSource={rows}
           columns={[
             {
@@ -439,13 +587,59 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
                   maxLength={100}
                   disabled={!canEdit}
                   onChange={(e) => updateRow(r.key, { dosage: e.target.value })}
-                  placeholder="Ví dụ: Sáng 1 viên, tối 1 viên sau ăn"
+                  placeholder="Ví dụ: Mỗi lần 1 viên"
                 />
               ),
             },
             {
+              title: 'Buổi và cách uống',
+              width: 290,
+              render: (_, r) => (
+                <Space direction="vertical" size={6} style={{ width: '100%' }}>
+                  <Select
+                    mode="multiple"
+                    style={{ width: '100%' }}
+                    aria-label={`Buổi uống ${r.drugName}`}
+                    placeholder="Buổi uống"
+                    optionFilterProp="label"
+                    options={SLOT_OPTIONS}
+                    value={r.slots}
+                    disabled={!canEdit}
+                    onChange={(slots) => updateRow(r.key, { slots })}
+                  />
+                  {!bedtimeOnly(r) && (
+                    <Space.Compact style={{ width: '100%' }}>
+                      <Select
+                        allowClear
+                        style={{ flex: 1, minWidth: 0 }}
+                        aria-label={`Cách uống ${r.drugName}`}
+                        placeholder="Theo bữa ăn"
+                        options={RELATION_OPTIONS}
+                        value={r.relation}
+                        disabled={!canEdit}
+                        onChange={(v) => updateRow(r.key, { relation: v ?? null })}
+                      />
+                      {hasMinutes(r.relation) && (
+                        <InputNumber
+                          min={0}
+                          max={120}
+                          step={5}
+                          style={{ width: 120 }}
+                          aria-label={`Số phút ${r.drugName}`}
+                          addonAfter="phút"
+                          value={r.minutes}
+                          disabled={!canEdit}
+                          onChange={(v) => updateRow(r.key, { minutes: Number(v) || 0 })}
+                        />
+                      )}
+                    </Space.Compact>
+                  )}
+                </Space>
+              ),
+            },
+            {
               title: 'Số ngày',
-              width: 120,
+              width: 160,
               render: (_, r) => (
                 <InputNumber
                   min={1}
@@ -550,7 +744,7 @@ export default function PrescriptionPanel({ appointmentId, allergyNote, prescrip
           onChange={(e) => setDecisionNote(e.target.value)}
           placeholder={
             rejectItem?.approve
-              ? 'Ghi chú cho dược sĩ (tùy chọn, hoặc bắt buộc nếu có cảnh báo dị ứng)...'
+              ? 'Ghi chú cho dược sĩ (tùy chọn, hoặc bắt buộc nếu có cảnh báo an toàn)...'
               : 'Nhập lý do từ chối thuốc thay thế (bắt buộc)...'
           }
         />

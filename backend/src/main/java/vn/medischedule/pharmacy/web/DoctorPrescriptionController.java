@@ -22,7 +22,8 @@ import vn.medischedule.pharmacy.dto.DoctorPrescriptionDtos.SavePrescriptionReque
 import vn.medischedule.pharmacy.dto.DoctorPrescriptionDtos.SignPrescriptionRequest;
 import vn.medischedule.pharmacy.dto.DoctorPrescriptionDtos.SubstituteApprovalItem;
 import vn.medischedule.pharmacy.dto.DoctorPrescriptionDtos.SubstituteDecisionRequest;
-import vn.medischedule.pharmacy.dto.PharmacyDtos.DrugRow;
+import vn.medischedule.pharmacy.dto.DoctorPrescriptionDtos.AiReview;
+import vn.medischedule.pharmacy.dto.DoctorPrescriptionDtos.DrugOption;
 import vn.medischedule.pharmacy.service.DoctorPrescriptionService;
 
 import java.util.List;
@@ -37,7 +38,7 @@ public class DoctorPrescriptionController {
     private final DoctorPrescriptionService prescriptions;
 
     @GetMapping("/drugs")
-    public List<DrugRow> drugs(@AuthenticationPrincipal AuthUser me,
+    public List<DrugOption> drugs(@AuthenticationPrincipal AuthUser me,
                                @RequestParam(required = false) String q) {
         return prescriptions.listActiveDrugs(me.id(), q);
     }
@@ -73,6 +74,17 @@ public class DoctorPrescriptionController {
                                        @PathVariable Long appointmentId,
                                        @Valid @RequestBody(required = false) SignPrescriptionRequest req) {
         return prescriptions.signPrescription(me.id(), appointmentId, req);
+    }
+
+    @GetMapping("/visits/{appointmentId}/prescription/review")
+    public AiReview reviewStatus(@AuthenticationPrincipal AuthUser me, @PathVariable Long appointmentId) {
+        return prescriptions.reviewStatus(me.id(), appointmentId);
+    }
+
+    /** Yêu cầu AI soát lại đơn nháp. */
+    @PostMapping("/visits/{appointmentId}/prescription/review")
+    public DoctorPrescriptionView rerunReview(@AuthenticationPrincipal AuthUser me, @PathVariable Long appointmentId) {
+        return prescriptions.rerunReview(me.id(), appointmentId);
     }
 
     @GetMapping("/substitutions")

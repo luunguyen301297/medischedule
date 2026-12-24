@@ -213,7 +213,7 @@ export default function SubstitutionsPage() {
           onChange={(e) => setNote(e.target.value)}
           placeholder={
             decisionModal?.approve
-              ? 'Ghi chú chuyên môn cho dược sĩ (tùy chọn, hoặc bắt buộc nếu thuốc thay thế có cảnh báo dị ứng)...'
+              ? 'Ghi chú chuyên môn cho dược sĩ (tùy chọn, hoặc bắt buộc nếu thuốc thay thế có cảnh báo an toàn)...'
               : 'Nhập lý do từ chối để quầy dược chọn thuốc khác (bắt buộc)...'
           }
         />

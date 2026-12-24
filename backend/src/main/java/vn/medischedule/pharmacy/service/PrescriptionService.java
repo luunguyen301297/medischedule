@@ -63,6 +63,6 @@ public class PrescriptionService {
                 && i.getSubstituteDrug() != null;
         Drug d = substituted ? i.getSubstituteDrug() : i.getDrug();
         return new PrescriptionLine(d.getName(), d.getActiveIngredient(), d.getUnit(), i.getDosage(), i.getDays(),
-                i.getQuantity(), substituted);
+                i.getQuantity(), substituted, i.intake() == null ? null : i.intake().text());
     }
 }

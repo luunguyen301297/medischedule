@@ -473,6 +473,7 @@ export default function VisitPage() {
               <PrescriptionPanel
                 appointmentId={id}
                 allergyNote={patient.allergyNote}
+                dateOfBirth={patient.dateOfBirth}
                 prescription={prescription}
                 editable={editable}
               />

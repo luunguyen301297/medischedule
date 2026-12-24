@@ -8,6 +8,7 @@ import vn.medischedule.billing.domain.Invoice;
 import vn.medischedule.billing.service.BillingPharmacyService;
 import vn.medischedule.common.exception.ApiException;
 import vn.medischedule.pharmacy.domain.*;
+import vn.medischedule.pharmacy.dto.DoctorPrescriptionDtos.AiReview;
 import vn.medischedule.pharmacy.dto.PharmacyDtos.*;
 import vn.medischedule.pharmacy.repository.*;
 
@@ -169,8 +170,8 @@ public class PharmacyService {
                 .toList();
     }
 
-    private PrescriptionDetail detail(Prescription p){return new PrescriptionDetail(p.getId(),p.getAppointmentId(),p.getNationalRxCode(),p.getStatus().name(),p.getSignedAt(),p.getDispensedAt(),prescriptionItems.findByPrescriptionId(p.getId()).stream().map(this::itemRow).toList());}
-    private PrescriptionItemRow itemRow(PrescriptionItem i){return new PrescriptionItemRow(i.getId(),i.getDrug().getId(),i.getDrug().getName(),i.getQuantity(),i.getDosage(),i.getDays(),i.getSubstituteDrug()==null?null:i.getSubstituteDrug().getId(),i.getSubstituteDrug()==null?null:i.getSubstituteDrug().getName(),i.getSubstituteStatus()==null?null:i.getSubstituteStatus().name());}
+    private PrescriptionDetail detail(Prescription p){return new PrescriptionDetail(p.getId(),p.getAppointmentId(),p.getNationalRxCode(),p.getStatus().name(),p.getSignedAt(),p.getDispensedAt(),prescriptionItems.findByPrescriptionId(p.getId()).stream().map(this::itemRow).toList(),p.getSignedWarnings()==null?List.of():p.getSignedWarnings(),p.getAllergyOverrideReason(),AiReview.of(p,OffsetDateTime.now()));}
+    private PrescriptionItemRow itemRow(PrescriptionItem i){return new PrescriptionItemRow(i.getId(),i.getDrug().getId(),i.getDrug().getName(),i.getQuantity(),i.getDosage(),i.getDays(),i.getSubstituteDrug()==null?null:i.getSubstituteDrug().getId(),i.getSubstituteDrug()==null?null:i.getSubstituteDrug().getName(),i.getSubstituteStatus()==null?null:i.getSubstituteStatus().name(),i.intake()==null?null:i.intake().text());}
     private Drug drug(Long id){return drugs.findById(id).orElseThrow(() -> ApiException.notFound("DRUG_NOT_FOUND","Không tìm thấy thuốc"));}
     private int available(Long drugId){return batches.findByDrugIdOrderByExpiryDateAscIdAsc(drugId).stream().filter(b->b.getQuantity()>0&&!b.getExpiryDate().isBefore(LocalDate.now())).mapToInt(DrugBatch::getQuantity).sum();}
     private void consumeFefo(Long drugId,int quantity){int left=quantity; for(DrugBatch b:batches.fefoAvailable(drugId,LocalDate.now())){b=batches.lockById(b.getId()).orElse(b); int n=Math.min(left,b.getQuantity()); b.setQuantity(b.getQuantity()-n); batches.save(b); left-=n; if(left==0)return;} if(left>0)throw ApiException.badRequest("INSUFFICIENT_STOCK","Không đủ tồn kho");}

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.medischedule.auth.security.AuthUser;
+import vn.medischedule.pharmacy.dto.MedicationReminderDtos.MealTimes;
 import vn.medischedule.pharmacy.dto.MedicationReminderDtos.ReminderItem;
 import vn.medischedule.pharmacy.dto.MedicationReminderDtos.ReminderRequest;
 import vn.medischedule.pharmacy.service.MedicationReminderService;
@@ -27,6 +28,16 @@ public class PatientMedicationReminderController {
     @GetMapping
     public List<ReminderItem> list(@AuthenticationPrincipal AuthUser me) {
         return service.list(me.id());
+    }
+
+    @GetMapping("/meal-times")
+    public MealTimes mealTimes(@AuthenticationPrincipal AuthUser me) {
+        return service.mealTimes(me.id());
+    }
+
+    @PutMapping("/meal-times")
+    public MealTimes putMealTimes(@AuthenticationPrincipal AuthUser me, @Valid @RequestBody MealTimes req) {
+        return service.putMealTimes(me.id(), req);
     }
 
     @PutMapping("/{prescriptionItemId}")

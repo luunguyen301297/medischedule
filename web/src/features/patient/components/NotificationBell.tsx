@@ -102,7 +102,20 @@ export default function NotificationBell() {
             <li key={n.id} className={n.read ? 'nb-item' : 'nb-item is-unread'}>
               {!n.read && <span className="nb-dot" aria-label="Chưa đọc" />}
               <div className="nb-body">
-                <p className="nb-text">{n.content}</p>
+                {n.type === 'MEDICATION_REMINDER' ? (
+                  <button
+                    type="button"
+                    className="nb-text nb-link"
+                    onClick={() => {
+                      setOpen(false)
+                      navigate('/me/medications')
+                    }}
+                  >
+                    {n.content}
+                  </button>
+                ) : (
+                  <p className="nb-text">{n.content}</p>
+                )}
                 <div className="nb-meta">
                   <time dateTime={n.createdAt}>{atTime(n.createdAt)}</time>
                   {isFollowUp(n) && (

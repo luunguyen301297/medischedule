@@ -58,6 +58,7 @@ export default function PatientLayout() {
         right={<><NotificationBell /><UserMenu me={me} onLogout={logout} /></>}
       >
         <NavLink to="/me/assistant" className={navCls}>Trợ lý y tế</NavLink>
+        <NavLink to="/me/medications" className={navCls}>Nhắc uống thuốc</NavLink>
         <NavLink to="/me/appointments" className={navCls}>Lịch hẹn của tôi</NavLink>
         <NavLink to="/me/history" className={({ isActive }) => (isActive || inRecord ? 'on' : undefined)}>
           Lịch sử khám

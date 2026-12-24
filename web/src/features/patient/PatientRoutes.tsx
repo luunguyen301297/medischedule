@@ -3,6 +3,7 @@ import PatientLayout from './layout/PatientLayout'
 import AssistantPage from './pages/AssistantPage'
 import HistoryPage from './pages/HistoryPage'
 import MedicalProfilePage from './pages/MedicalProfilePage'
+import MedicationPage from './pages/MedicationPage'
 import MyAppointmentsPage from './pages/MyAppointmentsPage'
 import RecordPage from './pages/RecordPage'
 
@@ -13,6 +14,7 @@ export default function PatientRoutes() {
       <Route element={<PatientLayout />}>
         <Route index element={<Navigate to="assistant" replace />} />
         <Route path="assistant" element={<AssistantPage />} />
+        <Route path="medications" element={<MedicationPage />} />
         <Route path="appointments" element={<MyAppointmentsPage />} />
         <Route path="history" element={<HistoryPage />} />
         <Route path="records/:appointmentId" element={<RecordPage />} />
