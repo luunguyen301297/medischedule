@@ -10,6 +10,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.annotations.JdbcType;
+import org.hibernate.type.descriptor.jdbc.LocalTimeJdbcType;
 
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -30,7 +32,8 @@ public class MedicationReminder {
     /** prescription_item.id; ownership được xác minh qua đơn/lượt khám/hồ sơ bệnh nhân. */
     private Long prescriptionItemId;
 
-    /** Giờ địa phương Asia/Ho_Chi_Minh. */
+    /** Giờ địa phương Asia/Ho_Chi_Minh. LocalTimeJdbcType: tránh lệch giờ, xem WorkShift.startTime. */
+    @JdbcType(LocalTimeJdbcType.class)
     private LocalTime reminderTime;
 
     /** Tắt thì scheduler không tạo occurrence mới. */

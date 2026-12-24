@@ -182,7 +182,7 @@ public class MedicationReminderService {
     public void sendDueReminders() {
         LocalTime now = OffsetDateTime.now(CLINIC_ZONE).toLocalTime().withSecond(0).withNano(0);
         LocalDate today = LocalDate.now(CLINIC_ZONE);
-        for (MedicationReminder reminder : reminders.findEnabledAt(now)) {
+        for (MedicationReminder reminder : reminders.findEnabledAt(now.toString())) {
             PrescriptionItemRepository.MedicationOwnershipView own = items.findMedicationOwnership(reminder.getPrescriptionItemId()).orElse(null);
             if (own == null || own.getOwnerUserId() == null || own.getDispensedAt() == null
                     || !"DISPENSED".equals(own.getPrescriptionStatus())) continue;
