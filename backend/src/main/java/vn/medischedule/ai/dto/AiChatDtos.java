@@ -37,10 +37,24 @@ public final class AiChatDtos {
     public record SuggestedDoctor(Long userId, String fullName, String specialtyName, LocalDate date, Long workShiftId,
                                   String shiftName, LocalTime start, LocalTime end, LocalDate lastVisit) {}
 
-    /** Lịch chờ khách xác nhận; mọi id do server ánh xạ. {@code fullName}/{@code phone} chỉ có với khách vãng lai; {@code note}: lời nhắn trên thẻ. */
+    /** Lịch chờ khách xác nhận; mọi id do server ánh xạ. {@code fullName}/{@code phone} chỉ có với khách vãng lai; {@code note}: lời nhắn trên thẻ.
+     * {@code time}: có bác sĩ = giờ chọn sẵn trong {@code freeTimes} (các giờ còn trống); không bác sĩ = giờ khách mong muốn. */
     public record BookingDraft(LocalDate date, Long workShiftId, String shiftName, LocalTime start, LocalTime end,
                                Long specialtyId, String specialtyName, Long doctorUserId, String doctorName,
-                               BigDecimal designationFee, String fullName, String phone, String note) {}
+                               BigDecimal designationFee, String fullName, String phone, String note,
+                               LocalTime time, List<LocalTime> freeTimes) {
+        public BookingDraft(LocalDate date, Long workShiftId, String shiftName, LocalTime start, LocalTime end,
+                            Long specialtyId, String specialtyName, Long doctorUserId, String doctorName,
+                            BigDecimal designationFee, String fullName, String phone, String note) {
+            this(date, workShiftId, shiftName, start, end, specialtyId, specialtyName, doctorUserId, doctorName,
+                    designationFee, fullName, phone, note, null, List.of());
+        }
+
+        public BookingDraft withTime(LocalTime time, List<LocalTime> freeTimes, String note) {
+            return new BookingDraft(date, workShiftId, shiftName, start, end, specialtyId, specialtyName, doctorUserId,
+                    doctorName, designationFee, fullName, phone, note, time, freeTimes);
+        }
+    }
 
     /** {@code specialty}: tên chuyên khoa đang hoạt động AI gợi ý, null nếu không gợi ý. */
     public record ChatReply(String reply, String specialty, boolean emergency, List<SuggestedDoctor> doctors,

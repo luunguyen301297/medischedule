@@ -158,9 +158,9 @@ export interface BookingShift { id: number; name: string; startTime: string; end
 /** Bác sĩ được phân vào ca; specialtyId null = chưa gán khoa. */
 export interface BookingDoctor { userId: number; fullName: string; specialtyId: number | null; specialtyName: string | null }
 
-/** Lịch đặt từ form trang chủ; doctorUserId có = hệ thống tự xếp giờ trống sớm nhất. */
+/** Lịch khách tự đặt; có doctorUserId mà không có startTime (HH:mm) = hệ thống tự xếp giờ trống sớm nhất. */
 export interface WebBookingBody {
-  date: string; workShiftId: number; specialtyId?: number; doctorUserId?: number; symptoms?: string
+  date: string; workShiftId: number; specialtyId?: number; doctorUserId?: number; symptoms?: string; startTime?: string
 }
 /** Kết quả đặt lịch; startAt (ISO có offset) null = phòng khám xếp bác sĩ và giờ sau. */
 export interface WebBookingResult {

@@ -13,6 +13,8 @@ import vn.medischedule.clinic.service.ClinicCatalogService;
 import vn.medischedule.cms.service.SiteContentService;
 import vn.medischedule.schedule.service.WorkScheduleService;
 import vn.medischedule.booking.dto.AppointmentDtos.PastDoctor;
+import vn.medischedule.booking.dto.AppointmentDtos.Slot;
+import vn.medischedule.booking.dto.AppointmentDtos.SlotGrid;
 import vn.medischedule.schedule.dto.ScheduleDtos.DutyRow;
 import vn.medischedule.billing.dto.BillingDtos.SpecialtyFeeRow;
 import vn.medischedule.clinic.dto.ClinicDtos.PublicDoctor;
@@ -753,5 +755,120 @@ class AiChatServiceTest {
                 .filter(x -> x.message.equals(api.getMessage())).findFirst().orElseThrow();
         assertThat(api.getCode()).isEqualTo("AI_UNAVAILABLE");
         return c;
+    }
+
+    // ---------- ai-chat-booking-ux: giờ khám + đã đặt ----------
+
+    @Test
+    void askedTime_readsVietnameseHours_ignoresDurations() {
+        String[][] ok = {{"9h sáng mai", "09:00"}, {"khám lúc 9h30 nhé", "09:30"}, {"9 giờ rưỡi", "09:30"},
+                {"14:00 ngày 15/12", "14:00"}, {"3 giờ chiều mai", "15:00"}, {"không phải 9h, 10h15 nhé", "10:15"},
+                {"9h 15/12", "09:00"}, {"8 giờ 45 phút sáng", "08:45"}};
+        for (String[] c : ok) {
+            assertThat(AiChatService.askedTime(c[0])).as(c[0]).isNotNull()
+                    .extracting(AiChatService.AskedTime::time).isEqualTo(LocalTime.parse(c[1]));
+        }
+        for (String no : List.of("đau 2 giờ trước", "sốt suốt 3 giờ", "ngày 15/12/2026", "0901234567", "sốt 39 độ", "25h", "3 giờ rồi", "đau từ 9h sáng", "uống 1g paracetamol")) {
+            assertThat(AiChatService.askedTime(no)).as(no).isNull();
+        }
+        // Không nói buổi: 3h thuộc ca chiều; nói rõ "sáng" thì không tự đổi sang chiều
+        assertThat(AiChatService.askedTime("3h").in(AFTERNOON)).isEqualTo(LocalTime.of(15, 0));
+        assertThat(AiChatService.askedTime("3h sáng").in(AFTERNOON)).isNull();
+        assertThat(AiChatService.askedTime("9h").in(AFTERNOON)).isNull();
+        // Giờ khởi phát triệu chứng không phải giờ khám
+        for (String no : List.of("9h tối tôi đau bụng", "sốt lúc 9h tối")) assertThat(AiChatService.visitTime(no)).as(no).isNull();
+        for (String yes : List.of("9h", "khoảng 9 giờ nhé", "tôi muốn 9h", "9h thứ ba", "9h ngày mai", "đặt được 9h không")) {
+            assertThat(AiChatService.visitTime(yes)).as(yes).isNotNull();
+        }
+    }
+
+    @Test
+    void lookup_mapsHourToShift() {
+        var c = context(false, List.of());
+        assertThat(AiChatService.lookup("9h ngày mai có bác sĩ Tim mạch không", SPECIALTIES, c))
+                .contains("09:00 thuộc ca Sáng", "Sáng Ngày mai").doesNotContain("Chiều Ngày mai");
+        var evening = new WorkShiftResponse(3L, "Tối", LocalTime.of(17, 30), LocalTime.of(23, 59), "#000", true);
+        var withEvening = new AiChatService.Context(c.now(), List.of(MORNING, AFTERNOON, evening), c.duty(), c.doctors(),
+                c.fees(), List.of(), false);
+        assertThat(AiChatService.lookup("9h ngày mai khám được không", SPECIALTIES, withEvening))
+                .contains("09:00 thuộc ca Sáng").doesNotContain("Tối");
+        assertThat(AiChatService.lookup("3h ngày mai khám được không", SPECIALTIES, withEvening)).contains("15:00 thuộc ca Chiều");
+        assertThat(AiChatService.lookup("20h ngày mai khám được không", SPECIALTIES, c))
+                .contains("20:00 ngoài giờ khám", "Sáng 07:00–11:30");
+        assertThat(AiChatService.lookup("tôi đau bụng từ 9h tối", SPECIALTIES, c)).isEmpty();
+    }
+
+    private ChatReply bookAt(AppointmentService appointments, String asked, String doctor) {
+        var s = new AiChatService(null, null, null, null, appointments, new ObjectMapper(), "http://localhost:1", "m");
+        return s.finish("Mời bạn kiểm tra.\n[[KHOA: Tim mạch; CAP_CUU: KHONG; DAT: 16/12/2026|Sáng|" + doctor + "|A|0901234567]]",
+                new AiChatService.Turn(List.of(), SPECIALTIES, "đặt lịch", context(false, List.of()),
+                        asked == null ? null : AiChatService.askedTime(asked), null, false));
+    }
+
+    private static AppointmentService slots(Slot... slots) {
+        var a = mock(AppointmentService.class);
+        when(a.slots(TODAY.plusDays(2), 1L, 10L)).thenReturn(new SlotGrid("BS. An", "Tim mạch", null, 10, List.of(slots)));
+        return a;
+    }
+
+    @Test
+    void finish_picksAskedTimeOrNearestFree_neverDefaultsToShiftStartSilently() {
+        var a = slots(new Slot(LocalTime.of(7, 0), false), new Slot(LocalTime.of(7, 10), true),
+                new Slot(LocalTime.of(9, 0), true), new Slot(LocalTime.of(9, 10), false), new Slot(LocalTime.of(9, 20), true));
+
+        ChatReply exact = bookAt(a, "9h", "An");
+        assertThat(exact.booking().time()).isEqualTo(LocalTime.of(9, 0));
+        assertThat(exact.booking().note()).isNull();
+        assertThat(exact.booking().freeTimes()).hasSize(3).doesNotContain(LocalTime.of(9, 10));
+        assertThat(exact.reply()).contains("09:00 ca Sáng", "bác sĩ BS. An");
+
+        ChatReply taken = bookAt(a, "9h15", "An");
+        assertThat(taken.booking().time()).isIn(LocalTime.of(9, 20));
+        assertThat(taken.reply()).contains("BS. An", "09:15 không đặt được", "09:20");
+
+        assertThat(bookAt(a, null, "An").booking().time()).isEqualTo(LocalTime.of(7, 10));
+
+        // Không chỉ định bác sĩ: chỉ ghi giờ mong muốn; giờ ngoài ca đã chọn thì bỏ
+        ChatReply clinic = bookAt(a, "9h", "KHONG");
+        assertThat(clinic.booking().time()).isEqualTo(LocalTime.of(9, 0));
+        assertThat(clinic.booking().freeTimes()).isEmpty();
+        assertThat(clinic.reply()).contains("giờ mong muốn 09:00");
+        assertThat(bookAt(a, "15h", "KHONG").booking().time()).isNull();
+        assertThat(bookAt(a, "15h", "KHONG").reply()).contains("15:00 không thuộc ca Sáng");
+        assertThat(bookAt(a, "6h sáng", "An").reply()).contains("06:00 không đặt được", "07:10");
+    }
+
+    @Test
+    void finish_doctorFull_saysSoWithoutCard() {
+        ChatReply r = bookAt(slots(new Slot(LocalTime.of(7, 0), false)), "9h", "An");
+        assertThat(r.booking()).isNull();
+        assertThat(r.reply()).contains("không còn giờ trống ca Sáng", "ca Chiều Hôm nay");
+    }
+
+    @Test
+    void afterBooking_replyKeepsConfirmationAndNoDuplicateCard() {
+        String done = AiChatService.BOOKED_PREFIX + ". Mã lịch ABCD2345.\n\nthứ hai 14/12/2026, ca Chiều, khoa Tim mạch.";
+        var f = new Prepared();
+        var turn = f.service.prepare(List.of(new ChatMessage("user", "đặt 9h sáng"), new ChatMessage("assistant", done),
+                new ChatMessage("user", "cần mang gì theo?")), null, "1.1.1.1", null);
+        assertThat(turn.booked()).isEqualTo(done);
+        assertThat(turn.rebook()).isFalse();
+        assertThat(turn.asked()).isNull();
+        assertThat(turn.messages().get(3).get("content").toString()).contains("ĐÃ được đặt");
+
+        ChatReply r = f.service.finish("Lịch của bạn đã được đặt. Bạn mang theo giấy tờ nhé.\n"
+                + "[[KHOA: Tim mạch; CAP_CUU: KHONG; DAT: 14/12/2026|Chiều|KHONG|A|0901234567]]", turn);
+        assertThat(r.booking()).isNull();
+        assertThat(r.reply()).startsWith(done).contains("mang theo giấy tờ").doesNotContain("chưa được đặt");
+
+        var again = f.service.prepare(List.of(new ChatMessage("assistant", done),
+                new ChatMessage("user", "đặt thêm lịch 3h chiều")), null, "1.1.1.1", null);
+        assertThat(again.rebook()).isTrue();
+        // Đặt thêm: thẻ mới vẫn hiện; model tự nói đã đặt thì không được lấy xác nhận cũ ra trả lời
+        assertThat(f.service.finish("Mời bạn kiểm tra.\n[[KHOA: Tim mạch; CAP_CUU: KHONG; DAT: 15/12/2026|Sáng|KHONG|A|-]]", again)
+                .booking()).isNotNull();
+        assertThat(f.service.finish("Tôi đã đặt lịch cho bạn.\n[[KHOA: Tim mạch; CAP_CUU: KHONG]]", again).reply())
+                .contains("chưa được đặt").doesNotContain("ABCD2345");
+        assertThat(again.asked().time()).isEqualTo(LocalTime.of(15, 0));
     }
 }

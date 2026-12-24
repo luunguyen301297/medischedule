@@ -1940,3 +1940,39 @@ Hoàn tất Lô 1 khu Bác sĩ (D3 Hàng đợi + SSE màn hình gọi số, D1 
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Chat AI: ô nhập, giờ khám, dừng, xác nhận, gợi ý (`ai-chat-booking-ux`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-24).
+
+Chat AI: ô nhập trống khi gửi, chọn đúng giờ khám, nút dừng, tin xác nhận đã đặt, câu gợi ý. Khôi phục code AppointmentService bị c82fefa xoá nhầm.
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 1p | 0p | 1p |
+| tl-review | 0p | 0p | 0p |
+| dev | 9p | 0p | 9p |
+| code-review | 29p | 0p | 29p |
+| qa-run | 10p | 0p | 10p |
+| **Cộng** | 51p | 0p | 51p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ✅ | docs/tasks/ai-chat-booking-ux-ba-spec.md |
+| Tech Design | ⬜ | docs/design/ai-chat-booking-ux-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-ai-chat-booking-ux.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/ai-chat-booking-ux-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/src/main/resources/db/migration/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/ai-chat-booking-ux-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/ai-chat-booking-ux-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+- 2026-12-24: dev, review (4 Major đã sửa), QA xong; chưa commit. Nhánh feature/ai-chat-booking-ux

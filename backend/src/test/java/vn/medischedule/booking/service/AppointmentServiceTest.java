@@ -253,6 +253,19 @@ class AppointmentServiceTest {
     }
 
     @Test
+    void guestWithDoctorKeepsChosenTime_rejectsTimeOutsideGrid() {
+        when(patients.findOrCreateGuest("Nguyễn A", PHONE))
+                .thenReturn(new PatientLite(77L, "BN000077", "Nguyễn A", null, null, PHONE));
+        LocalDate day = TODAY.plusDays(1);
+
+        service.createByGuest(new GuestBookingRequest(day, 1L, null, 100L, "Nguyễn A", PHONE, null, LocalTime.of(9, 0)));
+
+        verify(appointments).saveAndFlush(argThat(a -> a.getStartAt().toLocalTime().equals(LocalTime.of(9, 0))));
+        assertCode(() -> service.createByGuest(new GuestBookingRequest(day, 1L, null, 100L, "Nguyễn A", PHONE, null,
+                LocalTime.of(9, 7))), "SLOT_INVALID");
+    }
+
+    @Test
     void guestWithDoctorFullIsRejected() {
         // Ca đủ số bệnh nhân tối đa
         when(appointments.countByShiftIdAndStatusNot(900L, Appointment.Status.CANCELLED)).thenReturn(18L);

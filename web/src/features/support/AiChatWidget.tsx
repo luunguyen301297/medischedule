@@ -1,12 +1,12 @@
 import { CloseOutlined, PictureOutlined, PlusOutlined, RobotOutlined } from '@ant-design/icons'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, App, Button, Descriptions, Form, Input, Tooltip } from 'antd'
+import { Alert, App, Button, Descriptions, Form, Input, Select, Tooltip } from 'antd'
 import dayjs from 'dayjs'
 import 'dayjs/locale/vi'
 import { useLayoutEffect, useRef, useState, type ChangeEvent } from 'react'
 import { authApi, type UserResponse } from '@/features/auth'
 import { bookingApi, vnd } from '@/features/landing'
-import { errorMessage, fieldErrors, tokenStore } from '@/shared/api/http'
+import { errorCode, errorMessage, fieldErrors, tokenStore } from '@/shared/api/http'
 import { readEventStream } from '@/shared/api/sse'
 import Composer from './Composer'
 import MessageBubble, { ChatNotice } from './MessageBubble'
@@ -22,6 +22,11 @@ const BUSY_MESSAGE = 'Trợ lý AI đang bận, vui lòng thử lại sau ít ph
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024
 const PHOTO_EDGE = 768
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+
+/** Mở đầu tin xác nhận đã đặt; server nhận ra lịch đã đặt nhờ cụm này (BOOKED_PREFIX ở AiChatService) */
+const BOOKED_PREFIX = 'Đã đặt lịch thành công'
+const STOPPED_MESSAGE = 'Đã dừng trả lời'
+const START_CHIPS = ['Tôi bị sốt, đau họng 2 ngày nay', 'Hôm nay có bác sĩ nào trực?', 'Tôi muốn đặt lịch khám']
 
 type WebBookingResult = Awaited<ReturnType<typeof bookingApi.guest>>
 
@@ -60,6 +65,8 @@ type BookingDraft = {
   date: string; workShiftId: number; shiftName: string; start: string; end: string
   specialtyId: number; specialtyName: string; doctorUserId: number | null; doctorName: string | null
   designationFee: number | null; fullName: string | null; phone: string | null; note: string | null
+  /** Có bác sĩ: giờ chọn sẵn trong freeTimes (giờ còn trống); không bác sĩ: giờ khách mong muốn. HH:mm:ss */
+  time: string | null; freeTimes: string[]
 }
 type ChatReply = {
   reply: string; specialty: string | null; emergency: boolean; doctors: SuggestedDoctor[]; booking: BookingDraft | null
@@ -67,6 +74,36 @@ type ChatReply = {
 
 const dayLabel = (date: string) => dayjs(date).locale('vi').format('dddd DD/MM/YYYY')
 const hours = (start: string, end: string) => `${start.slice(0, 5)} – ${end.slice(0, 5)}`
+
+/** Tin xác nhận chèn vào hội thoại (gửi kèm ở các câu sau nên AI biết đã đặt; không có họ tên, SĐT).
+ * Server so cụm "DD/MM/YYYY, ca X, khoa Y" để không hiện lại thẻ của lịch đã đặt: đổi mẫu thì sửa cả AiChatService.finish. */
+const bookedText = (r: WebBookingResult) => `${BOOKED_PREFIX}. Mã lịch ${r.bookingCode}.\n\n` + [
+  r.startAt ? `${r.startAt.slice(11, 16)} ${dayLabel(r.visitDate)}` : dayLabel(r.visitDate),
+  r.workShiftName && `ca ${r.workShiftName}`,
+  r.specialtyName && `khoa ${r.specialtyName}`,
+  r.doctorName ?? 'phòng khám sẽ xếp bác sĩ và giờ khám',
+].filter(Boolean).join(', ') + '.'
+
+/** Câu gợi ý theo bước hiện tại của hội thoại; cấp cứu / thẻ xác nhận đang mở thì không gợi ý. */
+function nextChips(last: Turn): string[] {
+  if (last.role !== 'assistant' || last.emergency || (last.booking && !last.dismissed)) return []
+  if (last.booked) return ['Địa chỉ phòng khám ở đâu?', 'Phòng khám làm việc giờ nào?']
+  if (last.booking) return ['Tôi muốn đổi giờ khám', 'Tôi muốn đổi ngày khám', 'Tôi muốn đổi bác sĩ']
+  if (last.specialty) {
+    const items = ['Đặt ca sớm nhất giúp tôi', 'Tôi muốn khám sáng mai', 'Tôi muốn khám chiều mai', 'Để phòng khám xếp bác sĩ']
+    return /không( ạ)?\?\s*$/.test(last.content) ? ['Đồng ý, đặt giúp tôi', ...items] : items
+  }
+  return ['Tôi muốn đặt lịch khám', 'Hôm nay có bác sĩ nào trực?']
+}
+
+function Chips({ items, onPick }: { items: string[]; onPick: (text: string) => void }) {
+  if (!items.length) return null
+  return (
+    <div className="ai-chips" role="group" aria-label="Câu gợi ý">
+      {items.map((s) => <button key={s} type="button" onClick={() => onPick(s)}>{s}</button>)}
+    </div>
+  )
+}
 
 /**
  * Phần nháp tới hết câu / dòng hoàn chỉnh cuối cùng ('' khi chưa có câu nào xong), để chữ hiện theo câu chứ không giật
@@ -86,20 +123,25 @@ function BookingCard({ draft, patient, symptoms, onDone, onEdit }: {
   draft: BookingDraft; patient?: UserResponse; symptoms: string
   onDone: (r: WebBookingResult) => void; onEdit: () => void
 }) {
-  const [form] = Form.useForm<{ fullName: string; phone: string; symptoms: string }>()
+  const [form] = Form.useForm<{ fullName: string; phone: string; symptoms: string; time?: string }>()
+  const [times, setTimes] = useState(() => draft.freeTimes.map((t) => t.slice(0, 5)))
+  const time = draft.time?.slice(0, 5)
+  /** Không chỉ định bác sĩ thì lịch chưa có giờ: ghi giờ mong muốn vào triệu chứng để lễ tân xếp */
+  const wish = !draft.doctorUserId && time ? `Giờ mong muốn: ${time}. ` : ''
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   /** Chặn bấm đúp: validate của Form là bất đồng bộ nên loading chưa kịp khoá nút */
   const inFlight = useRef(false)
 
-  const submit = async (v: { fullName?: string; phone?: string; symptoms?: string }) => {
+  const submit = async (v: { fullName?: string; phone?: string; symptoms?: string; time?: string }) => {
     if (inFlight.current) return
     inFlight.current = true
     setSending(true)
     setError(null)
     const base = {
       date: draft.date, workShiftId: draft.workShiftId, specialtyId: draft.specialtyId,
-      doctorUserId: draft.doctorUserId ?? undefined, symptoms: v.symptoms?.trim() || undefined,
+      doctorUserId: draft.doctorUserId ?? undefined, symptoms: (wish + (v.symptoms ?? '')).trim() || undefined,
+      startTime: draft.doctorUserId ? v.time : undefined,
     }
     try {
       onDone(patient
@@ -108,6 +150,11 @@ function BookingCard({ draft, patient, symptoms, onDone, onEdit }: {
     } catch (e) {
       const fields = fieldErrors(e)
       if (fields) form.setFields(Object.entries(fields).map(([k, m]) => ({ name: k as 'phone', errors: [m] })))
+      // Giờ vừa bị đặt / vừa qua: bỏ khỏi danh sách và để khách tự chọn giờ khác
+      if (['SLOT_TAKEN', 'SLOT_INVALID'].includes(errorCode(e) ?? '')) {
+        setTimes((all) => all.filter((t) => t !== v.time))
+        form.setFieldValue('time', undefined)
+      }
       setError(errorMessage(e))
     } finally {
       inFlight.current = false
@@ -123,6 +170,7 @@ function BookingCard({ draft, patient, symptoms, onDone, onEdit }: {
       <Descriptions column={1} size="small">
         <Descriptions.Item label="Ngày khám">{dayLabel(draft.date)}</Descriptions.Item>
         <Descriptions.Item label="Buổi">{draft.shiftName} ({hours(draft.start, draft.end)})</Descriptions.Item>
+        {wish && <Descriptions.Item label="Giờ mong muốn">{time} (phòng khám sẽ xếp giờ)</Descriptions.Item>}
         <Descriptions.Item label="Chuyên khoa">{draft.specialtyName}</Descriptions.Item>
         <Descriptions.Item label="Bác sĩ">{draft.doctorName ?? 'Phòng khám sắp xếp'}</Descriptions.Item>
         {!!draft.designationFee && (
@@ -137,8 +185,17 @@ function BookingCard({ draft, patient, symptoms, onDone, onEdit }: {
         layout="vertical"
         requiredMark={false}
         onFinish={submit}
-        initialValues={{ fullName: draft.fullName ?? '', phone: draft.phone ?? '', symptoms }}
+        initialValues={{ fullName: draft.fullName ?? '', phone: draft.phone ?? '', symptoms: symptoms.slice(0, 500 - wish.length), time }}
       >
+        {!!draft.freeTimes.length && (
+          <Form.Item name="time" label="Giờ khám" rules={[{ required: true, message: 'Chọn giờ khám' }]}>
+            <Select
+              placeholder="Chọn giờ khám"
+              options={times.map((t) => ({ value: t, label: t }))}
+              notFoundContent="Hết giờ trống, bấm Sửa để chọn ca khác"
+            />
+          </Form.Item>
+        )}
         {!patient && (
           <>
             <Form.Item name="fullName" label="Họ và tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ và tên' }]}>
@@ -154,7 +211,7 @@ function BookingCard({ draft, patient, symptoms, onDone, onEdit }: {
           </>
         )}
         <Form.Item name="symptoms" label="Triệu chứng">
-          <Input.TextArea maxLength={500} autoSize={{ minRows: 1, maxRows: 3 }} />
+          <Input.TextArea maxLength={500 - wish.length} autoSize={{ minRows: 1, maxRows: 3 }} />
         </Form.Item>
         {error && <Alert className="ai-alert" type="error" showIcon message={error} />}
         <div className="ai-card-actions">
@@ -185,6 +242,8 @@ export function useAiChat(active: boolean) {
   const profileConsentAsked = useRef(false)
   const [hasPatientContextConsent, setHasPatientContextConsent] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  /** Lượt hỏi đang chạy; null hoặc lượt khác = lượt cũ đã dừng, không được ghi vào hội thoại nữa */
+  const running = useRef<AbortController | null>(null)
   const { message, modal } = App.useApp()
   const { data: me } = useQuery({ queryKey: ['me'], queryFn: authApi.me, enabled: active && !!tokenStore.get() })
   const patient = me?.role === 'PATIENT' ? me : undefined
@@ -221,6 +280,8 @@ export function useAiChat(active: boolean) {
 
   /** Hỏi qua stream: chữ hiện dần (event delta), gợi ý khoa / cấp cứu tới cùng event done. */
   const ask = async (history: Turn[]) => {
+    const ctrl = new AbortController()
+    running.current = ctrl
     setBusy(true)
     setFailed(null)
     setDraft('')
@@ -238,6 +299,7 @@ export function useAiChat(active: boolean) {
           ...(token && { Authorization: `Bearer ${token}` }),
         },
         body: JSON.stringify({ messages, image, usePatientContext: profileConsented.current }),
+        signal: ctrl.signal,
       })
       if (!res.ok || !res.body) {
         // 400 / 429: server trả JSON {code, message} trước khi mở stream
@@ -247,21 +309,38 @@ export function useAiChat(active: boolean) {
       }
       const out: { reply?: ChatReply; error?: string } = {}
       await readEventStream(res.body, (e) => {
+        if (running.current !== ctrl) return
         const data = JSON.parse(e.data)
         if (e.event === 'delta') setDraft((d) => (d ?? '') + (data as { text: string }).text)
         else if (e.event === 'done') out.reply = data as ChatReply
         else if (e.event === 'error') out.error = (data as { message: string }).message
       })
+      if (running.current !== ctrl) return
       if (!out.reply) throw new ChatError(out.error ?? 'Mất kết nối khi đang trả lời, vui lòng thử lại')
       const { reply, ...extra } = out.reply
       // Nối vào state hiện tại: đặt lịch xong giữa chừng không bị ghi đè
       setTurns((all) => [...all, { role: 'assistant', content: reply, ...extra }])
     } catch (err) {
+      if (running.current !== ctrl) return
       setFailed(err instanceof ChatError ? err.message : 'Không kết nối được trợ lý AI, vui lòng thử lại')
     } finally {
-      setBusy(false)
-      setDraft(null)
+      if (running.current === ctrl) {
+        running.current = null
+        setBusy(false)
+        setDraft(null)
+      }
     }
+  }
+
+  /** Dừng câu trả lời đang chạy; câu hỏi giữ lại để bấm "Gửi lại" hoặc hỏi câu khác. */
+  const stop = () => {
+    const ctrl = running.current
+    if (!ctrl) return
+    running.current = null
+    ctrl.abort()
+    setBusy(false)
+    setDraft(null)
+    setFailed(STOPPED_MESSAGE)
   }
 
   const send = async (text: string) => {
@@ -300,7 +379,7 @@ export function useAiChat(active: boolean) {
 
   return {
     turns, busy, failed, photo, setPhoto, fileRef, patient, hasPatientContextConsent,
-    pickPhoto, ask, send, reset, revokePatientContext, patch,
+    pickPhoto, ask, send, stop, reset, revokePatientContext, patch,
     shownDraft: completeSentences(draft ?? ''),
   }
 }
@@ -342,8 +421,8 @@ export function AiTurns({ chat, onBook, page = false }: { chat: AiChat; onBook: 
             first={i === 0 || turns[i - 1].role !== t.role}
             author={t.role === 'assistant' ? AI_LABEL : undefined}
             body={t.content}
-            error={!!failed && !busy && i === turns.length - 1 && t.role === 'user'}
-            status={t.specialty ? (
+            error={!!failed && failed !== STOPPED_MESSAGE && !busy && i === turns.length - 1 && t.role === 'user'}
+            status={t.specialty && !t.booked ? (
               <>
                 Gợi ý: <b>{t.specialty}</b> ·{' '}
                 <button type="button" className="sc-link" onClick={onBook}>Đặt lịch khám</button>
@@ -359,7 +438,7 @@ export function AiTurns({ chat, onBook, page = false }: { chat: AiChat; onBook: 
                 message="Dấu hiệu cần cấp cứu: hãy gọi 115 hoặc tới cơ sở cấp cứu gần nhất ngay."
               />
             )}
-            {!!t.doctors?.length && (
+            {!!t.doctors?.length && !t.booked && (
               <ul className="ai-doctors" aria-label="Bác sĩ đề xuất">
                 {t.doctors.map((d) => (
                   <li key={d.userId}>
@@ -377,7 +456,7 @@ export function AiTurns({ chat, onBook, page = false }: { chat: AiChat; onBook: 
                 draft={t.booking}
                 patient={patient}
                 symptoms={symptoms}
-                onDone={(booked) => patch(i, { booked, dismissed: true })}
+                onDone={(booked) => patch(i, { booked, dismissed: true, content: bookedText(booked) })}
                 onEdit={() => patch(i, { dismissed: true })}
               />
             )}
@@ -386,19 +465,10 @@ export function AiTurns({ chat, onBook, page = false }: { chat: AiChat; onBook: 
                 className="ai-alert"
                 type="success"
                 showIcon
-                message={<>Đã gửi yêu cầu đặt lịch. Mã lịch: <b>{t.booked.bookingCode}</b></>}
-                description={(
-                  <>
-                    {[t.booked.specialtyName, t.booked.doctorName, t.booked.workShiftName,
-                      dayLabel(t.booked.visitDate)].filter(Boolean).join(' · ')}
-                    {t.booked.startAt && <div>Giờ khám dự kiến: <b>{t.booked.startAt.slice(11, 16)}</b></div>}
-                    <div>
-                      {t.booked.phone
-                        ? <>Phòng khám sẽ gọi số <b>{t.booked.phone}</b> để xác nhận trong 15 phút.</>
-                        : 'Phòng khám sẽ liên hệ với bạn để xác nhận trong 15 phút.'}
-                    </div>
-                  </>
-                )}
+                message={<>Mã lịch: <b>{t.booked.bookingCode}</b></>}
+                description={t.booked.phone
+                  ? <>Phòng khám sẽ gọi số <b>{t.booked.phone}</b> để xác nhận trong 15 phút.</>
+                  : 'Phòng khám sẽ liên hệ với bạn để xác nhận trong 15 phút.'}
               />
             )}
           </div>
@@ -419,13 +489,16 @@ export function AiTurns({ chat, onBook, page = false }: { chat: AiChat; onBook: 
           <button type="button" className="sc-link" onClick={() => void ask(turns)}>Gửi lại</button>
         </ChatNotice>
       )}
+      {!busy && !failed && turns.length > 0 && (
+        <Chips items={nextChips(turns[turns.length - 1])} onPick={(s) => void send(s)} />
+      )}
     </>
   )
 }
 
 /** Ô nhập kèm nút gửi ảnh vùng da và ảnh đang chờ gửi. */
 export function AiComposer({ chat, id, placeholder }: { chat: AiChat; id: string; placeholder?: string }) {
-  const { photo, setPhoto, fileRef, pickPhoto, send, busy } = chat
+  const { photo, setPhoto, fileRef, pickPhoto, send, stop, busy } = chat
   return (
     <>
       {photo && (
@@ -438,8 +511,9 @@ export function AiComposer({ chat, id, placeholder }: { chat: AiChat; id: string
       <input ref={fileRef} type="file" accept={PHOTO_TYPES.join(',')} hidden onChange={(e) => void pickPhoto(e)} />
       <Composer
         id={id}
-        onSend={send}
+        onSend={(text) => void send(text)} // không chờ trả lời xong: ô nhập phải trống ngay khi gửi
         busy={busy}
+        onStop={stop}
         placeholder={photo ? 'Mô tả thêm: vị trí, bị bao lâu, ngứa hay đau…' : placeholder ?? 'Mô tả triệu chứng của bạn…'}
         before={(
           <Tooltip title="Gửi ảnh vùng da">
@@ -508,6 +582,7 @@ export default function AiChatWidget() {
               body="Xin chào! Bạn hãy mô tả triệu chứng, tôi sẽ gợi ý chuyên khoa phù hợp để đặt lịch."
             />
             <ChatNotice>AI chỉ gợi ý, không thay cho chẩn đoán của bác sĩ.</ChatNotice>
+            {chat.turns.length === 0 && !chat.busy && <Chips items={START_CHIPS} onPick={(s) => void chat.send(s)} />}
             <AiTurns chat={chat} onBook={book} />
           </div>
           <AiComposer chat={chat} id="ai-chat-input" />
