@@ -8,14 +8,14 @@ tạo app là một task riêng (Flow F hoặc Full), không tự chạy.
 
 | Khoá | Giá trị | Ghi chú |
 |---|---|---|
-| `MOBILE_FRAMEWORK` | Flutter | version (từ `flutter --version`) ghi ở cột Ghi chú của bảng stack, không ghép vào giá trị |
-| `MOBILE_LANG` | Dart | |
-| `MOBILE_APP_DIR` | `mobile` | thư mục chứa `pubspec.yaml` |
+| `MOBILE_FRAMEWORK` | Flutter | Flutter 3.47.5 |
+| `MOBILE_LANG` | Dart | Dart 3.13.4 |
+| `MOBILE_APP_DIR` | `mobile` | thư mục chứa `pubspec.yaml` (`medischedule_app`, org `vn.medischedule`) |
 | `MOBILE_LINT_COMMAND` | `(cd mobile && flutter analyze)` | |
 | `MOBILE_TYPECHECK_COMMAND` | `(cd mobile && flutter analyze)` | thêm `flutter test` (cùng `cd`) nếu có test |
-| State management / navigation | chọn ở design | ghi ADR (vd Riverpod/Bloc/Provider; go_router/Navigator 2) |
-| Client API | sinh từ OpenAPI của backend hoặc viết tay | ghi thư mục + lệnh sinh |
-| Máy ảo / toolchain | tên AVD / simulator, đường dẫn SDK | ghi vào README của app |
+| State management / navigation | `flutter_riverpod` + `go_router` | ADR tại `docs/design/mobile-patient-foundation-tech-design.md` |
+| Client API | `dio` repository theo OpenAPI backend `:8085` | `mobile/lib/core/network/` + `mobile/lib/features/*/data/` |
+| Máy ảo / toolchain | Flutter SDK `C:\Flutter\bin\flutter.bat` | hỗ trợ Android Emulator (`10.0.2.2:8085`), Chrome Web & Desktop (`localhost:8085`) |
 
 Kiểm `flutter doctor` trên máy dev trước khi nhận task mobile; SDK chưa cài thì báo user, không tự cài.
 
