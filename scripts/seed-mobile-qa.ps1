@@ -1,4 +1,4 @@
-﻿# ============================================================================
+# ============================================================================
 # Script tự động sinh mới dữ liệu QA cho Mobile App (Lô 1 & Lô 2)
 # Mỗi lần chạy sẽ xóa sạch bộ dữ liệu QA cũ (benhnhan.qa / benhnhan.moi / mã QA*)
 # và sinh mới lại theo ngày hôm nay (Asia/Ho_Chi_Minh) + mã lịch mới.
