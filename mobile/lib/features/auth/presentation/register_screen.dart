@@ -87,11 +87,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             content: Text('Đăng ký tài khoản Bệnh nhân thành công.'),
           ),
         );
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go('/assistant');
-      }
+      context.go('/assistant');
       return;
     }
 

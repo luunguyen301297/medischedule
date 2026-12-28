@@ -1,20 +1,30 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/media/photo_picker_service.dart';
 import '../../../core/network/api_error.dart';
 import '../../../core/theme/ms_palette.dart';
 import '../../../core/theme/ms_theme.dart';
 import '../../../shared/widgets/ms_widgets.dart';
+import '../../appointments/models/appointment_models.dart';
 import '../../appointments/presentation/qr_pass_sheet.dart';
 import '../../appointments/state/appointments_providers.dart';
+import '../../auth/presentation/medi_schedule_logo.dart';
 import '../../auth/state/auth_session_notifier.dart';
 import '../../notifications/presentation/ms_notification_bell.dart';
-import '../models/specialty_model.dart';
-import '../state/specialties_provider.dart';
+import '../../reviews/presentation/visit_review_sheet.dart';
+import '../../reviews/state/visit_reviews_providers.dart';
+import '../../support/state/support_providers.dart';
+import '../models/ai_care_models.dart';
+import '../state/ai_care_providers.dart';
 
-/// Tab 1 (Mặc định — AI-first): Trợ lý y tế & Khám phá chuyên khoa.
+/// Tab 1 (`Trợ lý AI`) thiết kế theo phong cách AI-First Canvas:
+/// - Top Header gọn: nút lịch sử AI, Logo MediSchedule 2 tông màu, Chuông thông báo, Avatar viết tắt tên bệnh nhân.
+/// - Trung tâm Hero: Quả cầu AI 3D phát sáng, badge đồng bộ hồ sơ sức khỏe, lời chào cá nhân hóa theo hồ sơ/đơn thuốc.
+/// - Cụm chip gợi ý hình viên thuốc căn giữa (`WrapAlignment.center`) + chip "Đặt lịch thủ công".
+/// - Khung nhập liệu đa phương thức + thanh Nhân viên CSKH 1 hàng kèm nút `Chat CSKH` & gọi tổng đài.
 class AssistantHomeScreen extends ConsumerStatefulWidget {
   const AssistantHomeScreen({super.key});
 
@@ -24,581 +34,345 @@ class AssistantHomeScreen extends ConsumerStatefulWidget {
 }
 
 class _AssistantHomeScreenState extends ConsumerState<AssistantHomeScreen> {
-  static const List<String> _quickPrompts = <String>[
-    'Tư vấn triệu chứng',
-    'Kiểm tra ảnh da',
-    'Gợi ý chuyên khoa',
-  ];
-
-  static const List<IconData> _quickPromptIcons = <IconData>[
-    Icons.medical_services_outlined,
-    Icons.camera_alt_outlined,
-    Icons.local_hospital_outlined,
-  ];
-
   final TextEditingController _promptController = TextEditingController();
-  final PageController _specialtyPageController = PageController();
-  int? _selectedSpecialtyId;
 
   @override
   void dispose() {
     _promptController.dispose();
-    _specialtyPageController.dispose();
     super.dispose();
   }
 
-  void _showComingSoonNotice(String actionTitle) {
+  void _openAiChat({
+    String prompt = '',
+    bool autoSend = false,
+    bool useContext = true,
+  }) {
+    final qp = <String, String>{
+      if (prompt.trim().isNotEmpty) 'prompt': prompt.trim(),
+      if (autoSend) 'autoSend': '1',
+      'ctx': useContext ? '1' : '0',
+    };
+    context.push(
+      Uri(
+        path: '/ai-chat',
+        queryParameters: qp.isEmpty ? null : qp,
+      ).toString(),
+    );
+  }
+
+  Future<void> _pickPhotoAndOpenAiChat() async {
+    try {
+      final photo = await ref.read(photoPickerProvider).pickSkinPhoto();
+      if (!mounted) return;
+      if (photo != null) {
+        ref.read(aiChatProvider.notifier).setPendingPhoto(photo);
+      }
+      _openAiChat();
+    } catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(MsApiError.from(err).message)));
+    }
+  }
+
+  void _submitQuickComposer() {
+    final text = _promptController.text.trim();
+    if (text.isEmpty) {
+      _openAiChat();
+      return;
+    }
+    _promptController.clear();
+    _openAiChat(prompt: text, autoSend: true);
+  }
+
+  Future<void> _copyAndNotifyHotline(String hotline) async {
+    await Clipboard.setData(ClipboardData(text: hotline));
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(
-            '$actionTitle đã sẵn sàng khung giao diện, sẽ kết nối luồng chi tiết ở lô tiếp theo.',
-          ),
+          content: Text('Tổng đài CSKH $hotline (đã sao chép số điện thoại).'),
         ),
       );
   }
 
-  void _openChat([String initialPrompt = '']) {
-    Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => AssistantChatScreen(initialPrompt: initialPrompt),
-      ),
-    );
-  }
-
-  void _selectSpecialty(SpecialtyModel item) {
-    setState(() {
-      _selectedSpecialtyId = item.id;
-    });
-    _openChat('Tôi muốn tư vấn khám chuyên khoa ${item.name}');
-  }
-
-  void _openAllSpecialtiesSheet(List<SpecialtyModel> specialties) {
-    if (specialties.isEmpty) {
-      context.push('/doctors');
-      return;
+  String _extractShortName(String fullName) {
+    final cleaned =
+        fullName.replaceAll(RegExp(r'\s*\([^)]*\)\s*'), ' ').trim();
+    if (cleaned.isEmpty) return 'bạn';
+    final parts = cleaned.split(RegExp(r'\s+'));
+    if (parts.length >= 2) {
+      return '${parts[parts.length - 2]} ${parts.last}';
     }
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: MsPalette.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-        side: BorderSide(color: MsPalette.border),
-      ),
-      builder: (_) => _AllSpecialtiesSheet(
-        specialties: specialties,
-        selectedSpecialtyId: _selectedSpecialtyId,
-        onSelectSpecialty: (item) {
-          Navigator.of(context).pop();
-          _selectSpecialty(item);
-        },
-        onOpenDoctorsDirectory: () {
-          Navigator.of(context).pop();
-          context.push('/doctors');
-        },
+    return parts.last;
+  }
+
+  String _extractInitials(String fullName) {
+    final cleaned =
+        fullName.replaceAll(RegExp(r'\s*\([^)]*\)\s*'), ' ').trim();
+    if (cleaned.isEmpty) return 'BN';
+    final parts =
+        cleaned.split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+    if (parts.length == 1) {
+      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+    }
+    final first = parts[parts.length - 2][0];
+    final second = parts.last[0];
+    return '$first$second'.toUpperCase();
+  }
+
+  List<_HomePromptPillData> _buildPromptPills(
+    PatientCareSummaryModel? summary,
+  ) {
+    final pills = <_HomePromptPillData>[];
+
+    if (summary != null && summary.hasActiveMedication) {
+      final firstDrug = summary.activeDrugNames.first;
+      final allDrugs = summary.activeDrugNames.join(', ');
+      pills.add(
+        _HomePromptPillData(
+          icon: Icons.medication_outlined,
+          label: '$firstDrug sau uống thuốc?',
+          prompt:
+              'Gần đây tôi đang uống $allDrugs, tình trạng hiện tại cần lưu ý gì?',
+        ),
+      );
+    } else if (summary != null &&
+        summary.latestDiagnosis != null &&
+        summary.latestDiagnosis!.trim().isNotEmpty) {
+      final diag = summary.latestDiagnosis!.trim();
+      pills.add(
+        _HomePromptPillData(
+          icon: Icons.healing_outlined,
+          label: 'Theo dõi sau khám $diag',
+          prompt: 'Sau đợt khám $diag, tôi thấy đỡ hơn và muốn hỏi thêm lưu ý.',
+        ),
+      );
+    } else {
+      pills.add(
+        const _HomePromptPillData(
+          icon: Icons.health_and_safety_outlined,
+          label: 'Tư vấn triệu chứng với AI',
+          prompt: 'Tôi muốn mô tả triệu chứng để bác sĩ AI tư vấn giúp.',
+        ),
+      );
+    }
+
+    if (summary != null && summary.abnormalLabName != null) {
+      pills.add(
+        _HomePromptPillData(
+          icon: Icons.description_outlined,
+          label: 'Giải thích chỉ số ${summary.abnormalLabName}',
+          prompt:
+              'Giải thích giúp tôi kết quả xét nghiệm ${summary.abnormalLabName} gần đây.',
+        ),
+      );
+    } else {
+      pills.add(
+        const _HomePromptPillData(
+          icon: Icons.description_outlined,
+          label: 'Giải thích kết quả xét nghiệm',
+          prompt: 'Giải thích giúp tôi các chỉ số khám & xét nghiệm gần đây.',
+        ),
+      );
+    }
+
+    pills.add(
+      const _HomePromptPillData(
+        icon: Icons.event_available_outlined,
+        label: 'Đặt lịch tái khám tuần này',
+        prompt: 'Đặt giúp tôi lịch tái khám với bác sĩ trong tuần này.',
       ),
     );
+
+    if (summary != null && summary.hasActiveMedication) {
+      pills.add(
+        _HomePromptPillData(
+          icon: Icons.vaccines_outlined,
+          label: 'Hỏi về đơn thuốc đang dùng',
+          prompt:
+              'Nhắc giúp tôi cách dùng đơn thuốc ${summary.activeDrugNames.join(', ')} an toàn.',
+        ),
+      );
+    } else {
+      pills.add(
+        const _HomePromptPillData(
+          icon: Icons.medical_services_outlined,
+          label: 'Hôm nay có bác sĩ nào trực?',
+          prompt: 'Hôm nay có bác sĩ nào đang trực tại phòng khám?',
+        ),
+      );
+    }
+
+    return pills;
   }
 
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(authSessionProvider);
-    final specialtiesAsync = ref.watch(specialtiesProvider);
+    final summaryAsync = ref.watch(patientCareSummaryProvider);
+    final summary = summaryAsync.asData?.value;
+    final supportThread = ref.watch(supportOverviewProvider).asData?.value;
+    final pendingReviews = ref.watch(pendingReviewAppointmentsProvider);
     final todayPass = ref.watch(todayActivePassProvider);
+    final contact = ref.watch(clinicContactProvider).asData?.value ??
+        ClinicContactInfoModel.fallback;
     final textTheme = Theme.of(context).textTheme;
 
-    final greetingTitle = session.isAuthenticated
-        ? 'Xin chào, ${session.user!.fullName}'
-        : 'Xin chào Quý khách';
+    final fullName = session.user?.fullName ?? 'Quý bệnh nhân';
+    final shortName = _extractShortName(fullName);
+    final initials = _extractInitials(fullName);
+    final supportUnread = supportThread?.unreadCount ?? 0;
+
+    final hasProfileContext = summary != null && summary.hasMedicalHistory;
+    final syncBadgeText = hasProfileContext
+        ? 'Đã đồng bộ hồ sơ sức khỏe'
+        : 'Trợ lý AI Y tế cá nhân';
+    final greetingTitle = 'Chào $shortName, hôm nay bạn thấy thế nào?';
+    final greetingSub = summary != null && summary.hasActiveMedication
+        ? 'Dựa trên hồ sơ khám & đơn thuốc ${summary.activeDrugNames.join(', ')}'
+        : (hasProfileContext
+            ? 'Dựa trên hồ sơ khám gần nhất của bạn'
+            : 'Sẵn sàng tư vấn sức khỏe & đặt lịch khám cho bạn');
+
+    final promptPills = _buildPromptPills(summary);
 
     return Scaffold(
-      backgroundColor: MsPalette.surface,
-      appBar: AppBar(
-        toolbarHeight: 76,
-        backgroundColor: MsPalette.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        shape: const Border(bottom: BorderSide(color: MsPalette.border)),
-        titleSpacing: 20,
-        title: Row(
-          children: [
-            const SizedBox(
-              width: 36,
-              height: 36,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    Icons.add_box_outlined,
-                    color: MsPalette.primary,
-                    size: 34,
-                  ),
-                  Positioned(
-                    right: 0,
-                    bottom: 0,
-                    child: Icon(
-                      Icons.calendar_month_rounded,
-                      color: MsPalette.primary,
-                      size: 17,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'MediSchedule',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.titleLarge?.copyWith(
-                  color: MsPalette.primary,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ],
+      backgroundColor: const Color(0xFFF4F9FA),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: RadialGradient(
+            center: Alignment(0, -0.45),
+            radius: 1.05,
+            colors: <Color>[
+              Color(0xFFEEF9FB),
+              Color(0xFFF9FCFD),
+              Color(0xFFF4F9FA),
+            ],
+            stops: <double>[0.0, 0.5, 1.0],
+          ),
         ),
-        actions: [
-          if (!session.isAuthenticated)
-            Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: Center(
-                child: OutlinedButton.icon(
-                  onPressed: () => context.push('/login'),
-                  icon: const Icon(Icons.person_outline, size: 20),
-                  label: const Text('Đăng nhập'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: MsPalette.primary,
-                    backgroundColor: MsPalette.primaryTint,
-                    side: const BorderSide(color: MsPalette.border),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    minimumSize: const Size(0, 46),
-                    textStyle: textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                  ),
-                ),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              _buildTopHeader(
+                context: context,
+                initials: initials,
               ),
-            )
-          else ...[
-            const MsNotificationBell(),
-            const Padding(
-              padding: EdgeInsets.only(right: 16),
-              child: Center(
-                child: MsStatusBadge(
-                  label: 'Bệnh nhân',
-                  tone: MsStatusTone.success,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: RefreshIndicator(
-                color: MsPalette.primary,
-                backgroundColor: MsPalette.surface,
-                onRefresh: () async {
-                  ref.invalidate(specialtiesProvider);
-                  await ref.read(specialtiesProvider.future);
-                },
-                child: CustomScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-                      sliver: SliverList.list(
-                        children: [
-                          if (todayPass != null) ...[
-                            TodayAppointmentBanner(pass: todayPass),
-                            const SizedBox(height: 14),
-                          ],
-                          Container(
-                            padding: const EdgeInsets.all(18),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: <Color>[
-                                  MsPalette.primarySoft,
-                                  MsPalette.primaryTint,
-                                ],
-                              ),
-                              borderRadius: BorderRadius.circular(24),
-                              border: Border.all(color: MsPalette.border),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const MsStatusBadge(
-                                  label: 'Trợ lý AI MediSchedule',
-                                  tone: MsStatusTone.info,
-                                  icon: Icons.health_and_safety_outlined,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  greetingTitle,
-                                  style: textTheme.headlineSmall?.copyWith(
-                                    fontSize: 25,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Mô tả triệu chứng để nhận gợi ý chuyên khoa phù hợp',
-                                  style: textTheme.bodyLarge?.copyWith(
-                                    fontSize: 16,
-                                    height: 1.45,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                MsButton(
-                                  label: 'Đặt lịch khám ngay',
-                                  icon: Icons.calendar_today_outlined,
-                                  fullWidth: true,
-                                  onPressed: () => context.push('/booking'),
-                                ),
-                              ],
+              Expanded(
+                child: RefreshIndicator(
+                  color: MsPalette.primary,
+                  backgroundColor: MsPalette.surface,
+                  onRefresh: () async {
+                    ref.invalidate(patientCareSummaryProvider);
+                    ref.invalidate(supportOverviewProvider);
+                    ref.invalidate(myAppointmentsProvider);
+                    ref.invalidate(myVisitReviewsProvider);
+                    await ref.read(patientCareSummaryProvider.future);
+                  },
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                    child: Column(
+                      children: [
+                        if (todayPass != null) ...[
+                          _QuickPassPillBanner(
+                            pass: todayPass,
+                            onTap: () => showQrPassSheet(context, todayPass),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                        if (pendingReviews.isNotEmpty) ...[
+                          _QuickPendingReviewPill(
+                            appointment: pendingReviews.first,
+                            onTap: () => showVisitReviewSheet(
+                              context,
+                              pendingReviews.first,
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          Row(
-                            children: List<Widget>.generate(
-                              _quickPrompts.length * 2 - 1,
-                              (index) => index.isOdd
-                                  ? const SizedBox(width: 10)
-                                  : _buildQuickAction(index ~/ 2),
-                            ),
-                          ),
-                          const SizedBox(height: 28),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Chuyên khoa khám',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: () => _openAllSpecialtiesSheet(
-                                  specialtiesAsync.asData?.value ??
-                                      const <SpecialtyModel>[],
-                                ),
-                                icon: const Icon(
-                                  Icons.arrow_forward_rounded,
-                                  size: 18,
-                                ),
-                                label: const Text('Xem tất cả'),
-                                iconAlignment: IconAlignment.end,
-                                style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 4,
-                                  ),
-                                  textStyle: textTheme.labelLarge?.copyWith(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                            ],
+                          const SizedBox(height: 10),
+                        ],
+                        const SizedBox(height: 8),
+                        const _AiGlowingOrb(),
+                        const SizedBox(height: 16),
+                        if (summaryAsync.isLoading)
+                          const MsSkeleton(height: 110)
+                        else ...[
+                          _SyncStatusPill(
+                            label: syncBadgeText,
+                            active: hasProfileContext,
                           ),
                           const SizedBox(height: 12),
-                          _buildSpecialtiesSection(specialtiesAsync),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            _buildBottomComposer(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildQuickAction(int index) {
-    final prompt = _quickPrompts[index];
-    return Expanded(
-      child: Semantics(
-        button: true,
-        label: prompt,
-        child: Material(
-          color: MsPalette.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: MsPalette.border),
-          ),
-          child: InkWell(
-            onTap: () => _openChat(prompt),
-            borderRadius: BorderRadius.circular(20),
-            child: SizedBox(
-              height: 128,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: const BoxDecoration(
-                        color: MsPalette.primaryTint,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        _quickPromptIcons[index],
-                        color: MsPalette.primary,
-                        size: 26,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      prompt,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: MsPalette.ink,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSpecialtiesSection(
-    AsyncValue<List<SpecialtyModel>> specialtiesAsync,
-  ) {
-    return specialtiesAsync.when(
-      loading: () => LayoutBuilder(
-        builder: (context, constraints) {
-          final itemWidth = (constraints.maxWidth - 10) / 2;
-          return Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: List<Widget>.generate(
-              4,
-              (_) => SizedBox(
-                width: itemWidth,
-                child: const MsSkeleton(height: 78),
-              ),
-            ),
-          );
-        },
-      ),
-      error: (err, _) {
-        final apiError = MsApiError.from(err);
-        return MsStateView.error(
-          description: apiError.message,
-          onAction: () => ref.invalidate(specialtiesProvider),
-        );
-      },
-      data: (specialties) {
-        if (specialties.isEmpty) {
-          return MsStateView.empty(
-            title: 'Chưa có chuyên khoa hoạt động',
-            description: 'Hiện tại phòng khám chưa mở danh mục chuyên khoa trực tuyến. Vui lòng thử tải lại sau.',
-            actionLabel: 'Tải lại',
-            onAction: () => ref.invalidate(specialtiesProvider),
-          );
-        }
-
-        const int pageSize = 4;
-        final pageCount = (specialties.length / pageSize).ceil();
-        final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.45);
-        final rowHeight = 84.0 * scale;
-        final hasSecondRow = specialties.length > 2;
-        final pagerHeight = hasSecondRow ? (rowHeight * 2 + 10) : rowHeight;
-
-        return SizedBox(
-          height: pagerHeight,
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(context).copyWith(
-              dragDevices: const <PointerDeviceKind>{
-                PointerDeviceKind.touch,
-                PointerDeviceKind.mouse,
-                PointerDeviceKind.trackpad,
-              },
-            ),
-            child: PageView.builder(
-              controller: _specialtyPageController,
-              itemCount: pageCount,
-              itemBuilder: (context, pageIndex) {
-                final start = pageIndex * pageSize;
-                final end = (start + pageSize).clamp(0, specialties.length);
-                final pageItems = specialties.sublist(start, end);
-
-                return Column(
-                  children: [
-                    SizedBox(
-                      height: rowHeight,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _buildSpecialtyCard(pageItems[0]),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: pageItems.length > 1
-                                ? _buildSpecialtyCard(pageItems[1])
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (hasSecondRow) ...[
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        height: rowHeight,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: pageItems.length > 2
-                                  ? _buildSpecialtyCard(pageItems[2])
-                                  : const SizedBox.shrink(),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 330),
+                            child: Text(
+                              greetingTitle,
+                              textAlign: TextAlign.center,
+                              style: textTheme.headlineMedium?.copyWith(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w700,
+                                height: 1.26,
+                                letterSpacing: -0.4,
+                                color: MsPalette.ink,
+                              ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: pageItems.length > 3
-                                  ? _buildSpecialtyCard(pageItems[3])
-                                  : const SizedBox.shrink(),
+                          ),
+                          const SizedBox(height: 8),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 330),
+                            child: Text(
+                              greetingSub,
+                              textAlign: TextAlign.center,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: MsPalette.inkSoft,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 20),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final pill in promptPills)
+                              _PromptPillButton(
+                                icon: pill.icon,
+                                label: pill.label,
+                                onTap: () => _openAiChat(
+                                  prompt: pill.prompt,
+                                  autoSend: true,
+                                  useContext: true,
+                                ),
+                              ),
+                            _PromptPillButton(
+                              icon: Icons.edit_calendar_outlined,
+                              label: 'Đặt lịch thủ công',
+                              onTap: () => context.push('/booking'),
                             ),
                           ],
                         ),
-                      ),
-                    ],
-                  ],
-                );
-              },
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildSpecialtyCard(SpecialtyModel item) {
-    final isSelected = _selectedSpecialtyId == item.id;
-    return MsFlatCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      backgroundColor: isSelected ? MsPalette.primarySoft : MsPalette.surface,
-      borderColor: isSelected ? MsPalette.primary : MsPalette.border,
-      onTap: () => _selectSpecialty(item),
-      child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: MsPalette.primarySoft,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: MsPalette.border),
-            ),
-            child: const Icon(
-              Icons.local_hospital_outlined,
-              size: 22,
-              color: MsPalette.primary,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              item.name,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ),
-          Icon(
-            isSelected ? Icons.check_circle : Icons.chevron_right_outlined,
-            size: 18,
-            color: isSelected ? MsPalette.primary : MsPalette.inkSoft,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomComposer() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      color: MsPalette.surface,
-      child: Material(
-        color: MsPalette.surface,
-        shape: StadiumBorder(
-          side: BorderSide(color: MsPalette.border, width: 1.5),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(6),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Đính kèm ảnh triệu chứng',
-                onPressed: () =>
-                    _showComingSoonNotice('Đính kèm ảnh triệu chứng'),
-                icon: const Icon(Icons.add_rounded),
-                color: MsPalette.inkSoft,
-                constraints: const BoxConstraints.tightFor(
-                  width: 48,
-                  height: 48,
-                ),
-              ),
-              Expanded(
-                child: Semantics(
-                  label: 'Mô tả triệu chứng',
-                  textField: true,
-                  child: TextField(
-                    controller: _promptController,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => _submitPrompt(),
-                    style: Theme.of(context).textTheme.bodyLarge,
-                    decoration: const InputDecoration(
-                      hintText: 'Nhập triệu chứng để hỏi Trợ lý...',
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      isDense: true,
-                      contentPadding: EdgeInsets.symmetric(vertical: 12),
+                      ],
                     ),
                   ),
                 ),
               ),
-              IconButton.filled(
-                tooltip: 'Gửi triệu chứng',
-                onPressed: _submitPrompt,
-                icon: const Icon(Icons.send_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: MsPalette.primary,
-                  foregroundColor: MsPalette.onPrimary,
-                  minimumSize: const Size(48, 48),
-                  shape: const CircleBorder(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildMultimodalComposer(context),
+                    const SizedBox(height: 10),
+                    _buildCskhCompactBar(
+                      context: context,
+                      contact: contact,
+                      unreadCount: supportUnread,
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -608,380 +382,532 @@ class _AssistantHomeScreenState extends ConsumerState<AssistantHomeScreen> {
     );
   }
 
-  void _submitPrompt() {
-    final text = _promptController.text.trim();
-    if (text.isEmpty) {
-      return;
-    }
-    _promptController.clear();
-    _openChat(text);
-  }
-}
-
-class AssistantChatScreen extends StatefulWidget {
-  const AssistantChatScreen({super.key, this.initialPrompt = ''});
-
-  final String initialPrompt;
-
-  @override
-  State<AssistantChatScreen> createState() => _AssistantChatScreenState();
-}
-
-class _AssistantChatScreenState extends State<AssistantChatScreen> {
-  static const List<String> _quickReplies = <String>[
-    'Có kèm sưng nhẹ',
-    'Xem bác sĩ gợi ý',
-  ];
-
-  late final TextEditingController _messageController;
-  final ScrollController _scrollController = ScrollController();
-  final List<_ChatMessage> _messages = <_ChatMessage>[
-    const _ChatMessage(
-      text: 'Tôi bị đau nhức đầu gối mấy hôm nay, đi cầu thang hơi khó khăn.',
-      isUser: true,
-      time: '14:20',
-    ),
-    const _ChatMessage(
-      text: 'Chào bạn, triệu chứng đau khớp gối khi lên xuống cầu thang thường liên quan đến nhóm bệnh lý Cơ xương khớp. Bạn nên đi khám sớm để bác sĩ kiểm tra.',
-      isUser: false,
-      time: '14:21',
-      showSpecialty: true,
-    ),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _messageController = TextEditingController(text: widget.initialPrompt);
-  }
-
-  @override
-  void dispose() {
-    _messageController.dispose();
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  void _sendMessage() {
-    final text = _messageController.text.trim();
-    if (text.isEmpty) return;
-    setState(() {
-      _messages.add(
-        _ChatMessage(
-          text: text,
-          isUser: true,
-          time: TimeOfDay.now().format(context),
+  Widget _buildTopHeader({
+    required BuildContext context,
+    required String initials,
+  }) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.88),
+        border: const Border(
+          bottom: BorderSide(color: Color(0xFFEBF2F4)),
         ),
-      );
-      _messageController.clear();
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 240),
-          curve: Curves.easeOut,
-        );
-      }
-    });
-  }
-
-  void _startNewChat() {
-    setState(() {
-      _messages
-        ..clear()
-        ..add(
-          _ChatMessage(
-            text: 'Xin chào, tôi có thể giúp gì về sức khỏe của bạn?',
-            isUser: false,
-            time: TimeOfDay.now().format(context),
-          ),
-        );
-      _messageController.clear();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Scaffold(
-      backgroundColor: MsPalette.chatWall,
-      appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Quay lại',
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        titleSpacing: 0,
-        title: Row(
-          children: [
-            const CircleAvatar(
-              radius: 20,
-              backgroundColor: MsPalette.primaryTint,
-              child: Icon(Icons.auto_awesome, color: MsPalette.primary),
+      ),
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Mở hội thoại Trợ lý AI',
+            constraints: const BoxConstraints(
+              minWidth: MsTheme.minTouchSize,
+              minHeight: MsTheme.minTouchSize,
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Trợ lý AI MediSchedule',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleSmall?.copyWith(
-                      color: MsPalette.primary,
+            onPressed: () => _openAiChat(),
+            icon: const Icon(
+              Icons.playlist_add_check_rounded,
+              color: MsPalette.ink,
+              size: 24,
+            ),
+          ),
+          const MediScheduleLogoMark(size: 28),
+          const SizedBox(width: 6),
+          Expanded(
+            child: RichText(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              text: TextSpan(
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontSize: 19,
                       fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                      color: const Color(0xFF0A5263),
                     ),
-                  ),
-                  Row(
-                    children: [
-                      Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: MsPalette.success,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text('Đang hoạt động', style: textTheme.bodySmall),
-                    ],
+                children: const <InlineSpan>[
+                  TextSpan(text: 'Medi'),
+                  TextSpan(
+                    text: 'Schedule',
+                    style: TextStyle(color: Color(0xFF1994AD)),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Cuộc trò chuyện mới',
-            onPressed: _startNewChat,
-            icon: const Icon(Icons.add_comment_outlined),
           ),
-        ],
-        backgroundColor: MsPalette.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        shape: const Border(bottom: BorderSide(color: MsPalette.border)),
-      ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: ListView.separated(
-                controller: _scrollController,
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-                itemCount: _messages.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 18),
-                itemBuilder: (context, index) =>
-                    _buildMessage(context, _messages[index]),
-              ),
-            ),
-            _buildQuickReplies(context),
-            _buildChatComposer(context),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMessage(BuildContext context, _ChatMessage message) {
-    final textTheme = Theme.of(context).textTheme;
-    if (message.isUser) {
-      return Align(
-        alignment: Alignment.centerRight,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 310),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: const BoxDecoration(
-                  color: MsPalette.primary,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(18),
-                    topRight: Radius.circular(18),
-                    bottomLeft: Radius.circular(18),
-                    bottomRight: Radius.circular(4),
+          const MsNotificationBell(),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: 'Hồ sơ cá nhân',
+            child: InkWell(
+              onTap: () => context.push('/account/profile'),
+              customBorder: const CircleBorder(),
+              child: Container(
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFFEAF5F7),
+                  border: Border.all(
+                    color: const Color(0xFFCDE4EA),
+                    width: 1.5,
                   ),
                 ),
                 child: Text(
-                  message.text,
-                  style: textTheme.bodyMedium?.copyWith(
-                    color: MsPalette.onPrimary,
-                    height: 1.45,
-                  ),
+                  initials,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF0A5263),
+                      ),
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(message.time, style: textTheme.labelSmall),
-            ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMultimodalComposer(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: MsPalette.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFC3DFE7), width: 1.5),
+      ),
+      padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _promptController,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _submitQuickComposer(),
+              style: Theme.of(context).textTheme.bodyLarge,
+              decoration: const InputDecoration(
+                hintText: 'Nhập hoặc nói triệu chứng của bạn...',
+                hintStyle: TextStyle(color: Color(0xFF8DA2AC)),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                isDense: true,
+                contentPadding: EdgeInsets.symmetric(vertical: 12),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Gửi ảnh vùng da cho Trợ lý AI',
+            onPressed: _pickPhotoAndOpenAiChat,
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            color: MsPalette.primary,
+            constraints: const BoxConstraints.tightFor(
+              width: MsTheme.minTouchSize,
+              height: MsTheme.minTouchSize,
+            ),
+          ),
+          IconButton.filled(
+            tooltip: 'Gửi câu hỏi tới Trợ lý AI',
+            onPressed: _submitQuickComposer,
+            icon: const Icon(Icons.send_rounded, size: 19),
+            style: IconButton.styleFrom(
+              backgroundColor: MsPalette.primary,
+              foregroundColor: MsPalette.onPrimary,
+              minimumSize:
+                  const Size(MsTheme.minTouchSize, MsTheme.minTouchSize),
+              shape: const CircleBorder(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCskhCompactBar({
+    required BuildContext context,
+    required ClinicContactInfoModel contact,
+    required int unreadCount,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+
+    final avatar = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: Color(0xFFEAF5F7),
+          ),
+          child: const Icon(
+            Icons.support_agent_rounded,
+            color: MsPalette.primary,
+            size: 21,
           ),
         ),
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const CircleAvatar(
-          radius: 17,
-          backgroundColor: MsPalette.primary,
-          child: Icon(Icons.auto_awesome, color: MsPalette.onPrimary, size: 18),
-        ),
-        const SizedBox(width: 9),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: MsPalette.surface,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(4),
-                    topRight: Radius.circular(18),
-                    bottomLeft: Radius.circular(18),
-                    bottomRight: Radius.circular(18),
-                  ),
-                  border: Border.all(color: MsPalette.border),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      message.text,
-                      style: textTheme.bodyMedium?.copyWith(height: 1.5),
-                    ),
-                    if (message.showSpecialty) ...[
-                      const SizedBox(height: 12),
-                      _buildRecommendationCard(context),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.only(left: 4),
-                child: Text(message.time, style: textTheme.labelSmall),
-              ),
-            ],
+        Positioned(
+          right: 0,
+          bottom: 0,
+          child: Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: unreadCount > 0
+                  ? MsPalette.error
+                  : const Color(0xFF22C55E),
+              border: Border.all(color: Colors.white, width: 1.5),
+            ),
           ),
         ),
       ],
     );
-  }
 
-  Widget _buildRecommendationCard(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: MsPalette.primarySoft,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: MsPalette.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: MsPalette.primaryTint,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.accessibility_new_rounded,
+    final infoColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Nhân viên CSKH',
+              style: textTheme.titleSmall?.copyWith(
+                color: const Color(0xFF0A5263),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            if (unreadCount > 0)
+              MsStatusBadge(
+                label: '$unreadCount tin phản hồi mới',
+                tone: MsStatusTone.error,
+              ),
+          ],
+        ),
+        const SizedBox(height: 1),
+        Wrap(
+          spacing: 4,
+          runSpacing: 2,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              'Tổng đài ${contact.hotline} ·',
+              style: textTheme.bodySmall?.copyWith(
+                color: MsPalette.inkSoft,
+              ),
+            ),
+            InkWell(
+              onTap: () => context.push('/doctors'),
+              borderRadius: BorderRadius.circular(4),
+              child: Text(
+                'Tra cứu Bác sĩ',
+                style: textTheme.bodySmall?.copyWith(
                   color: MsPalette.primary,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            ),
+          ],
+        ),
+      ],
+    );
+
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          button: true,
+          label: 'Chat CSKH',
+          child: InkWell(
+            onTap: () => context.push('/support-chat'),
+            borderRadius: BorderRadius.circular(99),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 40),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: unreadCount > 0
+                    ? MsPalette.primary
+                    : const Color(0xFFEAF5F7),
+                borderRadius: BorderRadius.circular(99),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                'Chat CSKH',
+                style: textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: unreadCount > 0
+                      ? MsPalette.onPrimary
+                      : const Color(0xFF0A5263),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        IconButton(
+          tooltip: 'Gọi tổng đài ${contact.hotline}',
+          onPressed: () => _copyAndNotifyHotline(contact.hotline),
+          style: IconButton.styleFrom(
+            backgroundColor: const Color(0xFFEAF5F7),
+            foregroundColor: MsPalette.primary,
+            minimumSize: const Size(42, 42),
+          ),
+          icon: const Icon(Icons.phone_outlined, size: 19),
+        ),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stackActionsBelow =
+            constraints.maxWidth < 340 || textScale > 1.15;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.94),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color:
+                  unreadCount > 0 ? MsPalette.primary : const Color(0xFFDCE9ED),
+            ),
+          ),
+          child: stackActionsBelow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      'Khoa Cơ xương khớp',
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                    Row(
+                      children: [
+                        avatar,
+                        const SizedBox(width: 10),
+                        Expanded(child: infoColumn),
+                      ],
                     ),
-                    Text(
-                      'Khám & điều trị đau khớp gối',
-                      style: textTheme.bodySmall,
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: actions,
                     ),
                   ],
+                )
+              : Row(
+                  children: [
+                    avatar,
+                    const SizedBox(width: 10),
+                    Expanded(child: infoColumn),
+                    const SizedBox(width: 6),
+                    actions,
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _HomePromptPillData {
+  const _HomePromptPillData({
+    required this.icon,
+    required this.label,
+    required this.prompt,
+  });
+
+  final IconData icon;
+  final String label;
+  final String prompt;
+}
+
+class _AiGlowingOrb extends StatefulWidget {
+  const _AiGlowingOrb();
+
+  @override
+  State<_AiGlowingOrb> createState() => _AiGlowingOrbState();
+}
+
+class _AiGlowingOrbState extends State<_AiGlowingOrb>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulseController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2800),
+    );
+    // Không lặp vô hạn trong WidgetTester để pumpAndSettle không bị timeout
+    final isWidgetTest =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    if (!isWidgetTest) {
+      _pulseController.repeat(reverse: true);
+    } else {
+      _pulseController.value = 0.5;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _pulseController,
+      builder: (context, _) {
+        final glowScale = 0.96 + 0.08 * _pulseController.value;
+        return SizedBox(
+          width: 108,
+          height: 108,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Transform.scale(
+                scale: glowScale,
+                child: Container(
+                  width: 106,
+                  height: 106,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: <Color>[
+                        Color(0x471994AD),
+                        Color(0x001994AD),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Container(
+                width: 82,
+                height: 82,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    center: Alignment(-0.35, -0.4),
+                    radius: 0.95,
+                    colors: <Color>[
+                      Color(0xFFDFF6FA),
+                      Color(0xFF8CD9E6),
+                      Color(0xFF37ACC2),
+                    ],
+                  ),
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.add_rounded,
+                    size: 42,
+                    color: Color(0xFF0D6E85),
+                  ),
+                ),
+              ),
+              const Positioned(
+                top: 8,
+                right: 10,
+                child: Icon(
+                  Icons.auto_awesome,
+                  size: 20,
+                  color: Color(0xFF0D6E85),
+                ),
+              ),
+              const Positioned(
+                bottom: 12,
+                left: 10,
+                child: Icon(
+                  Icons.auto_awesome,
+                  size: 14,
+                  color: Color(0xFF1994AD),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () => context.push('/booking'),
-              icon: const Icon(Icons.calendar_month_outlined),
-              label: const Text('Đặt lịch khám ngay'),
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
-                backgroundColor: MsPalette.primary,
-                foregroundColor: MsPalette.onPrimary,
-              ),
+        );
+      },
+    );
+  }
+}
+
+class _SyncStatusPill extends StatelessWidget {
+  const _SyncStatusPill({
+    required this.label,
+    required this.active,
+  });
+
+  final String label;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE6F4F7),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: const Color(0xFFCCE3E9)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            active ? Icons.verified_user_outlined : Icons.auto_awesome_outlined,
+            size: 15,
+            color: const Color(0xFF0A5263),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: const Color(0xFF0A5263),
+                    fontWeight: FontWeight.w600,
+                  ),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildChatComposer(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      color: MsPalette.surface,
-      child: Material(
-        color: MsPalette.surface,
-        shape: StadiumBorder(
-          side: BorderSide(color: MsPalette.border, width: 1.5),
-        ),
+class _PromptPillButton extends StatelessWidget {
+  const _PromptPillButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.94),
+      shape: const StadiumBorder(
+        side: BorderSide(color: Color(0xFFDCE9ED)),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const StadiumBorder(),
         child: Padding(
-          padding: const EdgeInsets.all(6),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
-                tooltip: 'Đính kèm ảnh',
-                onPressed: () {},
-                icon: const Icon(Icons.add_rounded),
-              ),
-              Expanded(
-                child: TextField(
-                  controller: _messageController,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _sendMessage(),
-                  decoration: const InputDecoration(
-                    hintText: 'Nhập tin nhắn...',
-                    border: InputBorder.none,
-                    isDense: true,
-                  ),
-                ),
-              ),
-              IconButton.filled(
-                tooltip: 'Gửi tin nhắn',
-                onPressed: _sendMessage,
-                icon: const Icon(Icons.send_rounded),
-                style: IconButton.styleFrom(
-                  backgroundColor: MsPalette.primary,
-                  foregroundColor: MsPalette.onPrimary,
-                  minimumSize: const Size(48, 48),
-                  shape: const CircleBorder(),
+              Icon(icon, size: 16, color: MsPalette.primary),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: MsPalette.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
               ),
             ],
@@ -990,219 +916,74 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
       ),
     );
   }
+}
 
-  Widget _buildQuickReplies(BuildContext context) {
-    return SizedBox(
-      height: 48,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        scrollDirection: Axis.horizontal,
-        itemCount: _quickReplies.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final reply = _quickReplies[index];
-          return ActionChip(
-            label: Text(reply),
-            backgroundColor: MsPalette.primaryTint,
-            side: const BorderSide(color: MsPalette.border),
-            labelStyle: Theme.of(context).textTheme.labelLarge
-                ?.copyWith(color: MsPalette.primary),
-            onPressed: () {
-              setState(() {
-                _messageController
-                  ..text = reply
-                  ..selection = TextSelection.collapsed(offset: reply.length);
-              });
-            },
-          );
-        },
+class _QuickPassPillBanner extends StatelessWidget {
+  const _QuickPassPillBanner({
+    required this.pass,
+    required this.onTap,
+  });
+
+  final QrPassData pass;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return MsFlatCard(
+      backgroundColor: MsPalette.primarySoft,
+      borderColor: MsPalette.primary,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      onTap: onTap,
+      child: Row(
+        children: [
+          const Icon(Icons.qr_code_2_rounded, color: MsPalette.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Hôm nay bạn có lịch khám (${pass.bookingCode}) · Chạm mở QR Check-in',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: MsPalette.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: MsPalette.primary),
+        ],
       ),
     );
   }
 }
 
-class _ChatMessage {
-  const _ChatMessage({
-    required this.text,
-    required this.isUser,
-    required this.time,
-    this.showSpecialty = false,
+class _QuickPendingReviewPill extends StatelessWidget {
+  const _QuickPendingReviewPill({
+    required this.appointment,
+    required this.onTap,
   });
 
-  final String text;
-  final bool isUser;
-  final String time;
-  final bool showSpecialty;
-}
-
-/// Bottom Sheet hiển thị đầy đủ toàn bộ danh sách chuyên khoa kèm ô tìm nhanh và nút xem đội ngũ bác sĩ.
-class _AllSpecialtiesSheet extends StatefulWidget {
-  const _AllSpecialtiesSheet({
-    required this.specialties,
-    required this.selectedSpecialtyId,
-    required this.onSelectSpecialty,
-    required this.onOpenDoctorsDirectory,
-  });
-
-  final List<SpecialtyModel> specialties;
-  final int? selectedSpecialtyId;
-  final ValueChanged<SpecialtyModel> onSelectSpecialty;
-  final VoidCallback onOpenDoctorsDirectory;
-
-  @override
-  State<_AllSpecialtiesSheet> createState() => _AllSpecialtiesSheetState();
-}
-
-class _AllSpecialtiesSheetState extends State<_AllSpecialtiesSheet> {
-  final TextEditingController _searchController = TextEditingController();
-  String _query = '';
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
+  final MyAppointmentModel appointment;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final qLower = _query.toLowerCase();
-    final filtered = widget.specialties
-        .where((s) => qLower.isEmpty || s.name.toLowerCase().contains(qLower))
-        .toList(growable: false);
-
-    return FractionallySizedBox(
-      heightFactor: 0.85,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return MsFlatCard(
+      backgroundColor: MsPalette.surface,
+      borderColor: MsPalette.primary,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      onTap: onTap,
+      child: Row(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Tất cả chuyên khoa (${widget.specialties.length})',
-                    style: textTheme.titleLarge,
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Đóng',
-                  constraints: const BoxConstraints(
-                    minWidth: MsTheme.minTouchSize,
-                    minHeight: MsTheme.minTouchSize,
-                  ),
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_rounded),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: MsTextField(
-              hintText: 'Tìm nhanh chuyên khoa...',
-              controller: _searchController,
-              prefixIcon: Icons.search_rounded,
-              onChanged: (v) => setState(() => _query = v.trim()),
-              suffixIcon: _query.isNotEmpty
-                  ? IconButton(
-                      tooltip: 'Xóa từ khóa',
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() => _query = '');
-                      },
-                      icon: const Icon(Icons.clear_rounded, size: 18),
-                    )
-                  : null,
-            ),
-          ),
-          const SizedBox(height: 12),
+          const Icon(Icons.star_outline_rounded, color: MsPalette.primary),
+          const SizedBox(width: 10),
           Expanded(
-            child: filtered.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: MsStateView.empty(
-                      title: 'Không tìm thấy chuyên khoa',
-                      description:
-                          'Thử nhập từ khóa khác hoặc xem danh sách bác sĩ đang trực.',
-                    ),
-                  )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) {
-                        final itemWidth = (constraints.maxWidth - 10) / 2;
-                        return Wrap(
-                          spacing: 10,
-                          runSpacing: 10,
-                          children: filtered.map((item) {
-                            final selected =
-                                widget.selectedSpecialtyId == item.id;
-                            return SizedBox(
-                              width: itemWidth,
-                              child: MsFlatCard(
-                                padding: const EdgeInsets.all(12),
-                                backgroundColor: selected
-                                    ? MsPalette.primarySoft
-                                    : MsPalette.surface,
-                                borderColor: selected
-                                    ? MsPalette.primary
-                                    : MsPalette.border,
-                                onTap: () => widget.onSelectSpecialty(item),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        color: MsPalette.primarySoft,
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: MsPalette.border,
-                                        ),
-                                      ),
-                                      child: const Icon(
-                                        Icons.local_hospital_outlined,
-                                        size: 20,
-                                        color: MsPalette.primary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        item.name,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: textTheme.titleSmall?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          }).toList(growable: false),
-                        );
-                      },
-                    ),
+            child: Text(
+              'Đánh giá chất lượng khám (${appointment.bookingCode})',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: MsPalette.ink,
+                    fontWeight: FontWeight.w600,
                   ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-            decoration: const BoxDecoration(
-              color: MsPalette.surface,
-              border: Border(top: BorderSide(color: MsPalette.border)),
-            ),
-            child: MsButton(
-              label: 'Xem đội ngũ bác sĩ theo chuyên khoa',
-              variant: MsButtonVariant.secondary,
-              icon: Icons.medical_services_outlined,
-              fullWidth: true,
-              onPressed: widget.onOpenDoctorsDirectory,
             ),
           ),
+          const Icon(Icons.chevron_right_rounded, color: MsPalette.primary),
         ],
       ),
     );

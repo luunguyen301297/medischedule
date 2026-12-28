@@ -1,6 +1,6 @@
 # mobile (`medischedule_app`)
 
-Ứng dụng di động Flutter dành riêng cho **Khách & Bệnh nhân** của hệ thống **MediSchedule** (theo định hướng **AI-first** đồng bộ với `/me/assistant` trên Web, tái sử dụng `100%` Backend hiện tại ở cổng `:8085`).
+Ứng dụng di động Flutter dành riêng cho **Bệnh nhân** của hệ thống **MediSchedule** (theo định hướng **Login-First + AI-First Cá nhân hóa từ Hồ sơ + Trọng tâm Chăm sóc Khách hàng**, tái sử dụng `100%` Backend hiện tại ở cổng `:8085`).
 
 ---
 
@@ -80,8 +80,8 @@ Chọn 1 trong các cách chạy sau:
 
 | Tài khoản | SĐT | Mục đích kiểm thử |
 |---|---|---|
-| `benhnhan.qa@medischedule.local` | `0901234500` | Đủ dữ liệu Lô 2: lịch hẹn hôm nay (`CHECKED_IN`, `STT 5`, QR Check-in), lịch sắp tới đổi/hủy được, lịch đặt hộ người thân hết 2/2 lượt đổi, lịch sử `DONE`/`CANCELLED`, 3 thông báo chưa đọc & BHYT chờ xác nhận |
-| `benhnhan.moi@medischedule.local` | `0901234501` | Tài khoản mới chưa có hồ sơ (`GET /api/patient/profiles/me` trả `204`) |
+| `benhnhan.qa@medischedule.local` | `0901234500` | Đủ dữ liệu Lô 2 & Lô 3: bệnh án đã ký (`Viêm họng cấp`) + đơn thuốc đang uống để AI tự mở lời hỏi thăm, 1 hội thoại CSKH có tin hỏi thăm chưa đọc từ nhân viên, 1 lượt khám `DONE` chờ đánh giá sao, lịch hẹn hôm nay (`CHECKED_IN`, `STT 5`, QR Check-in), lịch sắp tới đổi/hủy được, 3 thông báo chưa đọc & BHYT chờ xác nhận |
+| `benhnhan.moi@medischedule.local` | `0901234501` | Tài khoản mới chưa có hồ sơ/bệnh án (`GET /api/patient/profiles/me` trả `204`, kiểm thử lời chào AI cho bệnh nhân mới) |
 
 ---
 
@@ -103,4 +103,5 @@ flutter test
 ## 6. Đã nghiệm thu
 
 - **Lô 1 (`mobile-patient-foundation`):** Design System `MsTheme`, 8 Shared Core Widgets, `UI Kit Showcase`, tầng `Dio` + `SecureTokenStorage` và khung 4 Tab AI-first kết nối `GET /api/public/specialties`.
-- **Lô 2 (`mobile-patient-booking-mvp`):** Đăng ký & Hồ sơ cá nhân, Tra cứu Chuyên khoa (lưới 2×2 kéo ngang + Xem tất cả) & Bác sĩ, Wizard Đặt lịch 3 bước (Khách / Bệnh nhân / Đặt hộ), Quản lý Lịch hẹn (lọc người thân, tự hủy, tự đổi tối đa 2 lần), Mã QR Phiếu hẹn (`qr`), Chuông Thông báo (chạm mở thẳng chi tiết lịch khám) và Nhắc đến giờ hẹn.
+- **Lô 2 (`mobile-patient-booking-mvp`):** Đăng ký & Hồ sơ cá nhân, Tra cứu Bác sĩ, Wizard Đặt lịch 3 bước (Cho bản thân / Đặt hộ người thân), Quản lý Lịch hẹn (lọc người thân, tự hủy, tự đổi tối đa 2 lần), Mã QR Phiếu hẹn (`qr`), Chuông Thông báo (chạm mở thẳng chi tiết lịch khám) và Nhắc đến giờ hẹn.
+- **Lô 3 (`mobile-ai-customer-care`):** Cổng bắt buộc đăng nhập (`Login-First`, bỏ chế độ Khách), Màn Home thuần AI-First & Chăm sóc khách hàng (bỏ Chuyên khoa khám & Mô tả triệu chứng tĩnh), Trợ lý AI chủ động hỏi thăm từ Hồ sơ & Đơn thuốc đang uống, Khung Chat AI thời gian thực qua `SSE` (ngữ cảnh bệnh án `usePatientContext`, gửi ảnh vùng da, chốt đặt lịch 1 chạm, cảnh báo `115`), Chat trực tuyến thời gian thực với Nhân viên CSKH qua `SSE` và Đánh giá chất lượng Bác sĩ & Dịch vụ sau lượt khám (`1–5 sao`, tự động mời kết nối CSKH khi `<= 3 sao`).

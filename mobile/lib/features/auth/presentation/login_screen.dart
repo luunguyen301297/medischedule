@@ -234,11 +234,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       _successResetTimer = Timer(const Duration(milliseconds: 900), () {
         if (!mounted) return;
         setState(() => _loginSucceededFlash = false);
-        if (context.canPop()) {
-          context.pop();
-        } else {
-          context.go('/assistant');
-        }
+        context.go('/assistant');
       });
     }
   }

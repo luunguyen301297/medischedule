@@ -10,10 +10,12 @@ import '../../../core/utils/clinic_date_utils.dart';
 import '../../../shared/widgets/ms_widgets.dart';
 import '../../assistant/models/specialty_model.dart';
 import '../../assistant/state/specialties_provider.dart';
-import '../../auth/state/auth_session_notifier.dart';
 import '../../booking/models/booking_models.dart';
 import '../../booking/state/booking_providers.dart';
 import '../../notifications/presentation/ms_notification_bell.dart';
+import '../../reviews/models/visit_review_model.dart';
+import '../../reviews/presentation/visit_review_sheet.dart';
+import '../../reviews/state/visit_reviews_providers.dart';
 import '../data/appointments_repository.dart';
 import '../models/appointment_models.dart';
 import '../state/appointments_providers.dart';
@@ -75,135 +77,37 @@ class _AppointmentsTabScreenState extends ConsumerState<AppointmentsTabScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final session = ref.watch(authSessionProvider);
     final todayPass = ref.watch(todayActivePassProvider);
-    final guestPass = ref.watch(recentGuestPassProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Lịch hẹn'),
         actions: [
-          if (session.isAuthenticated) ...[
-            TextButton.icon(
-              onPressed: () => context.push('/booking'),
-              icon: const Icon(Icons.add_rounded, size: 20),
-              label: const Text('Đặt lịch'),
-            ),
-            const MsNotificationBell(),
-            const SizedBox(width: 4),
-          ],
+          TextButton.icon(
+            onPressed: () => context.push('/booking'),
+            icon: const Icon(Icons.add_rounded, size: 20),
+            label: const Text('Đặt lịch'),
+          ),
+          const MsNotificationBell(),
+          const SizedBox(width: 4),
         ],
       ),
       body: SafeArea(
-        child: !session.isAuthenticated
-            ? _buildGuestView(context, guestPass)
-            : _buildPatientView(context, todayPass),
+        child: _buildPatientView(context, todayPass),
       ),
-    );
-  }
-
-  Widget _buildGuestView(BuildContext context, QrPassData? guestPass) {
-    final textTheme = Theme.of(context).textTheme;
-    return CustomScrollView(
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.all(16),
-          sliver: SliverList.list(
-            children: [
-              if (guestPass != null) ...[
-                MsFlatCard(
-                  backgroundColor: MsPalette.primarySoft,
-                  borderColor: MsPalette.primary,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const MsStatusBadge(
-                        label: 'Phiếu hẹn vừa đặt trên thiết bị này',
-                        tone: MsStatusTone.success,
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '${guestPass.bookingCode} · ${guestPass.patientName}',
-                        style: textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${ClinicDateUtils.formatFullDate(guestPass.visitDate)}'
-                        '${guestPass.workShiftName != null ? " · Buổi ${guestPass.workShiftName}" : ""}',
-                        style: textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 12),
-                      MsButton(
-                        label: 'Mở Mã QR Check-in',
-                        icon: Icons.qr_code_2_rounded,
-                        fullWidth: true,
-                        onPressed: () => showQrPassSheet(context, guestPass),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-              MsFlatCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: MsPalette.primarySoft,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: MsPalette.border),
-                      ),
-                      child: const Icon(
-                        Icons.event_available_outlined,
-                        color: MsPalette.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Đăng nhập để quản lý lịch hẹn',
-                      style: textTheme.titleLarge,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Xem danh sách lịch hẹn của bạn và người thân, theo dõi số thứ tự phòng khám, tự đổi lịch (tối đa 2 lần) hoặc hủy lịch trực tuyến.',
-                      style: textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 16),
-                    MsButton(
-                      label: 'Đăng nhập / Đăng ký tài khoản',
-                      icon: Icons.login_outlined,
-                      fullWidth: true,
-                      onPressed: () => context.push('/login'),
-                    ),
-                    const SizedBox(height: 10),
-                    MsButton(
-                      label: 'Đặt lịch nhanh không cần tài khoản',
-                      variant: MsButtonVariant.secondary,
-                      icon: Icons.calendar_today_outlined,
-                      fullWidth: true,
-                      onPressed: () => context.push('/booking'),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 
   Widget _buildPatientView(BuildContext context, QrPassData? todayPass) {
     final appointmentsAsync = ref.watch(myAppointmentsProvider);
+    final reviewsByAppt = ref.watch(visitReviewByAppointmentProvider);
 
     return RefreshIndicator(
       color: MsPalette.primary,
       backgroundColor: MsPalette.surface,
       onRefresh: () async {
         ref.invalidate(myAppointmentsProvider);
+        ref.invalidate(myVisitReviewsProvider);
         await ref.read(myAppointmentsProvider.future);
       },
       child: appointmentsAsync.when(
@@ -338,6 +242,7 @@ class _AppointmentsTabScreenState extends ConsumerState<AppointmentsTabScreen> {
                         context,
                         item,
                         response.cancelBeforeHours,
+                        reviewsByAppt[item.id],
                       );
                     },
                   ),
@@ -353,6 +258,7 @@ class _AppointmentsTabScreenState extends ConsumerState<AppointmentsTabScreen> {
     BuildContext context,
     MyAppointmentModel item,
     int cancelBeforeHours,
+    VisitReviewModel? existingReview,
   ) {
     final textTheme = Theme.of(context).textTheme;
     final reminderState = ref.watch(appointmentReminderProvider);
@@ -469,6 +375,28 @@ class _AppointmentsTabScreenState extends ConsumerState<AppointmentsTabScreen> {
                   : 'Đã sử dụng hết $kMaxReschedules/$kMaxReschedules lượt đổi lịch cho phép.',
               style: textTheme.bodySmall,
             ),
+          ],
+          if (item.status == 'DONE' && item.forSelf && item.patientId != null) ...[
+            const SizedBox(height: 12),
+            if (existingReview != null)
+              MsFlatCard(
+                backgroundColor: MsPalette.primarySoft,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Text(
+                  'Đã đánh giá: Bác sĩ ${existingReview.doctorScore}/5★ · Dịch vụ ${existingReview.serviceScore}/5★'
+                  '${existingReview.comment != null && existingReview.comment!.isNotEmpty ? " — \"${existingReview.comment}\"" : ""}',
+                  style: textTheme.bodySmall?.copyWith(color: MsPalette.ink),
+                ),
+              )
+            else if (isWithinReviewWindow(item.visitDate))
+              MsButton(
+                label: 'Đánh giá chất lượng khám',
+                variant: MsButtonVariant.secondary,
+                icon: Icons.star_outline_rounded,
+                fullWidth: true,
+                onPressed: () => showVisitReviewSheet(context, item),
+              ),
           ],
           if (item.isUpcoming) ...[
             const SizedBox(height: 14),

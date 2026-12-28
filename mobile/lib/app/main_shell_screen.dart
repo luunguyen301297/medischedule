@@ -31,11 +31,12 @@ class MainShellScreen extends StatelessWidget {
         child: NavigationBar(
           selectedIndex: navigationShell.currentIndex,
           onDestinationSelected: _onDestinationSelected,
+          indicatorColor: const Color(0xFFEAF5F7),
           destinations: const <NavigationDestination>[
             NavigationDestination(
               icon: Icon(Icons.auto_awesome_outlined),
               selectedIcon: Icon(Icons.auto_awesome),
-              label: 'Trợ lý y tế',
+              label: 'Trợ lý AI',
             ),
             NavigationDestination(
               icon: Icon(Icons.calendar_today_outlined),
@@ -43,9 +44,9 @@ class MainShellScreen extends StatelessWidget {
               label: 'Lịch hẹn',
             ),
             NavigationDestination(
-              icon: Icon(Icons.folder_shared_outlined),
-              selectedIcon: Icon(Icons.folder_shared),
-              label: 'Hồ sơ khám',
+              icon: Icon(Icons.folder_outlined),
+              selectedIcon: Icon(Icons.folder),
+              label: 'Hồ sơ',
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline),

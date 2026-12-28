@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:medischedule_app/app/app.dart';
 import 'package:medischedule_app/core/network/api_error.dart';
-import 'package:medischedule_app/core/storage/token_storage.dart';
 import 'package:medischedule_app/core/network/core_providers.dart';
+import 'package:medischedule_app/core/storage/token_storage.dart';
 import 'package:medischedule_app/core/utils/clinic_date_utils.dart';
 import 'package:medischedule_app/features/account/data/profile_repository.dart';
 import 'package:medischedule_app/features/account/models/patient_profile_model.dart';
@@ -13,7 +13,9 @@ import 'package:medischedule_app/features/appointments/data/appointments_reposit
 import 'package:medischedule_app/features/appointments/models/appointment_models.dart';
 import 'package:medischedule_app/features/appointments/presentation/appointments_tab_screen.dart';
 import 'package:medischedule_app/features/appointments/state/appointments_providers.dart';
+import 'package:medischedule_app/features/assistant/data/ai_care_repository.dart';
 import 'package:medischedule_app/features/assistant/data/catalog_repository.dart';
+import 'package:medischedule_app/features/assistant/models/ai_care_models.dart';
 import 'package:medischedule_app/features/assistant/models/specialty_model.dart';
 import 'package:medischedule_app/features/auth/data/auth_repository.dart';
 import 'package:medischedule_app/features/auth/models/auth_models.dart';
@@ -22,6 +24,10 @@ import 'package:medischedule_app/features/booking/models/booking_models.dart';
 import 'package:medischedule_app/features/booking/presentation/booking_wizard_screen.dart';
 import 'package:medischedule_app/features/notifications/data/notifications_repository.dart';
 import 'package:medischedule_app/features/notifications/models/notification_models.dart';
+import 'package:medischedule_app/features/reviews/data/visit_reviews_repository.dart';
+import 'package:medischedule_app/features/reviews/models/visit_review_model.dart';
+import 'package:medischedule_app/features/support/data/support_repository.dart';
+import 'package:medischedule_app/features/support/models/support_models.dart';
 import 'package:medischedule_app/shared/widgets/ms_widgets.dart';
 
 class _FakeCatalogRepo implements CatalogRepository {
@@ -31,6 +37,77 @@ class _FakeCatalogRepo implements CatalogRepository {
       SpecialtyModel(id: 1, name: 'Cơ xương khớp'),
       SpecialtyModel(id: 2, name: 'Nội tổng quát'),
     ];
+  }
+}
+
+class _FakeAiCareRepo implements AiCareRepository {
+  const _FakeAiCareRepo();
+
+  @override
+  Future<PatientCareSummaryModel> fetchPatientCareSummary() async =>
+      const PatientCareSummaryModel();
+
+  @override
+  Future<ClinicContactInfoModel> fetchClinicContact() async =>
+      ClinicContactInfoModel.fallback;
+
+  @override
+  Stream<AiStreamChunk> streamChat({
+    required List<AiHistoryMessage> messages,
+    required bool usePatientContext,
+    String? imageBase64,
+  }) =>
+      const Stream<AiStreamChunk>.empty();
+}
+
+class _FakeSupportRepo implements SupportRepository {
+  const _FakeSupportRepo();
+
+  @override
+  Future<SupportThreadModel> fetchThread({int? before}) async =>
+      const SupportThreadModel(
+        conversation: null,
+        messages: <SupportMessageModel>[],
+      );
+
+  @override
+  Future<SupportMessageModel> sendMessage(String body) async =>
+      SupportMessageModel(
+        id: 1,
+        sender: 'CUSTOMER',
+        body: body,
+        createdAt: '2026-12-27T08:00:00Z',
+      );
+
+  @override
+  Future<void> markRead() async {}
+
+  @override
+  Stream<SupportMessageModel> subscribeRealtimeMessages() =>
+      const Stream<SupportMessageModel>.empty();
+}
+
+class _FakeVisitReviewsRepo implements VisitReviewsRepository {
+  const _FakeVisitReviewsRepo();
+
+  @override
+  Future<List<VisitReviewModel>> fetchMyReviews() async =>
+      const <VisitReviewModel>[];
+
+  @override
+  Future<VisitReviewModel> createReview({
+    required int appointmentId,
+    required int serviceScore,
+    required int doctorScore,
+    String? comment,
+  }) async {
+    return VisitReviewModel(
+      appointmentId: appointmentId,
+      serviceScore: serviceScore,
+      doctorScore: doctorScore,
+      comment: comment,
+      createdAt: '2026-12-27T08:00:00Z',
+    );
   }
 }
 
@@ -110,7 +187,7 @@ class _FakeProfileRepo implements ProfileRepository {
       address: body.address,
       bhytNumber: body.bhytNumber,
       bhytValidTo: body.bhytValidTo,
-      bhytRate: null, // Chờ quầy xác nhận mức hưởng
+      bhytRate: null,
       allergyNote: body.allergyNote,
     );
     return stored!;
@@ -189,27 +266,8 @@ class _FakeBookingRepo implements BookingRepository {
     int? specialtyId,
     int? doctorUserId,
     String? symptoms,
-  }) async {
-    if (failNextBookingWith409) {
-      throw const MsApiError(
-        code: 'SHIFT_FULL',
-        statusCode: 409,
-        message: 'Buổi khám của bác sĩ đã kín lịch hẹn',
-      );
-    }
-    return BookingResultModel(
-      bookingCode: 'MS-261227-0001',
-      visitDate: date,
-      workShiftName: workShiftId == 1 ? 'Sáng' : 'Chiều',
-      workShiftStart: '07:00:00',
-      workShiftEnd: '11:30:00',
-      startAt: '${date}T08:30:00+07:00',
-      doctorName: doctorUserId != null ? 'TS.BS Trần Minh Hoàng' : null,
-      specialtyName: 'Cơ xương khớp',
-      patientName: fullName,
-      phone: phone,
-    );
-  }
+  }) =>
+      throw UnimplementedError();
 
   @override
   Future<BookingResultModel> createPatientBooking({
@@ -221,6 +279,13 @@ class _FakeBookingRepo implements BookingRepository {
     String? otherFullName,
     String? otherPhone,
   }) async {
+    if (failNextBookingWith409) {
+      throw const MsApiError(
+        code: 'SHIFT_FULL',
+        statusCode: 409,
+        message: 'Buổi khám của bác sĩ đã kín lịch hẹn',
+      );
+    }
     return BookingResultModel(
       bookingCode: 'MS-261227-0002',
       visitDate: date,
@@ -409,8 +474,7 @@ class _FakeNotificationsRepo implements NotificationsRepository {
   ];
 
   @override
-  Future<int> fetchUnreadCount() async =>
-      items.where((e) => !e.read).length;
+  Future<int> fetchUnreadCount() async => items.where((e) => !e.read).length;
 
   @override
   Future<List<NotificationItemModel>> fetchNotifications({
@@ -438,9 +502,9 @@ void _useViewport(WidgetTester tester, {Size size = const Size(390, 844)}) {
 }
 
 void main() {
-  group('Lô 2 — Booking MVP, Appointments, QR Pass, Profile & Notifications', () {
+  group('Lô 2 (trên nền Login-First) — Đăng ký, Đặt lịch, Lịch hẹn, QR Pass & Thông báo', () {
     testWidgets(
-      'AC-01, AC-02 & AC-03: Đăng ký báo lỗi trùng email giữ nguyên dữ liệu -> sửa lại đăng ký thành công & tạo Hồ sơ từ 204',
+      'Từ màn Đăng nhập mở Đăng ký: báo lỗi trùng email giữ nguyên dữ liệu -> sửa lại đăng ký thành công vào thẳng app & tạo Hồ sơ từ 204',
       (tester) async {
         _useViewport(tester);
         final authRepo = _FakeAuthRepo()..failDuplicateEmail = true;
@@ -458,6 +522,12 @@ void main() {
                   .overrideWithValue(_FakeAppointmentsRepo()),
               notificationsRepositoryProvider
                   .overrideWithValue(_FakeNotificationsRepo()),
+              aiCareRepositoryProvider
+                  .overrideWithValue(const _FakeAiCareRepo()),
+              supportRepositoryProvider
+                  .overrideWithValue(const _FakeSupportRepo()),
+              visitReviewsRepositoryProvider
+                  .overrideWithValue(const _FakeVisitReviewsRepo()),
             ],
             child: const MediScheduleApp(
               useGoogleFonts: false,
@@ -465,12 +535,13 @@ void main() {
             ),
           ),
         );
+        // Chờ animation màn Login mở hoàn tất
         await tester.pumpAndSettle();
 
-        // Sang Tab Tài khoản -> Tạo tài khoản Bệnh nhân mới
-        await tester.tap(find.text('Tài khoản'));
+        // Bấm "Đăng ký ngay" từ màn Login
+        await tester.ensureVisible(find.text('Đăng ký ngay'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Tạo tài khoản Bệnh nhân mới'));
+        await tester.tap(find.text('Đăng ký ngay'));
         await tester.pumpAndSettle();
 
         final fields = find.byType(TextField);
@@ -483,23 +554,24 @@ void main() {
         await tester.tap(find.text('Tạo tài khoản'));
         await tester.pumpAndSettle();
 
-        // AC-02: Lỗi 409 hiển thị đúng field error tiếng Việt và không xóa dữ liệu đã nhập
+        // Lỗi 409 hiển thị đúng field error tiếng Việt và không xóa dữ liệu đã nhập
         expect(find.text('Email đã được sử dụng'), findsOneWidget);
         expect(find.text('Lê Minh Tuấn'), findsOneWidget);
 
-        // Sửa email -> Đăng ký thành công (AC-01)
+        // Sửa email -> Đăng ký thành công -> tự vào khung chính
         authRepo.failDuplicateEmail = false;
         await tester.enterText(fields.at(1), 'tuan.le@example.com');
         await tester.tap(find.text('Tạo tài khoản'));
         await tester.pumpAndSettle();
-
-        expect(find.text('Tài khoản Bệnh nhân'), findsOneWidget);
-        expect(find.text('Lê Minh Tuấn'), findsOneWidget);
-        // Đợi SnackBar thông báo đăng ký tự ẩn để không che nút dưới đáy
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
 
-        // AC-03: Mở Hồ sơ bệnh nhân (xử lý 204 chưa có hồ sơ -> lưu kèm thẻ BHYT chờ xác nhận)
+        // Chuyển sang Tab Tài khoản -> Hồ sơ bệnh nhân của tôi
+        await tester.tap(find.text('Tài khoản'));
+        await tester.pumpAndSettle();
+        expect(find.text('Tài khoản Bệnh nhân'), findsOneWidget);
+        expect(find.text('Lê Minh Tuấn'), findsOneWidget);
+
         await tester.tap(find.text('Hồ sơ bệnh nhân của tôi'));
         await tester.pumpAndSettle();
         expect(
@@ -524,8 +596,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final bhytField =
-            find.widgetWithText(MsTextField, 'Mã số thẻ BHYT');
+        final bhytField = find.widgetWithText(MsTextField, 'Mã số thẻ BHYT');
         await tester.enterText(
           find.descendant(of: bhytField, matching: find.byType(TextField)),
           'DN4797912345678',
@@ -541,7 +612,6 @@ void main() {
         await tester.tap(saveBtn);
         await tester.pumpAndSettle();
 
-        // Cuộn ngược lên đầu trang để kiểm tra badge trạng thái BHYT chờ quầy xác nhận
         await tester.scrollUntilVisible(
           find.text('Thẻ BHYT chờ quầy xác nhận mức hưởng'),
           -220,
@@ -556,7 +626,7 @@ void main() {
     );
 
     testWidgets(
-      'AC-06, AC-07, AC-09, AC-14 & AC-16: Khách đặt lịch 3 bước, thấy phụ phí chỉ định, giữ form khi 409 và nhận Mã QR + Nhắc giờ hẹn khi thành công',
+      'Bệnh nhân tra cứu Bác sĩ, đặt lịch hộ người thân 3 bước, thấy phụ phí chỉ định, giữ form khi 409 và nhận Mã QR + Nhắc giờ hẹn khi thành công',
       (tester) async {
         _useViewport(tester);
         final bookingRepo = _FakeBookingRepo()..failNextBookingWith409 = true;
@@ -565,9 +635,22 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
-              tokenStorageProvider.overrideWithValue(InMemoryTokenStorage()),
+              tokenStorageProvider.overrideWithValue(
+                InMemoryTokenStorage('jwt-patient-101'),
+              ),
               catalogRepositoryProvider.overrideWithValue(_FakeCatalogRepo()),
+              authRepositoryProvider.overrideWithValue(_FakeAuthRepo()),
               bookingRepositoryProvider.overrideWithValue(bookingRepo),
+              appointmentsRepositoryProvider
+                  .overrideWithValue(_FakeAppointmentsRepo()),
+              notificationsRepositoryProvider
+                  .overrideWithValue(_FakeNotificationsRepo()),
+              aiCareRepositoryProvider
+                  .overrideWithValue(const _FakeAiCareRepo()),
+              supportRepositoryProvider
+                  .overrideWithValue(const _FakeSupportRepo()),
+              visitReviewsRepositoryProvider
+                  .overrideWithValue(const _FakeVisitReviewsRepo()),
             ],
             child: Consumer(
               builder: (context, ref, _) {
@@ -582,31 +665,29 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Từ Tab 1 AI-first bấm "Xem tất cả" -> mở bảng đầy đủ chuyên khoa -> mở Danh mục Bác sĩ & Yêu cầu đặt đích danh (AC-04, AC-05)
-        await tester.tap(find.text('Xem tất cả'));
+        // Chạm "Tra cứu Bác sĩ" ở thanh CSKH dưới màn Home mới
+        final findDoctorsBtn = find.text('Tra cứu Bác sĩ');
+        await tester.ensureVisible(findDoctorsBtn);
         await tester.pumpAndSettle();
-        expect(find.text('Tất cả chuyên khoa (2)'), findsOneWidget);
-        await tester.tap(find.text('Xem đội ngũ bác sĩ theo chuyên khoa'));
+        await tester.tap(findDoctorsBtn);
         await tester.pumpAndSettle();
+
         expect(find.text('TS.BS Trần Minh Hoàng'), findsOneWidget);
         expect(find.text('Nhận đặt chỉ định'), findsOneWidget);
+
+        // Yêu cầu đặt đích danh cho Bệnh nhân đã đăng nhập
         await tester.tap(find.text('Yêu cầu đặt đích danh'));
         await tester.pumpAndSettle();
-        final reqFields = find.descendant(
-          of: find.byType(BottomSheet),
-          matching: find.byType(TextField),
-        );
-        await tester.enterText(reqFields.at(0), 'Phạm Quốc Bảo');
-        await tester.enterText(reqFields.at(1), '0933445566');
         final sendReqBtn = find.text('Gửi yêu cầu xếp lịch');
         await tester.ensureVisible(sendReqBtn);
         await tester.tap(sendReqBtn);
         await tester.pumpAndSettle();
         expect(
-          find.textContaining('Đã gửi yêu cầu đặt lịch với TS.BS Trần Minh Hoàng'),
+          find.textContaining(
+            'Đã gửi yêu cầu đặt lịch với TS.BS Trần Minh Hoàng',
+          ),
           findsOneWidget,
         );
-        // Đợi SnackBar thông báo gửi yêu cầu tự ẩn trước khi thao tác thanh đáy Wizard
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
 
@@ -623,65 +704,70 @@ void main() {
             )
             .first;
 
-        // Bước 1: Bác sĩ 501 đã được chọn sẵn từ thẻ Bác sĩ -> cuộn xuống thấy phụ phí chỉ định 150.000 đ (AC-06)
+        // Bước 1: Bác sĩ 501 đã được chọn sẵn -> thấy phụ phí chỉ định 150.000 đ
         await tester.scrollUntilVisible(
           find.textContaining('150.000 đ'),
           160,
           scrollable: wizardScroll,
         );
         await tester.pumpAndSettle();
-        expect(
-          find.textContaining('150.000 đ'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('150.000 đ'), findsOneWidget);
 
         await tester.tap(find.text('Tiếp tục'));
         await tester.pumpAndSettle();
 
-        // Bước 2: Khách nhập Họ tên + SĐT + chọn chip triệu chứng
+        // Bước 2: Bệnh nhân chọn Đặt hộ người thân + nhập Họ tên + SĐT + chọn chip triệu chứng
+        await tester.tap(find.text('Đặt hộ người thân'));
+        await tester.pumpAndSettle();
         final step2Fields = find.byType(TextField);
         await tester.enterText(step2Fields.at(0), 'Phạm Quốc Bảo');
         await tester.enterText(step2Fields.at(1), '0933445566');
-        await tester.tap(find.text('Đau nhức xương khớp'));
+        final symptomChip = find.text('Đau nhức xương khớp');
+        await tester.scrollUntilVisible(
+          symptomChip,
+          140,
+          scrollable: wizardScroll,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(symptomChip);
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Tiếp tục'));
         await tester.pumpAndSettle();
 
-        // Bước 3: Thử gửi gặp 409 SHIFT_FULL -> giữ nguyên dữ liệu (AC-09)
-        expect(find.text('Phạm Quốc Bảo'), findsOneWidget);
+        // Bước 3: Thử gửi gặp 409 SHIFT_FULL -> giữ nguyên dữ liệu
+        expect(find.textContaining('Phạm Quốc Bảo'), findsOneWidget);
         await tester.tap(find.text('Xác nhận đặt lịch'));
         await tester.pumpAndSettle();
         expect(
           find.text('Buổi khám của bác sĩ đã kín lịch hẹn'),
           findsOneWidget,
         );
-        expect(find.text('Phạm Quốc Bảo'), findsOneWidget);
+        expect(find.textContaining('Phạm Quốc Bảo'), findsOneWidget);
 
-        // Có chỗ trống lại -> gửi thành công -> hiện Mã QR Phiếu hẹn & lập lịch nhắc 24h/2h (AC-07, AC-14, AC-16)
+        // Có chỗ trống lại -> gửi thành công -> hiện Mã QR Phiếu hẹn & lập lịch nhắc 24h/2h
         bookingRepo.failNextBookingWith409 = false;
         await tester.tap(find.text('Xác nhận đặt lịch'));
         await tester.pumpAndSettle();
 
         expect(find.text('Đã giữ lịch khám thành công'), findsOneWidget);
-        expect(find.text('MS-261227-0001'), findsOneWidget);
+        expect(find.text('MS-261227-0002'), findsOneWidget);
         expect(find.byType(MsQrCodeView), findsOneWidget);
         expect(
           capturedContainer
               .read(appointmentReminderProvider)
-              .hasReminderFor('MS-261227-0001'),
+              .hasReminderFor('MS-261227-0002'),
           isTrue,
         );
       },
     );
 
     testWidgets(
-      'AC-10..AC-13, AC-15..AC-17: Bệnh nhân thấy Chuông TB, Thẻ ngày khám, Đổi lịch khóa nút khi bác sĩ cũ không trực, Hủy lịch xóa nhắc & textScaler 1.3 không overflow',
+      'Bệnh nhân thấy Chuông TB, chạm TB mở chi tiết lịch khám, Đổi lịch khóa nút khi bác sĩ cũ không trực, Hủy lịch & textScaler 1.3 không overflow',
       (tester) async {
         _useViewport(tester, size: const Size(360, 800));
         final bookingRepo = _FakeBookingRepo()
           ..doctorsResolver = (date, shiftId, specialtyId) {
-            // Ở buổi Chiều (shiftId == 2), bác sĩ 501 không trực -> phải cảnh báo và khóa nút đổi lịch (AC-12)
             if (shiftId == 2) return const <BookingDoctorModel>[];
             return const <BookingDoctorModel>[
               BookingDoctorModel(
@@ -713,6 +799,12 @@ void main() {
                     .overrideWithValue(appointmentsRepo),
                 notificationsRepositoryProvider
                     .overrideWithValue(notificationsRepo),
+                aiCareRepositoryProvider
+                    .overrideWithValue(const _FakeAiCareRepo()),
+                supportRepositoryProvider
+                    .overrideWithValue(const _FakeSupportRepo()),
+                visitReviewsRepositoryProvider
+                    .overrideWithValue(const _FakeVisitReviewsRepo()),
               ],
               child: const MediScheduleApp(
                 useGoogleFonts: false,
@@ -724,7 +816,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        // AC-15: Chuông thông báo hiện số 2 chưa đọc -> chạm vào thông báo mở chi tiết lịch khám (QrPassSheet), rồi bấm Đọc tất cả
         expect(find.byTooltip('Thông báo'), findsOneWidget);
         expect(find.text('2'), findsOneWidget);
         await tester.tap(find.byTooltip('Thông báo'));
@@ -743,7 +834,6 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        // AC-16 & AC-10: Mở Tab Lịch hẹn -> Thấy thẻ Hôm nay bạn có lịch khám + STT 5
         await tester.tap(find.text('Lịch hẹn'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -759,7 +849,6 @@ void main() {
             )
             .first;
 
-        // AC-12: Bấm Đổi lịch -> chọn buổi Chiều (bác sĩ 501 không trực) -> hiện cảnh báo và khóa nút Xác nhận đổi lịch
         final rescheduleBtn = find.text('Đổi lịch (còn 2/2)');
         await tester.scrollUntilVisible(
           rescheduleBtn,
@@ -810,7 +899,6 @@ void main() {
           isNull,
         );
 
-        // Bệnh nhân chủ động chọn "Phòng khám sắp xếp" -> mở khóa nút và đổi lịch thành công
         final clinicArrangeChip = find.text('Phòng khám sắp xếp');
         await tester.scrollUntilVisible(
           clinicArrangeChip,
@@ -827,11 +915,9 @@ void main() {
         await tester.tap(confirmBtnFinder);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        // Đợi SnackBar thông báo đổi lịch tự ẩn trước khi mở hộp hủy lịch
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
 
-        // AC-11: Đưa trang Lịch hẹn về đầu để nút Hủy lịch nằm trọn trong vùng hiển thị, sau đó tự hủy lịch
         await tester.drag(appointmentsScroll, const Offset(0, 300));
         await tester.pumpAndSettle();
         final cancelBtn = find.widgetWithText(MsButton, 'Hủy lịch').first;
