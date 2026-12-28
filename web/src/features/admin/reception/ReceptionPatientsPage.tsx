@@ -117,13 +117,12 @@ export default function ReceptionPatientsPage() {
     {
       title: 'Mã BN',
       dataIndex: 'patientCode',
-      width: 120,
+      width: 96,
       render: (code: string) => <Tag>{code}</Tag>,
     },
     {
       title: 'Bệnh nhân',
       key: 'patient',
-      width: 240,
       render: (_, p) => (
         <div>
           <b>{p.fullName}</b>
@@ -139,45 +138,46 @@ export default function ReceptionPatientsPage() {
       ),
     },
     {
-      title: 'Số điện thoại',
-      dataIndex: 'phone',
-      width: 135,
-    },
-    {
-      title: 'CCCD',
-      dataIndex: 'nationalId',
+      title: 'SĐT & CCCD',
+      key: 'contact',
       width: 145,
-      render: (v: string | null) => v || '—',
+      render: (_, p) => (
+        <div>
+          <div>{p.phone}</div>
+          <div className="appt-sub">{p.nationalId ? `CCCD: ${p.nationalId}` : 'CCCD: —'}</div>
+        </div>
+      ),
     },
     {
-      title: 'BHYT',
+      title: 'BHYT & Dị ứng',
       key: 'bhyt',
-      width: 200,
-      render: (_, p) =>
-        p.bhytNumber ? (
-          <div>
-            <div>{p.bhytNumber}{p.bhytRate != null ? ` (${p.bhytRate}%)` : ''}</div>
-            {p.bhytValidTo && <div className="appt-sub">Hạn {dayjs(p.bhytValidTo).format('DD/MM/YYYY')}</div>}
-          </div>
-        ) : (
-          '—'
-        ),
-    },
-    {
-      title: 'Dị ứng',
-      dataIndex: 'allergyNote',
-      width: 160,
-      render: (note: string | null) => (note ? <Tag color="error">{note}</Tag> : '—'),
+      render: (_, p) => (
+        <div>
+          {p.bhytNumber ? (
+            <div>
+              <div>{p.bhytNumber}{p.bhytRate != null ? ` (${p.bhytRate}%)` : ''}</div>
+              {p.bhytValidTo && <div className="appt-sub">Hạn {dayjs(p.bhytValidTo).format('DD/MM/YYYY')}</div>}
+            </div>
+          ) : (
+            <span className="appt-sub">Không BHYT</span>
+          )}
+          {p.allergyNote && (
+            <div style={{ marginTop: 4 }}>
+              <Tag color="error" className="rcp-allergy-tag">Dị ứng: {p.allergyNote}</Tag>
+            </div>
+          )}
+        </div>
+      ),
     },
     {
       title: 'Tài khoản',
       key: 'account',
-      width: 155,
+      width: 150,
       render: (_, p) =>
         p.ownerUserId ? (
           <div>
             <Tag color="success">Đã có TK</Tag>
-            {p.accountEmail && <div className="appt-sub">{p.accountEmail}</div>}
+            {p.accountEmail && <div className="appt-sub" style={{ wordBreak: 'break-word' }}>{p.accountEmail}</div>}
           </div>
         ) : p.phoneUsedByOtherAccount ? (
           <Tooltip title="Số điện thoại này đang dùng cho một tài khoản khác (người thân). Cập nhật sang SĐT riêng nếu khách cần tạo tài khoản độc lập.">
@@ -190,7 +190,7 @@ export default function ReceptionPatientsPage() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 330,
+      width: 204,
       render: (_, p) => (
         <div className="rcp-actions rcp-actions-wide">
           <Button
@@ -363,7 +363,6 @@ export default function ReceptionPatientsPage() {
           columns={columns}
           dataSource={patientsQuery.data?.content ?? []}
           loading={patientsQuery.isFetching}
-          scroll={{ x: 'max-content' }}
           pagination={{
             current: page + 1,
             pageSize: 20,
@@ -448,7 +447,6 @@ export default function ReceptionPatientsPage() {
           columns={historyColumns}
           dataSource={historyQuery.data?.content ?? []}
           loading={historyQuery.isFetching}
-          scroll={{ x: 'max-content' }}
           pagination={{
             current: historyPage + 1,
             pageSize: 10,

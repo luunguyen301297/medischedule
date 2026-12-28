@@ -338,8 +338,12 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
                 patient = () -> patients.findOrCreateSelf(userId, me.fullName(), phone);
             }
         }
+        Appointment.Channel resolvedChannel = req.channel() == Appointment.Channel.APP
+                || req.channel() == Appointment.Channel.AI
+                ? req.channel()
+                : Appointment.Channel.WEB;
         Long id = place(new Draft(req.date(), req.workShiftId(), req.specialtyId(), req.doctorUserId(), req.startTime(), phone,
-                Appointment.Channel.WEB, null, req.symptoms(), userId), patient, patientName);
+                resolvedChannel, null, req.symptoms(), userId), patient, patientName);
         return webRow(id);
     }
 
@@ -437,7 +441,10 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         a.setBookedByUserId(d.bookedByUserId());
         a.setSymptoms(d.symptoms() == null || d.symptoms().isBlank() ? null : d.symptoms().trim());
         a = saveFlushCatchingSlotTaken(a);
-        if (d.channel() == Appointment.Channel.GUEST || d.channel() == Appointment.Channel.WEB) {
+        if (d.channel() == Appointment.Channel.GUEST
+                || d.channel() == Appointment.Channel.WEB
+                || d.channel() == Appointment.Channel.APP
+                || d.channel() == Appointment.Channel.AI) {
             AppointmentRow created = row(a.getId());
             String patientLabel = created.patientName() != null ? created.patientName() : d.phone();
             String shiftLabel = created.workShiftName() != null ? created.workShiftName() : "";
@@ -593,6 +600,12 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
                 "BN %s đã check-in · STT #%s (mã %s)."
                         .formatted(saved.patientName(), nextQueue, saved.bookingCode()),
                 "/doctor", null);
+        notifyAppointmentRecipients(a, saved, Notification.Type.PATIENT_CHECKED_IN, () -> {
+            String doctorPart = saved.doctorName() != null ? " · BS " + saved.doctorName() : "";
+            String roomPart = saved.roomName() != null ? " (Phòng " + saved.roomName() + ")" : "";
+            return "Lịch %s đã được check-in · STT #%s%s%s."
+                    .formatted(saved.bookingCode(), nextQueue, doctorPart, roomPart);
+        }, null);
         return saved;
     }
 

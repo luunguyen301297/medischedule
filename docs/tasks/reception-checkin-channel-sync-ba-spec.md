@@ -50,3 +50,15 @@ Xử lý 3 vấn đề thực tế khi vận hành đồng thời Mobile App b�
 - **GĐ-01:** Vì hệ thống đã có sẵn `Appointment.Channel.APP` và `Notification.Type.PATIENT_CHECKED_IN` trong enum, ta tái sử dụng trực tiếp hai giá trị này thay vì thêm enum mới hay sửa schema DB — áp dụng cho **AC-01, AC-04**. Nếu cần phân biệt thêm kênh đặt qua AI trên App (`APP` vs `AI`), có thể bổ sung sau.
 - **GĐ-02:** Cơ chế tự động cập nhật trên Mobile App sử dụng polling nhẹ định kỳ mỗi 10–15 giây khi App ở foreground (kết hợp refresh khi chuyển vào tab Lịch hẹn / mở chuông thông báo) để tránh phải mở thêm luồng SSE riêng cho lịch hẹn bệnh nhân — áp dụng cho **AC-03**. Nếu muốn realtime tức thì dưới 1 giây ở giai đoạn sau, có thể nâng cấp sang SSE/FCM Push.
 - **GĐ-03:** Trên trang Hồ sơ bệnh nhân (`ReceptionPatientsPage`), để vừa khung ngang `1280px` mà không mất thông tin, các thông tin liên quan như SĐT & CCCD (hoặc BHYT & Dị ứng) có thể hiển thị gộp 2 dòng trong cùng cột và nút thao tác cho phép wrap gọn 2 hàng khi cần — áp dụng cho **AC-07**.
+
+## 6. Kết quả QA (Pass/Fail)
+
+| Hạng mục kiểm thử | Kết quả | Chi tiết xác minh |
+|---|---|---|
+| Backend Unit Test (`AppointmentServiceTest`, `PatientAppointmentServiceTest`) | **PASS** | `Tests run: 41, Failures: 0, Errors: 0, Skipped: 0` |
+| Web TypeScript (`npm run typecheck`) | **PASS** | `tsc --noEmit` exit code `0` (0 lỗi) |
+| Mobile Analyze & Widget/Unit Test (`flutter analyze` + `flutter test`) | **PASS** | `No issues found!`, `14/14 All tests passed!` |
+| Phân quyền API (`401` / `403`) | **PASS** | Không token `/api/reception/appointments` -> `401`; Bệnh nhân gọi `check-in` -> `403` |
+| Kênh đặt lịch `APP` vs `WEB` (`AC-04`, `AC-05`) | **PASS** | Đặt với `channel: "APP"` -> `channel = APP`; mặc định -> `channel = WEB` |
+| Check-in phát thông báo & cập nhật trạng thái (`AC-01`, `AC-03`) | **PASS** | `check-in` -> `status = CHECKED_IN`, `STT = 1`, `unread-count` tăng `0 -> 1`, tìm thấy `PATIENT_CHECKED_IN` khớp `payload.appointmentId` & `bookingCode`; đã dọn sạch dữ liệu test trong DB |
+| Giao diện Chrome Web Lễ tân (`:5175`) & Mobile (`:5176`) (`AC-06`, `AC-07`) | **PASS** | Đã bỏ `scroll={{ x: 'max-content' }}`, gộp cột `SĐT & CCCD` và `BHYT & Dị ứng` trên Hồ sơ bệnh nhân, co gọn cột & nút trên Tiếp đón hôm nay; đã mở cả `:5175/admin/reception` và `:5176` trên Chrome |

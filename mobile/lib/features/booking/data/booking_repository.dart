@@ -152,6 +152,7 @@ class DioBookingRepository implements BookingRepository {
         'workShiftId': workShiftId,
         'specialtyId': ?specialtyId,
         'doctorUserId': ?doctorUserId,
+        'channel': 'APP',
         if (cleanSymptoms != null && cleanSymptoms.isNotEmpty)
           'symptoms': cleanSymptoms,
         if (cleanOtherName != null && cleanOtherName.isNotEmpty)
