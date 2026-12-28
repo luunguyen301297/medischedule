@@ -42,6 +42,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   google_fonts: ^9.0.0
   qr: ^4.0.1
+  web: ^1.1.2
 
 dev_dependencies:
   flutter_test:

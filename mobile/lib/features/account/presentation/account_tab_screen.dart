@@ -6,10 +6,12 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/ms_palette.dart';
 import '../../../shared/widgets/ms_widgets.dart';
 import '../../appointments/state/appointments_providers.dart';
-import '../../auth/presentation/medi_schedule_logo.dart';
+import '../../assistant/models/ai_care_models.dart';
+import '../../assistant/state/ai_care_providers.dart';
 import '../../auth/state/auth_session_notifier.dart';
+import '../../support/state/support_providers.dart';
 
-/// Tab 4: Tài khoản Bệnh nhân, Hồ sơ cá nhân & Cài đặt nhắc giờ hẹn (`AC-01`, `AC-03`, `AC-16`).
+/// Tab 4: Tài khoản Bệnh nhân, Hồ sơ cá nhân, Cài đặt nhắc hẹn & Hỗ trợ CSKH (`AC-02`, `AC-14`).
 class AccountTabScreen extends ConsumerWidget {
   const AccountTabScreen({
     super.key,
@@ -22,7 +24,10 @@ class AccountTabScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final session = ref.watch(authSessionProvider);
     final reminderState = ref.watch(appointmentReminderProvider);
+    final contact = ref.watch(clinicContactProvider).asData?.value ??
+        ClinicContactInfoModel.fallback;
     final textTheme = Theme.of(context).textTheme;
+    final user = session.user;
 
     return Scaffold(
       appBar: AppBar(
@@ -35,7 +40,7 @@ class AccountTabScreen extends ConsumerWidget {
               padding: const EdgeInsets.all(16),
               sliver: SliverList.list(
                 children: [
-                  if (session.isAuthenticated) ...[
+                  if (user != null)
                     MsFlatCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -46,19 +51,18 @@ class AccountTabScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            session.user!.fullName,
+                            user.fullName,
                             style: textTheme.headlineSmall,
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            session.user!.email,
+                            user.email,
                             style: textTheme.bodyMedium,
                           ),
-                          if (session.user!.phone != null &&
-                              session.user!.phone!.isNotEmpty) ...[
+                          if (user.phone != null && user.phone!.isNotEmpty) ...[
                             const SizedBox(height: 2),
                             Text(
-                              'SĐT: ${session.user!.phone}',
+                              'SĐT: ${user.phone}',
                               style: textTheme.bodyMedium,
                             ),
                           ],
@@ -80,6 +84,12 @@ class AccountTabScreen extends ConsumerWidget {
                                   .read(appointmentReminderProvider.notifier)
                                   .clearAll();
                               await ref
+                                  .read(aiChatProvider.notifier)
+                                  .resetConversation();
+                              await ref
+                                  .read(supportChatProvider.notifier)
+                                  .disconnectStream();
+                              await ref
                                   .read(authSessionProvider.notifier)
                                   .signOut();
                             },
@@ -87,44 +97,37 @@ class AccountTabScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                  ] else ...[
-                    MsFlatCard(
-                      backgroundColor: MsPalette.primarySoft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          const MediScheduleLogoMark(size: 56),
-                          const SizedBox(height: 12),
-                          Text(
-                            'Chào mừng đến với MediSchedule',
-                            textAlign: TextAlign.center,
-                            style: textTheme.titleLarge,
+                  const SizedBox(height: 20),
+                  const MsSectionHeader(
+                    title: 'Chăm sóc khách hàng & Liên hệ',
+                    subtitle: 'Luôn sẵn sàng hỗ trợ thắc mắc của bạn',
+                  ),
+                  const SizedBox(height: 10),
+                  MsFlatCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Tổng đài: ${contact.hotline}',
+                          style: textTheme.titleMedium?.copyWith(
+                            color: MsPalette.primary,
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Đăng nhập hoặc tạo tài khoản Bệnh nhân để đặt lịch nhanh, theo dõi số thứ tự phòng khám và lưu hồ sơ sức khỏe.',
-                            textAlign: TextAlign.center,
-                            style: textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 16),
-                          MsButton(
-                            label: 'Đăng nhập',
-                            icon: Icons.login_outlined,
-                            fullWidth: true,
-                            onPressed: () => context.push('/login'),
-                          ),
-                          const SizedBox(height: 10),
-                          MsButton(
-                            label: 'Tạo tài khoản Bệnh nhân mới',
-                            variant: MsButtonVariant.secondary,
-                            icon: Icons.person_add_alt_1_outlined,
-                            fullWidth: true,
-                            onPressed: () => context.push('/register'),
-                          ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(contact.workingHours, style: textTheme.bodyMedium),
+                        const SizedBox(height: 2),
+                        Text(contact.address, style: textTheme.bodySmall),
+                        const SizedBox(height: 12),
+                        MsButton(
+                          label: 'Chat trực tuyến với Nhân viên CSKH',
+                          variant: MsButtonVariant.secondary,
+                          icon: Icons.support_agent_rounded,
+                          fullWidth: true,
+                          onPressed: () => context.push('/support-chat'),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                   const SizedBox(height: 20),
                   const MsSectionHeader(
                     title: 'Thông báo & Nhắc lịch trên thiết bị',

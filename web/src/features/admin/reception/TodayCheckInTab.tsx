@@ -153,18 +153,18 @@ export default function TodayCheckInTab() {
     {
       title: 'STT',
       key: 'stt',
-      width: 72,
+      width: 64,
       align: 'center',
       render: (_, a) => (a.queueNumber ? <span className="rcp-stt">#{a.queueNumber}</span> : <span className="appt-sub">—</span>),
     },
     {
       title: 'Giờ / Buổi',
       key: 'time',
-      width: 155,
+      width: 124,
       render: (_, a) => {
         const late = getLateInfo(a, now)
         return (
-          <div className="booking-nowrap">
+          <div>
             <b className={late ? 'rcp-time-late' : undefined}>{timeText(a)}</b>
             {late && (
               <div>
@@ -181,7 +181,7 @@ export default function TodayCheckInTab() {
     {
       title: 'Mã lịch',
       dataIndex: 'bookingCode',
-      width: 105,
+      width: 92,
       render: (v: string) => <span className="booking-code">{v}</span>,
     },
     {
@@ -219,13 +219,13 @@ export default function TodayCheckInTab() {
     {
       title: 'Kênh',
       key: 'channel',
-      width: 120,
+      width: 102,
       render: (_, a) => CHANNEL_LABEL[a.channel],
     },
     {
       title: 'Trạng thái',
       key: 'status',
-      width: 155,
+      width: 128,
       render: (_, a) => {
         const badge = appointmentStatusBadge(a)
         return (
@@ -239,7 +239,7 @@ export default function TodayCheckInTab() {
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 244,
+      width: 196,
       render: (_, a) => {
         const late = getLateInfo(a, now)
         return (
@@ -408,7 +408,6 @@ export default function TodayCheckInTab() {
         columns={columns}
         dataSource={displayedRows}
         loading={list.isFetching}
-        scroll={{ x: 'max-content' }}
         pagination={
           lateOnly
             ? {

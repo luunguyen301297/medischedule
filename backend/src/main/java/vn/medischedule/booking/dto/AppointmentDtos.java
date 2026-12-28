@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import vn.medischedule.booking.domain.Appointment;
 import vn.medischedule.patient.dto.PatientDtos.ReceptionPatientRequest;
 
 import java.math.BigDecimal;
@@ -160,11 +161,18 @@ public final class AppointmentDtos {
             @Size(max = 500, message = "Mô tả triệu chứng tối đa 500 ký tự") String symptoms,
             @Valid BookingFor other,
             /* Như GuestBookingRequest.startTime */
-            LocalTime startTime) {
+            LocalTime startTime,
+            /* Kênh đặt từ client (APP / AI / WEB); null mặc định WEB */
+            Appointment.Channel channel) {
 
         public PatientBookingRequest(LocalDate date, Long workShiftId, Long specialtyId, Long doctorUserId,
                                      String symptoms, BookingFor other) {
-            this(date, workShiftId, specialtyId, doctorUserId, symptoms, other, null);
+            this(date, workShiftId, specialtyId, doctorUserId, symptoms, other, null, null);
+        }
+
+        public PatientBookingRequest(LocalDate date, Long workShiftId, Long specialtyId, Long doctorUserId,
+                                     String symptoms, BookingFor other, LocalTime startTime) {
+            this(date, workShiftId, specialtyId, doctorUserId, symptoms, other, startTime, null);
         }
     }
 

@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/theme/ms_theme.dart';
+import '../features/auth/state/auth_session_notifier.dart';
 import 'router.dart';
 
-class MediScheduleApp extends StatefulWidget {
+class MediScheduleApp extends ConsumerStatefulWidget {
   const MediScheduleApp({
     super.key,
     this.useGoogleFonts = true,
@@ -18,15 +20,31 @@ class MediScheduleApp extends StatefulWidget {
   final GoRouter? router;
 
   @override
-  State<MediScheduleApp> createState() => _MediScheduleAppState();
+  ConsumerState<MediScheduleApp> createState() => _MediScheduleAppState();
 }
 
-class _MediScheduleAppState extends State<MediScheduleApp> {
-  late final GoRouter _router =
-      widget.router ?? createMsRouter(showDebugTools: widget.showDebugTools);
+class _MediScheduleAppState extends ConsumerState<MediScheduleApp> {
+  late final ValueNotifier<AuthSessionState> _authNotifier =
+      ValueNotifier<AuthSessionState>(ref.read(authSessionProvider));
+
+  late final GoRouter _router = widget.router ??
+      createMsRouter(
+        authListenable: _authNotifier,
+        showDebugTools: widget.showDebugTools,
+      );
+
+  @override
+  void dispose() {
+    _authNotifier.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AuthSessionState>(authSessionProvider, (_, next) {
+      _authNotifier.value = next;
+    });
+
     return MaterialApp.router(
       title: 'MediSchedule',
       debugShowCheckedModeBanner: false,
@@ -37,7 +55,6 @@ class _MediScheduleAppState extends State<MediScheduleApp> {
         return LayoutBuilder(
           builder: (context, constraints) {
             // Khi xem trên trình duyệt/Desktop (>= 480dp), bọc trong khung điện thoại chuẩn 430x880
-            // giống `.app-shell` trong bản thiết kế mẫu.
             if (constraints.maxWidth < 480) {
               return child;
             }

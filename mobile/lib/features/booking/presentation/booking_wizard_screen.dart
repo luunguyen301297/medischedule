@@ -127,19 +127,12 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen> {
     });
   }
 
-  void _goNextFromStep2(bool isAuthenticated) {
+  void _goNextFromStep2() {
     final errors = <String, String>{};
     final name = _fullNameController.text.trim();
     final phone = _phoneController.text.trim();
 
-    if (!isAuthenticated) {
-      if (name.isEmpty) {
-        errors['fullName'] = 'Vui lòng nhập họ và tên người khám.';
-      }
-      if (phone.length < 9) {
-        errors['phone'] = 'Vui lòng nhập số điện thoại liên hệ hợp lệ.';
-      }
-    } else if (_forOther) {
+    if (_forOther) {
       if (name.isEmpty) {
         errors['fullName'] = 'Vui lòng nhập họ và tên người thân đi khám.';
       }
@@ -164,7 +157,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen> {
   }
 
   Future<void> _submitBooking(
-    bool isAuthenticated,
     List<BookingShiftModel> shifts,
   ) async {
     final shiftId =
@@ -179,35 +171,19 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen> {
 
     try {
       final repo = ref.read(bookingRepositoryProvider);
-      final BookingResultModel result;
-      if (!isAuthenticated) {
-        result = await repo.createGuestBooking(
-          date: _selectedDate,
-          workShiftId: shiftId,
-          specialtyId: _selectedSpecialtyId,
-          doctorUserId: _selectedDoctorUserId,
-          symptoms: _symptomsController.text,
-          fullName: _fullNameController.text,
-          phone: _phoneController.text,
-        );
-      } else {
-        result = await repo.createPatientBooking(
-          date: _selectedDate,
-          workShiftId: shiftId,
-          specialtyId: _selectedSpecialtyId,
-          doctorUserId: _selectedDoctorUserId,
-          symptoms: _symptomsController.text,
-          otherFullName: _forOther ? _fullNameController.text : null,
-          otherPhone: _forOther ? _phoneController.text : null,
-        );
-      }
+      final result = await repo.createPatientBooking(
+        date: _selectedDate,
+        workShiftId: shiftId,
+        specialtyId: _selectedSpecialtyId,
+        doctorUserId: _selectedDoctorUserId,
+        symptoms: _symptomsController.text,
+        otherFullName: _forOther ? _fullNameController.text : null,
+        otherPhone: _forOther ? _phoneController.text : null,
+      );
 
       final pass = QrPassData.fromBookingResult(result);
-      ref.read(recentGuestPassProvider.notifier).savePass(pass);
       ref.read(appointmentReminderProvider.notifier).scheduleForPass(pass);
-      if (isAuthenticated) {
-        ref.invalidate(myAppointmentsProvider);
-      }
+      ref.invalidate(myAppointmentsProvider);
 
       if (!mounted) return;
       setState(() {
@@ -388,7 +364,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen> {
             ),
             _buildBottomActionBar(
               context: context,
-              isAuthenticated: session.isAuthenticated,
               shifts: shifts,
             ),
           ],
@@ -928,7 +903,6 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen> {
 
   Widget _buildBottomActionBar({
     required BuildContext context,
-    required bool isAuthenticated,
     required List<BookingShiftModel> shifts,
   }) {
     return Container(
@@ -960,9 +934,9 @@ class _BookingWizardScreenState extends ConsumerState<BookingWizardScreen> {
                 if (_step == 0) {
                   _goNextFromStep1(shifts);
                 } else if (_step == 1) {
-                  _goNextFromStep2(isAuthenticated);
+                  _goNextFromStep2();
                 } else {
-                  _submitBooking(isAuthenticated, shifts);
+                  _submitBooking(shifts);
                 }
               },
             ),

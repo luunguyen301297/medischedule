@@ -1,28 +1,64 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../core/theme/ms_palette.dart';
 import '../features/account/presentation/account_tab_screen.dart';
 import '../features/account/presentation/profile_screen.dart';
 import '../features/appointments/presentation/appointments_tab_screen.dart';
+import '../features/assistant/presentation/ai_chat_screen.dart';
 import '../features/assistant/presentation/assistant_home_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
+import '../features/auth/presentation/medi_schedule_logo.dart';
 import '../features/auth/presentation/register_screen.dart';
+import '../features/auth/state/auth_session_notifier.dart';
 import '../features/booking/presentation/booking_wizard_screen.dart';
 import '../features/booking/presentation/doctors_directory_screen.dart';
 import '../features/notifications/presentation/notifications_screen.dart';
 import '../features/records/presentation/records_tab_screen.dart';
 import '../features/showcase/presentation/ui_kit_showcase_screen.dart';
+import '../features/support/presentation/support_chat_screen.dart';
 import 'main_shell_screen.dart';
 
-/// Tạo bộ định tuyến GoRouter với 4 nhánh giữ trạng thái độc lập (`StatefulShellRoute.indexedStack`)
-/// và các màn hình nghiệp vụ toàn trang cho Lô 1 & Lô 2.
-GoRouter createMsRouter({bool showDebugTools = true}) {
+/// Tạo bộ định tuyến GoRouter với cổng bắt buộc đăng nhập `Login-First` (`AC-01`, `AC-02`).
+/// Không còn chế độ Khách (`Guest`): chưa đăng nhập sẽ vào thẳng `/login`.
+GoRouter createMsRouter({
+  required ValueListenable<AuthSessionState> authListenable,
+  bool showDebugTools = true,
+}) {
   final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'rootNav');
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/assistant',
+    refreshListenable: authListenable,
+    redirect: (context, state) {
+      final session = authListenable.value;
+      final path = state.matchedLocation;
+
+      if (session.status == AuthSessionStatus.checking) {
+        return path == '/splash' ? null : '/splash';
+      }
+
+      final isPublicAuthRoute = path == '/login' ||
+          path == '/register' ||
+          (showDebugTools && path == '/showcase');
+
+      if (!session.isAuthenticated) {
+        return isPublicAuthRoute ? null : '/login';
+      }
+
+      if (path == '/splash' || path == '/login' || path == '/register') {
+        return '/assistant';
+      }
+      return null;
+    },
     routes: <RouteBase>[
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/splash',
+        builder: (context, state) => const _SessionCheckingScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
           return MainShellScreen(navigationShell: navigationShell);
@@ -68,7 +104,7 @@ GoRouter createMsRouter({bool showDebugTools = true}) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/login',
         builder: (context, state) => LoginScreen(
-          showBackButton: true,
+          showBackButton: false,
           showDebugTools: showDebugTools,
         ),
       ),
@@ -76,6 +112,25 @@ GoRouter createMsRouter({bool showDebugTools = true}) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/register',
         builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/ai-chat',
+        builder: (context, state) {
+          final qp = state.uri.queryParameters;
+          return AiChatScreen(
+            initialPrompt: qp['prompt'] ?? '',
+            autoSend: qp['autoSend'] == '1',
+            enablePatientContext: qp['ctx'] != '0',
+          );
+        },
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/support-chat',
+        builder: (context, state) => SupportChatScreen(
+          initialDraft: state.uri.queryParameters['draft'] ?? '',
+        ),
       ),
       GoRoute(
         parentNavigatorKey: rootNavigatorKey,
@@ -113,4 +168,18 @@ GoRouter createMsRouter({bool showDebugTools = true}) {
       ),
     ],
   );
+}
+
+class _SessionCheckingScreen extends StatelessWidget {
+  const _SessionCheckingScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: MsPalette.surface,
+      body: Center(
+        child: MediScheduleLogoMark(size: 68),
+      ),
+    );
+  }
 }

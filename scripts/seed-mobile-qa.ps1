@@ -1,4 +1,4 @@
-# ============================================================================
+﻿# ============================================================================
 # Script tự động sinh mới dữ liệu QA cho Mobile App (Lô 1 & Lô 2)
 # Mỗi lần chạy sẽ xóa sạch bộ dữ liệu QA cũ (benhnhan.qa / benhnhan.moi / mã QA*)
 # và sinh mới lại theo ngày hôm nay (Asia/Ho_Chi_Minh) + mã lịch mới.
@@ -68,6 +68,12 @@ DECLARE
     v_appt_today BIGINT;
     v_appt_future BIGINT;
     v_appt_family BIGINT;
+    v_appt_done BIGINT;
+    v_rx_id BIGINT;
+    v_drug1_id BIGINT;
+    v_drug2_id BIGINT;
+    v_staff_user_id BIGINT;
+    v_conv_id BIGINT;
     v_d INT;
     v_code_prefix TEXT := 'QA$tag';
 BEGIN
@@ -76,7 +82,69 @@ BEGIN
         RAISE EXCEPTION 'Thieu role PATIENT trong bang roles';
     END IF;
 
-    -- 1. Dọn sạch bộ dữ liệu QA cũ của lần chạy trước
+    -- 1. Dọn sạch bộ dữ liệu QA cũ của lần chạy trước (đúng thứ tự khóa ngoại)
+    DELETE FROM support_messages
+    WHERE conversation_id IN (
+        SELECT id FROM support_conversations
+        WHERE patient_user_id IN (SELECT id FROM users WHERE email IN ('benhnhan.qa@medischedule.local', 'benhnhan.moi@medischedule.local'))
+    );
+
+    DELETE FROM support_conversations
+    WHERE patient_user_id IN (SELECT id FROM users WHERE email IN ('benhnhan.qa@medischedule.local', 'benhnhan.moi@medischedule.local'));
+
+    DELETE FROM feedback
+    WHERE appointment_id IN (
+        SELECT id FROM appointment
+        WHERE booking_code LIKE 'QA%'
+           OR booker_phone IN ('0901234500', '0901234501')
+           OR booked_by_user_id IN (SELECT id FROM users WHERE email IN ('benhnhan.qa@medischedule.local', 'benhnhan.moi@medischedule.local'))
+    );
+
+    DELETE FROM medication_reminder_attempt
+    WHERE occurrence_id IN (
+        SELECT mro.id FROM medication_reminder_occurrence mro
+        JOIN medication_reminder mr ON mr.id = mro.medication_reminder_id
+        JOIN prescription_item pi ON pi.id = mr.prescription_item_id
+        JOIN prescription pr ON pr.id = pi.prescription_id
+        JOIN appointment a ON a.id = pr.appointment_id
+        WHERE a.booking_code LIKE 'QA%' OR a.booker_phone IN ('0901234500', '0901234501')
+    );
+
+    DELETE FROM medication_reminder_occurrence
+    WHERE medication_reminder_id IN (
+        SELECT mr.id FROM medication_reminder mr
+        JOIN prescription_item pi ON pi.id = mr.prescription_item_id
+        JOIN prescription pr ON pr.id = pi.prescription_id
+        JOIN appointment a ON a.id = pr.appointment_id
+        WHERE a.booking_code LIKE 'QA%' OR a.booker_phone IN ('0901234500', '0901234501')
+    );
+
+    DELETE FROM medication_reminder
+    WHERE prescription_item_id IN (
+        SELECT pi.id FROM prescription_item pi
+        JOIN prescription pr ON pr.id = pi.prescription_id
+        JOIN appointment a ON a.id = pr.appointment_id
+        WHERE a.booking_code LIKE 'QA%' OR a.booker_phone IN ('0901234500', '0901234501')
+    );
+
+    DELETE FROM prescription_item
+    WHERE prescription_id IN (
+        SELECT pr.id FROM prescription pr
+        JOIN appointment a ON a.id = pr.appointment_id
+        WHERE a.booking_code LIKE 'QA%' OR a.booker_phone IN ('0901234500', '0901234501')
+    );
+
+    DELETE FROM prescription
+    WHERE appointment_id IN (
+        SELECT id FROM appointment
+        WHERE booking_code LIKE 'QA%' OR booker_phone IN ('0901234500', '0901234501')
+    );
+
+    DELETE FROM medical_record
+    WHERE appointment_id IN (
+        SELECT id FROM appointment
+        WHERE booking_code LIKE 'QA%' OR booker_phone IN ('0901234500', '0901234501')
+    );
     DELETE FROM notification
     WHERE dedupe_key LIKE 'qa_mobile_%'
        OR user_id IN (SELECT id FROM users WHERE email IN ('benhnhan.qa@medischedule.local', 'benhnhan.moi@medischedule.local'))
@@ -224,7 +292,7 @@ BEGIN
     )
     RETURNING id INTO v_appt_family;
 
-    -- (d) Lịch sử DONE (-5 ngày)
+    -- (d) Lịch sử DONE (-2 ngày) -> có Bệnh án đã ký + Đơn thuốc đang uống + Chờ đánh giá chất lượng sau khám!
     INSERT INTO appointment (
         booking_code, patient_id, booker_phone, shift_id, start_at, doctor_id,
         is_designated, designation_fee, channel, status, queue_number,
@@ -237,8 +305,88 @@ BEGIN
         ((v_today - 5) + TIME '07:50:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
         ((v_today - 5) + TIME '08:02:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
         ((v_today - 5) + TIME '08:18:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
-        0, v_today - 5, v_ws_morning, v_doc1_spec, 'Khám ho, rát họng nhẹ', v_user_qa
+        0, v_today - 5, v_ws_morning, v_doc1_spec, 'Khám ho, đau rát họng kèm mệt mỏi', v_user_qa
+    )
+    RETURNING id INTO v_appt_done;
+
+    -- 6b. Tạo Bệnh án đã ký & Đơn thuốc đã cấp còn hạn uống (7 ngày, mới cấp 2 ngày trước => còn 5 ngày uống)
+    --     để Trợ lý AI chủ động hỏi thăm cảm nhận sau khi uống thuốc (Lô 3 AC-04, AC-15)
+    INSERT INTO medical_record (
+        appointment_id, symptoms, vital_signs, icd10_code, diagnosis, advice,
+        follow_up_date, signed_at, signed_by
+    ) VALUES (
+        v_appt_done,
+        'Ho khan, đau rát họng, sốt nhẹ 37.8 độ',
+        '{"bp": "118/75", "pulse": "78", "temp": "37.5", "spo2": "98", "weight": "54"}'::jsonb,
+        'J02',
+        'Viêm họng cấp',
+        'Uống đủ nước ấm, hạn chế đồ lạnh, theo dõi đáp ứng thuốc sau 3-5 ngày.',
+        v_today + 5,
+        ((v_today - 5) + TIME '08:25:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+        v_doc1_id
     );
+
+    SELECT id INTO v_drug1_id FROM drug WHERE active ORDER BY id LIMIT 1;
+    SELECT id INTO v_drug2_id FROM drug WHERE active AND id <> v_drug1_id ORDER BY id LIMIT 1;
+
+    IF v_drug1_id IS NOT NULL THEN
+        INSERT INTO prescription (
+            appointment_id, national_rx_code, status, signed_at, dispensed_at
+        ) VALUES (
+            v_appt_done,
+            'RX' || v_code_prefix,
+            'DISPENSED',
+            ((v_today - 5) + TIME '08:26:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
+            ((v_today - 2) + TIME '09:00:00') AT TIME ZONE 'Asia/Ho_Chi_Minh'
+        )
+        RETURNING id INTO v_rx_id;
+
+        INSERT INTO prescription_item (
+            prescription_id, drug_id, quantity, dosage, days,
+            intake_slots, meal_relation, meal_offset_minutes
+        ) VALUES (
+            v_rx_id, v_drug1_id, 14, '1 viên/lần × 2 lần/ngày', 7,
+            'MORNING,EVENING', 'AFTER_MEAL', 30
+        );
+
+        IF v_drug2_id IS NOT NULL THEN
+            INSERT INTO prescription_item (
+                prescription_id, drug_id, quantity, dosage, days,
+                intake_slots, meal_relation, meal_offset_minutes
+            ) VALUES (
+                v_rx_id, v_drug2_id, 7, '1 viên sau ăn sáng', 7,
+                'MORNING', 'AFTER_MEAL', 15
+            );
+        END IF;
+    END IF;
+
+    -- 6c. Tạo 1 Hội thoại Chăm sóc Khách hàng mẫu có tin hỏi thăm chưa đọc từ Nhân viên CSKH (Lô 3 AC-10, AC-11, AC-15)
+    SELECT u.id INTO v_staff_user_id
+    FROM users u
+    JOIN roles r ON r.id = u.role_id
+    WHERE r.code IN ('SUPPORT', 'ADMIN', 'RECEPTIONIST') AND u.enabled
+    ORDER BY CASE r.code WHEN 'SUPPORT' THEN 1 WHEN 'ADMIN' THEN 2 ELSE 3 END, u.id
+    LIMIT 1;
+
+    IF v_staff_user_id IS NOT NULL THEN
+        INSERT INTO support_conversations (
+            patient_user_id, status, assignee_id, staff_unread, customer_unread,
+            last_message_at, last_message_preview
+        ) VALUES (
+            v_user_qa, 'OPEN', v_staff_user_id, 0, 1,
+            NOW() - INTERVAL '10 minutes',
+            'Chào bạn Minh Anh, bộ phận CSKH hỏi thăm sau đợt dùng thuốc Viêm họng bạn đã thấy đỡ hơn chưa ạ?'
+        )
+        RETURNING id INTO v_conv_id;
+
+        INSERT INTO support_messages (
+            conversation_id, sender_type, staff_user_id, body, created_at
+        ) VALUES (
+            v_conv_id, 'STAFF', v_staff_user_id,
+            'Chào bạn Minh Anh, bộ phận CSKH phòng khám MediSchedule xin hỏi thăm sau 2 ngày dùng thuốc điều trị Viêm họng cấp bạn đã thấy đỡ rát họng hơn chưa ạ? Nếu cần hỗ trợ thẻ BHYT hay đặt tái khám, bạn nhắn trực tiếp tại đây nhé!',
+            NOW() - INTERVAL '10 minutes'
+        );
+    END IF;
 
     -- (e) Lịch sử CANCELLED (-2 ngày)
     INSERT INTO appointment (

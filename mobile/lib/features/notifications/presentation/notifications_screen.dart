@@ -103,13 +103,21 @@ class NotificationsScreen extends ConsumerWidget {
       ref.read(notificationsListProvider.notifier).markIdsRead(<int>[item.id]);
     }
 
-    MyAppointmentsResponse? appts =
-        ref.read(myAppointmentsProvider).asData?.value;
-    if (appts == null) {
+    MyAppointmentsResponse? appts;
+    if (_isAppointmentRelated(item)) {
       try {
-        appts = await ref.read(myAppointmentsProvider.future);
+        appts = await ref.refresh(myAppointmentsProvider.future);
       } catch (_) {
-        appts = null;
+        appts = ref.read(myAppointmentsProvider).asData?.value;
+      }
+    } else {
+      appts = ref.read(myAppointmentsProvider).asData?.value;
+      if (appts == null) {
+        try {
+          appts = await ref.read(myAppointmentsProvider.future);
+        } catch (_) {
+          appts = null;
+        }
       }
     }
     if (!context.mounted) return;

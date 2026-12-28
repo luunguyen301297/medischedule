@@ -78,7 +78,7 @@ class AuthSessionNotifier extends Notifier<AuthSessionState> {
     });
 
     Future<void>.microtask(restoreSession);
-    return const AuthSessionState.guest();
+    return const AuthSessionState.checking();
   }
 
   Future<void> restoreSession() async {

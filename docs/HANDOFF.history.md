@@ -2011,3 +2011,32 @@ AI và bảng quy tắc soát đơn trước khi ký; cách uống theo bữa ă
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Dong bo Check-in, kenh dat lich App va toi uu chieu ngang Le tan (`reception-checkin-channel-sync`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-28).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 10p | 0p | 10p |
+| **Cộng** | 10p | 0p | 10p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/reception-checkin-channel-sync-ba-spec.md |
+| Tech Design | ⬜ | docs/design/reception-checkin-channel-sync-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-reception-checkin-channel-sync.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/reception-checkin-channel-sync-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/reception-checkin-channel-sync-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/reception-checkin-channel-sync-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
