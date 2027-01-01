@@ -1,4 +1,4 @@
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons'
+import { CheckCircleOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, DatePicker, Empty, Form, Input, Modal, Select, Table, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
@@ -31,9 +31,12 @@ export default function BookingPage() {
   const [range, setRange] = useState<[Dayjs, Dayjs]>([dayjs(), dayjs()])
   const [doctorUserId, setDoctorUserId] = useState<number>()
   const [status, setStatus] = useState<AppointmentStatus>()
+  const [confirmed, setConfirmed] = useState<boolean>()
   const [q, setQ] = useState('')
   const [creating, setCreating] = useState(false)
+  const [confirming, setConfirming] = useState<AppointmentRow | null>(null)
   const [cancelling, setCancelling] = useState<AppointmentRow | null>(null)
+  const [confirmForm] = Form.useForm<{ note?: string }>()
   const [cancelForm] = Form.useForm<{ reason: string }>()
 
   const filter = {
@@ -41,6 +44,7 @@ export default function BookingPage() {
     to: range[1].format('YYYY-MM-DD'),
     doctorUserId,
     status,
+    confirmed,
     q,
   }
   // Cuộn vô hạn: tải trang kế khi phần tử canh cuối bảng lọt vào vùng cuộn
@@ -79,6 +83,16 @@ export default function BookingPage() {
     onError: (e) => message.error(errorMessage(e)),
   })
 
+  const confirm = useMutation({
+    mutationFn: ({ id, note }: { id: number; note?: string }) => receptionApi.confirm(id, note),
+    onSuccess: (a) => {
+      message.success(`Đã xác nhận lịch ${a.bookingCode} và gửi thông báo tới khách`)
+      setConfirming(null)
+      qc.invalidateQueries({ queryKey: ['reception'] })
+    },
+    onError: (e) => message.error(errorMessage(e)),
+  })
+
   // Đổi bộ lọc thì cuộn về đầu danh sách
   const refilter = <T,>(set: (v: T) => void) => (v: T) => {
     set(v)
@@ -89,8 +103,9 @@ export default function BookingPage() {
     {
       title: 'Giờ hẹn',
       key: 'time',
+      width: 118,
       render: (_, a) => (
-        <div className="booking-nowrap">
+        <div>
           <b>{timeText(a)}</b>
           {range[0].format('YYYY-MM-DD') !== range[1].format('YYYY-MM-DD') && (
             <div className="appt-sub">{dayjs(a.visitDate).format('DD/MM/YYYY')}</div>
@@ -98,7 +113,7 @@ export default function BookingPage() {
         </div>
       ),
     },
-    { title: 'Mã lịch', dataIndex: 'bookingCode', width: 110, render: (v: string) => <span className="booking-code">{v}</span> },
+    { title: 'Mã lịch', dataIndex: 'bookingCode', width: 92, render: (v: string) => <span className="booking-code">{v}</span> },
     {
       title: 'Bệnh nhân',
       key: 'patient',
@@ -126,6 +141,7 @@ export default function BookingPage() {
     {
       title: 'Kênh đặt',
       key: 'channel',
+      width: 100,
       render: (_, a) => (
         <div>
           {CHANNEL_LABEL[a.channel]}
@@ -136,12 +152,26 @@ export default function BookingPage() {
     {
       title: 'Trạng thái',
       key: 'status',
-      width: 160,
+      width: 138,
       render: (_, a) => {
         const badge = appointmentStatusBadge(a)
+        const isOnline = a.channel === 'APP' || a.channel === 'WEB' || a.channel === 'GUEST' || a.channel === 'AI'
+        const waitMinutes = dayjs().diff(dayjs(a.createdAt), 'minute')
+        const overdueConfirm = a.status === 'BOOKED' && !a.confirmedAt && isOnline && waitMinutes >= 20
         return (
-          <div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-start' }}>
             <Tag color={badge.color}>{badge.label}</Tag>
+            {a.status === 'BOOKED' && (
+              a.confirmedAt ? (
+                <Tag color="success">Đã xác nhận</Tag>
+              ) : overdueConfirm ? (
+                <Tag color="error">Quá hạn XN ({waitMinutes}p)</Tag>
+              ) : (
+                <Tag color="gold">Chờ xác nhận</Tag>
+              )
+            )}
+            {a.confirmedByName && <div className="appt-sub">XN: {a.confirmedByName}</div>}
+            {a.confirmNote && <div className="appt-sub">{a.confirmNote}</div>}
             {a.cancelReason && <div className="appt-sub">{a.cancelReason}</div>}
             {a.rescheduleCount > 0 && <div className="appt-sub">Đã đổi lịch {a.rescheduleCount} lần</div>}
           </div>
@@ -151,32 +181,63 @@ export default function BookingPage() {
     {
       title: 'Đặt lúc',
       dataIndex: 'createdAt',
-      render: (v: string) => <span className="booking-nowrap">{dayjs(v).format('HH:mm DD/MM/YYYY')}</span>,
+      width: 92,
+      render: (v: string) => (
+        <div>
+          <div>{dayjs(v).format('HH:mm')}</div>
+          <div className="appt-sub">{dayjs(v).format('DD/MM/YYYY')}</div>
+        </div>
+      ),
     },
     {
       title: 'Thao tác',
       key: 'actions',
-      width: 130,
+      width: 122,
       align: 'center',
-      render: (_, a) => (
-        <div className="booking-actions">
-          {a.status === 'BOOKED' || a.status === 'CHECKED_IN' ? (
-            <Button
-              size="small"
-              danger
-              onClick={() => {
-                cancelForm.resetFields()
-                setCancelling(a)
-              }}
-              aria-label={`Hủy lịch ${a.bookingCode}`}
-            >
-              {a.status === 'CHECKED_IN' ? 'Hủy khám' : 'Hủy'}
-            </Button>
-          ) : (
-            <span className="appt-sub">—</span>
-          )}
-        </div>
-      ),
+      render: (_, a) => {
+        const btnStyle = {
+          width: 104,
+          height: 28,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        } as const
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'center' }}>
+            {a.status === 'BOOKED' && !a.confirmedAt && (
+              <Button
+                size="small"
+                type="primary"
+                style={btnStyle}
+                icon={<CheckCircleOutlined />}
+                onClick={() => {
+                  confirmForm.resetFields()
+                  setConfirming(a)
+                }}
+                aria-label={`Xác nhận ${a.bookingCode}`}
+              >
+                Xác nhận
+              </Button>
+            )}
+            {a.status === 'BOOKED' || a.status === 'CHECKED_IN' ? (
+              <Button
+                size="small"
+                danger
+                style={btnStyle}
+                onClick={() => {
+                  cancelForm.resetFields()
+                  setCancelling(a)
+                }}
+                aria-label={`Hủy lịch ${a.bookingCode}`}
+              >
+                {a.status === 'CHECKED_IN' ? 'Hủy khám' : 'Hủy'}
+              </Button>
+            ) : (
+              <span className="appt-sub">—</span>
+            )}
+          </div>
+        )
+      },
     },
   ]
 
@@ -197,13 +258,34 @@ export default function BookingPage() {
           value={range}
           onChange={(v) => v?.[0] && v[1] && refilter(setRange)([v[0], v[1]])}
         />
+        <Button
+          size="small"
+          type={range[0].isSame(dayjs(), 'day') && range[1].isSame(dayjs(), 'day') ? 'primary' : 'default'}
+          onClick={() => refilter(setRange)([dayjs(), dayjs()])}
+        >
+          Hôm nay
+        </Button>
+        <Button
+          size="small"
+          type={range[0].isSame(dayjs(), 'day') && range[1].isSame(dayjs().add(3, 'day'), 'day') ? 'primary' : 'default'}
+          onClick={() => refilter(setRange)([dayjs(), dayjs().add(3, 'day')])}
+        >
+          3 ngày tới
+        </Button>
+        <Button
+          size="small"
+          type={range[0].isSame(dayjs(), 'day') && range[1].isSame(dayjs().add(7, 'day'), 'day') ? 'primary' : 'default'}
+          onClick={() => refilter(setRange)([dayjs(), dayjs().add(7, 'day')])}
+        >
+          7 ngày tới
+        </Button>
         <Select
           id="booking-doctor"
           allowClear
           showSearch
           optionFilterProp="label"
           placeholder="Tất cả bác sĩ"
-          style={{ width: 220 }}
+          style={{ width: 190 }}
           value={doctorUserId}
           onChange={refilter(setDoctorUserId)}
           options={doctors.data?.map((d) => ({ value: d.userId, label: d.fullName }))}
@@ -212,16 +294,28 @@ export default function BookingPage() {
           id="booking-status"
           allowClear
           placeholder="Tất cả trạng thái"
-          style={{ width: 180 }}
+          style={{ width: 155 }}
           value={status}
           onChange={refilter(setStatus)}
           options={(Object.keys(STATUS_LABEL) as AppointmentStatus[]).map((k) => ({ value: k, label: STATUS_LABEL[k] }))}
+        />
+        <Select
+          id="booking-confirmed"
+          allowClear
+          placeholder="Xác nhận"
+          style={{ width: 150 }}
+          value={confirmed}
+          onChange={refilter(setConfirmed)}
+          options={[
+            { value: false, label: 'Chưa xác nhận' },
+            { value: true, label: 'Đã xác nhận' },
+          ]}
         />
         <Input.Search
           id="booking-search"
           allowClear
           placeholder="Tìm theo tên, SĐT, mã lịch"
-          style={{ width: 280, maxWidth: '100%' }}
+          style={{ width: 220, maxWidth: '100%' }}
           onSearch={(v) => refilter(setQ)(v.trim())}
         />
         <Button icon={<ReloadOutlined />} onClick={() => list.refetch()}>Tải lại</Button>
@@ -235,7 +329,6 @@ export default function BookingPage() {
           columns={columns}
           dataSource={rows}
           loading={list.isFetching && !isFetchingNextPage}
-          scroll={{ x: 'max-content' }}
           sticky={{ getContainer: () => scrollRef.current ?? window }}
           pagination={false}
           locale={{
@@ -258,6 +351,43 @@ export default function BookingPage() {
       </div>
 
       <BookingCreateDialog open={creating} onClose={() => setCreating(false)} />
+
+      <Modal
+        title={confirming ? `Xác nhận lịch hẹn · ${confirming.bookingCode}` : ''}
+        open={!!confirming}
+        okText="Xác nhận lịch"
+        okButtonProps={{ loading: confirm.isPending }}
+        cancelText="Đóng"
+        onCancel={() => setConfirming(null)}
+        onOk={() => confirmForm.submit()}
+        destroyOnClose
+      >
+        {confirming && (
+          <p>
+            <b>{confirming.patientName}</b> ({confirming.phone}) · {timeText(confirming)}{' '}
+            {dayjs(confirming.visitDate).format('DD/MM/YYYY')}
+            {confirming.doctorName && ` · ${confirming.doctorName}`}
+          </p>
+        )}
+        <Form
+          form={confirmForm}
+          layout="vertical"
+          onFinish={(v) => confirming && confirm.mutate({ id: confirming.id, note: v.note })}
+        >
+          <Form.Item
+            name="note"
+            label="Ghi chú xác nhận / gọi điện (tùy chọn)"
+            rules={[{ max: 255, message: 'Ghi chú tối đa 255 ký tự' }]}
+          >
+            <Input.TextArea
+              id="booking-confirm-note"
+              rows={2}
+              maxLength={255}
+              placeholder="Ví dụ: Đã gọi xác nhận khách sẽ đến đúng giờ"
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
 
       <Modal
         title={

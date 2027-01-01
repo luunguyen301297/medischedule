@@ -278,6 +278,18 @@ class _AppointmentsTabScreenState extends ConsumerState<AppointmentsTabScreen> {
                 label: item.statusLabelVi,
                 tone: _toneForStatus(item.status),
               ),
+              if (item.status == 'BOOKED')
+                MsStatusBadge(
+                  label: item.isConfirmed
+                      ? 'Phòng khám đã xác nhận'
+                      : 'Chờ lễ tân xác nhận',
+                  tone: item.isConfirmed
+                      ? MsStatusTone.success
+                      : MsStatusTone.warning,
+                  icon: item.isConfirmed
+                      ? Icons.verified_outlined
+                      : Icons.phone_callback_outlined,
+                ),
               if (!item.forSelf)
                 const MsStatusBadge(
                   label: 'Đặt hộ',

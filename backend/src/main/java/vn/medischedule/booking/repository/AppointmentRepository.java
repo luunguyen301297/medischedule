@@ -148,7 +148,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                    to_char(a.visit_date, 'YYYY-MM-DD') AS "visitDate", a.work_shift_id AS "workShiftId",
                    ws.name AS "workShiftName", to_char(ws.start_time, 'HH24:MI') AS "workShiftStart",
                    to_char(ws.end_time, 'HH24:MI') AS "workShiftEnd", a.is_designated AS "designated",
-                   a.symptoms AS "symptoms", a.reschedule_count AS "rescheduleCount"
+                   a.symptoms AS "symptoms", a.reschedule_count AS "rescheduleCount",
+                   a.confirmed_at AS "confirmedAt", cbu.full_name AS "confirmedByName",
+                   a.confirm_note AS "confirmNote"
             """;
 
     String ROW_FROM = """
@@ -161,12 +163,16 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             LEFT JOIN specialty asp ON asp.id = a.specialty_id
             LEFT JOIN work_shift ws ON ws.id = a.work_shift_id
             LEFT JOIN users cu ON cu.id = a.created_by_user_id
+            LEFT JOIN users cbu ON cbu.id = a.confirmed_by_user_id
             """;
 
     String ROW_FILTER = """
             WHERE a.visit_date BETWEEN :from AND :to
               AND (:doctorUserId = 0 OR st.user_id = :doctorUserId)
               AND (:status = '' OR a.status = :status)
+              AND (:confirmFilter = 'ALL'
+                   OR (:confirmFilter = 'UNCONFIRMED' AND a.status = 'BOOKED' AND a.confirmed_at IS NULL)
+                   OR (:confirmFilter = 'CONFIRMED' AND a.confirmed_at IS NOT NULL))
               AND (:q = '' OR COALESCE(p.full_name, a.patient_name) ILIKE :qLike ESCAPE '\\' OR a.booker_phone LIKE :qPrefix
                    OR p.phone LIKE :qPrefix OR a.booking_code = :qCode)
             """;
@@ -178,14 +184,28 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             nativeQuery = true)
     List<AppointmentRowView> searchRows(@Param("from") LocalDate from, @Param("to") LocalDate to,
                                         @Param("doctorUserId") long doctorUserId, @Param("status") String status,
+                                        @Param("confirmFilter") String confirmFilter,
                                         @Param("q") String q, @Param("qLike") String qLike,
                                         @Param("qPrefix") String qPrefix, @Param("qCode") String qCode,
                                         @Param("limit") int limit, @Param("offset") long offset);
 
+    default List<AppointmentRowView> searchRows(LocalDate from, LocalDate to, long doctorUserId, String status,
+                                                String q, String qLike, String qPrefix, String qCode,
+                                                int limit, long offset) {
+        return searchRows(from, to, doctorUserId, status, "ALL", q, qLike, qPrefix, qCode, limit, offset);
+    }
+
     @Query(value = "SELECT count(*) " + ROW_FROM + ROW_FILTER, nativeQuery = true)
     long countRows(@Param("from") LocalDate from, @Param("to") LocalDate to,
-                   @Param("doctorUserId") long doctorUserId, @Param("status") String status, @Param("q") String q,
-                   @Param("qLike") String qLike, @Param("qPrefix") String qPrefix, @Param("qCode") String qCode);
+                   @Param("doctorUserId") long doctorUserId, @Param("status") String status,
+                   @Param("confirmFilter") String confirmFilter,
+                   @Param("q") String q, @Param("qLike") String qLike, @Param("qPrefix") String qPrefix,
+                   @Param("qCode") String qCode);
+
+    default long countRows(LocalDate from, LocalDate to, long doctorUserId, String status, String q,
+                           String qLike, String qPrefix, String qCode) {
+        return countRows(from, to, doctorUserId, status, "ALL", q, qLike, qPrefix, qCode);
+    }
 
     @Query(value = ROW_SELECT + ROW_FROM + ROW_FILTER_BY_SHIFT
             + " ORDER BY a.visit_date, ws.start_time NULLS LAST, a.start_at NULLS LAST, a.id"
@@ -194,15 +214,29 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     List<AppointmentRowView> searchRowsByShift(@Param("from") LocalDate from, @Param("to") LocalDate to,
                                                @Param("workShiftId") long workShiftId,
                                                @Param("doctorUserId") long doctorUserId, @Param("status") String status,
+                                               @Param("confirmFilter") String confirmFilter,
                                                @Param("q") String q, @Param("qLike") String qLike,
                                                @Param("qPrefix") String qPrefix, @Param("qCode") String qCode,
                                                @Param("limit") int limit, @Param("offset") long offset);
 
+    default List<AppointmentRowView> searchRowsByShift(LocalDate from, LocalDate to, long workShiftId,
+                                                       long doctorUserId, String status, String q, String qLike,
+                                                       String qPrefix, String qCode, int limit, long offset) {
+        return searchRowsByShift(from, to, workShiftId, doctorUserId, status, "ALL", q, qLike, qPrefix, qCode, limit, offset);
+    }
+
     @Query(value = "SELECT count(*) " + ROW_FROM + ROW_FILTER_BY_SHIFT, nativeQuery = true)
     long countRowsByShift(@Param("from") LocalDate from, @Param("to") LocalDate to,
                           @Param("workShiftId") long workShiftId,
-                          @Param("doctorUserId") long doctorUserId, @Param("status") String status, @Param("q") String q,
-                          @Param("qLike") String qLike, @Param("qPrefix") String qPrefix, @Param("qCode") String qCode);
+                          @Param("doctorUserId") long doctorUserId, @Param("status") String status,
+                          @Param("confirmFilter") String confirmFilter,
+                          @Param("q") String q, @Param("qLike") String qLike, @Param("qPrefix") String qPrefix,
+                          @Param("qCode") String qCode);
+
+    default long countRowsByShift(LocalDate from, LocalDate to, long workShiftId, long doctorUserId, String status,
+                                  String q, String qLike, String qPrefix, String qCode) {
+        return countRowsByShift(from, to, workShiftId, doctorUserId, status, "ALL", q, qLike, qPrefix, qCode);
+    }
 
     @Query(value = ROW_SELECT + ROW_FROM + " WHERE a.id = :id", nativeQuery = true)
     Optional<AppointmentRowView> findRow(@Param("id") Long id);
@@ -293,6 +327,7 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                    a.queue_number AS "queueNumber", a.checked_in_at AS "checkedInAt", a.symptoms AS "symptoms",
                    a.cancel_reason AS "cancelReason", a.cancelled_at AS "cancelledAt", a.created_at AS "createdAt",
                    a.reschedule_count AS "rescheduleCount", a.work_shift_id AS "workShiftId",
+                   a.confirmed_at AS "confirmedAt", a.confirm_note AS "confirmNote",
                    COALESCE(sp.id, asp.id) AS "specialtyId", st.user_id AS "doctorUserId",
                    p.id AS "patientId", COALESCE(p.full_name, a.patient_name) AS "patientName",
                    COALESCE(p.owner_user_id = :userId, FALSE) AS "owned",
@@ -355,6 +390,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         Long getWorkShiftId();
         Long getSpecialtyId();
         Long getDoctorUserId();
+        Instant getConfirmedAt();
+        String getConfirmNote();
     }
 
     /** Projection của read-model; tên getter khớp alias trong ROW_SELECT. timestamptz của native query về Instant. */
@@ -388,6 +425,9 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         Boolean getDesignated();
         String getSymptoms();
         Short getRescheduleCount();
+        Instant getConfirmedAt();
+        String getConfirmedByName();
+        String getConfirmNote();
     }
 
     interface QueueRowView {

@@ -59,3 +59,5 @@
 {"task": "ai-chat-booking-ux", "flow": "C", "closed": "2026-12-24T08:56:01+07:00", "phases": {"ba": {"wall": 97, "wait": 0}, "tl-review": {"wall": 0, "wait": 0}, "dev": {"wall": 579, "wait": 0}, "code-review": {"wall": 1790, "wait": 0}, "qa-run": {"wall": 627, "wait": 0}}}
 {"task": "prescription-safety", "flow": "C", "closed": "2026-12-24T10:31:19+07:00", "phases": {"ba": {"wall": 561, "wait": 0}, "tl-review": {"wall": 0, "wait": 0}, "dev": {"wall": 2636, "wait": 0}, "code-review": {"wall": 0, "wait": 0}, "qa-run": {"wall": 337, "wait": 0}}}
 {"task": "reception-checkin-channel-sync", "flow": "C", "closed": "2026-12-28T19:25:31+07:00", "phases": {"ba": {"wall": 609, "wait": 0}}}
+{"task": "booking-table-width", "flow": "B", "closed": "2026-12-28T19:46:41+07:00", "phases": {"dev": {"wall": 14, "wait": 0}}}
+{"task": "appointment-reception-confirm", "flow": "C", "closed": "2026-12-28T20:14:34+07:00", "phases": {"ba": {"wall": 1224, "wait": 0}}}

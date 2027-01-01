@@ -17,6 +17,7 @@ import vn.medischedule.booking.domain.Appointment;
 import vn.medischedule.booking.dto.AppointmentDtos.AppointmentRow;
 import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.CheckInRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.ConfirmAppointmentRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.DoctorQueueCard;
 import vn.medischedule.booking.dto.AppointmentDtos.GuestBookingRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.MyAppointment;
@@ -194,6 +195,12 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
     @Transactional(readOnly = true)
     public Page<AppointmentRow> list(LocalDate from, LocalDate to, Long workShiftId, Long doctorUserId, String status,
                                      String q, int page, int size) {
+        return list(from, to, workShiftId, doctorUserId, status, null, q, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<AppointmentRow> list(LocalDate from, LocalDate to, Long workShiftId, Long doctorUserId, String status,
+                                     Boolean confirmed, String q, int page, int size) {
         LocalDate today = LocalDate.now(clock);
         LocalDate start = from == null ? today : from;
         LocalDate end = to == null ? start : to;
@@ -207,6 +214,7 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         if (!st.isEmpty() && !isStatus(st)) {
             throw ApiException.badRequest("STATUS_INVALID", "Trạng thái không hợp lệ");
         }
+        String confirmFilter = confirmed == null ? "ALL" : (confirmed ? "CONFIRMED" : "UNCONFIRMED");
         String term = q == null ? "" : q.trim();
         String like = "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         String prefix = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
@@ -218,13 +226,21 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         List<AppointmentRow> rows;
         long total;
         if (workShiftId == null) {
-            rows = appointments.searchRows(start, end, doctor, st, term, like, prefix, code, pageSize, offset)
+            rows = (confirmed == null
+                    ? appointments.searchRows(start, end, doctor, st, term, like, prefix, code, pageSize, offset)
+                    : appointments.searchRows(start, end, doctor, st, confirmFilter, term, like, prefix, code, pageSize, offset))
                     .stream().map(AppointmentService::toRow).toList();
-            total = appointments.countRows(start, end, doctor, st, term, like, prefix, code);
+            total = confirmed == null
+                    ? appointments.countRows(start, end, doctor, st, term, like, prefix, code)
+                    : appointments.countRows(start, end, doctor, st, confirmFilter, term, like, prefix, code);
         } else {
-            rows = appointments.searchRowsByShift(start, end, workShiftId, doctor, st, term, like, prefix, code, pageSize, offset)
+            rows = (confirmed == null
+                    ? appointments.searchRowsByShift(start, end, workShiftId, doctor, st, term, like, prefix, code, pageSize, offset)
+                    : appointments.searchRowsByShift(start, end, workShiftId, doctor, st, confirmFilter, term, like, prefix, code, pageSize, offset))
                     .stream().map(AppointmentService::toRow).toList();
-            total = appointments.countRowsByShift(start, end, workShiftId, doctor, st, term, like, prefix, code);
+            total = confirmed == null
+                    ? appointments.countRowsByShift(start, end, workShiftId, doctor, st, term, like, prefix, code)
+                    : appointments.countRowsByShift(start, end, workShiftId, doctor, st, confirmFilter, term, like, prefix, code);
         }
         return new PageImpl<>(rows, PageRequest.of(pageNo, pageSize), total);
     }
@@ -513,6 +529,8 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         a.setChannel(Appointment.Channel.STAFF);
         a.setCreatedByUserId(staffUserId);
         a.setBookedByUserId(bookedByUserId);
+        a.setConfirmedAt(OffsetDateTime.now(clock));
+        a.setConfirmedByUserId(staffUserId);
         a.setSymptoms(req.symptoms() == null || req.symptoms().isBlank() ? null : req.symptoms().trim());
         a = saveFlushCatchingSlotTaken(a);
         publishQueueAfterCommit(a.getId());
@@ -592,6 +610,9 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
 
         a.setStatus(Appointment.Status.CHECKED_IN);
         a.setCheckedInAt(OffsetDateTime.now(clock));
+        if (a.getConfirmedAt() == null) {
+            a.setConfirmedAt(a.getCheckedInAt());
+        }
         a.setQueueNumber(nextQueue);
         saveFlushCatchingSlotTaken(a);
         publishQueueAfterCommit(id);
@@ -606,6 +627,40 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
             return "Lịch %s đã được check-in · STT #%s%s%s."
                     .formatted(saved.bookingCode(), nextQueue, doctorPart, roomPart);
         }, null);
+        return saved;
+    }
+
+    /**
+     * Lễ tân xác nhận lịch hẹn đặt trước sau khi rà lịch / gọi điện cho người đặt (15-20 phút sau khi đặt).
+     * Chuyển từ Chờ xác nhận -> Đã xác nhận và bắn thông báo IN_APP về tài khoản bệnh nhân.
+     */
+    public AppointmentRow confirm(Long id, Long staffUserId, ConfirmAppointmentRequest req) {
+        Appointment a = appointments.lockById(id)
+                .orElseThrow(() -> ApiException.notFound("APPOINTMENT_NOT_FOUND", "Lịch hẹn không tồn tại"));
+        if (a.getStatus() != Appointment.Status.BOOKED) {
+            throw new ApiException(HttpStatus.CONFLICT, "NOT_CONFIRM_ELIGIBLE",
+                    "Chỉ xác nhận được lịch hẹn đang ở trạng thái Đã đặt");
+        }
+        if (a.getConfirmedAt() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "ALREADY_CONFIRMED",
+                    "Lịch hẹn này đã được xác nhận trước đó");
+        }
+        String note = req == null || req.note() == null ? null : req.note().trim();
+        if (note != null && note.isEmpty()) {
+            note = null;
+        }
+        a.setConfirmedAt(OffsetDateTime.now(clock));
+        a.setConfirmedByUserId(staffUserId);
+        a.setConfirmNote(note);
+        appointments.save(a);
+        AppointmentRow saved = row(id);
+        notifyAppointmentRecipients(a, saved, Notification.Type.APPOINTMENT_CONFIRMED, () -> {
+            String dateStr = saved.visitDate().format(DAY_FORMAT);
+            String shiftPart = saved.workShiftName() != null ? " (" + saved.workShiftName() + ")" : "";
+            String doctorPart = saved.doctorName() != null ? " · BS " + saved.doctorName() : "";
+            return "Lịch %s ngày %s%s%s đã được phòng khám xác nhận."
+                    .formatted(saved.bookingCode(), dateStr, shiftPart, doctorPart);
+        }, staffUserId);
         return saved;
     }
 
@@ -662,6 +717,8 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
         a.setStatus(Appointment.Status.CHECKED_IN);
         a.setQueueNumber(nextQueue);
         a.setCheckedInAt(now);
+        a.setConfirmedAt(now);
+        a.setConfirmedByUserId(staffUserId);
         a.setCreatedByUserId(staffUserId);
         a.setSymptoms(req.symptoms() == null || req.symptoms().isBlank() ? null : req.symptoms().trim());
         a = saveFlushCatchingSlotTaken(a);
@@ -1014,7 +1071,8 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
                 v.getCancelReason(), clinicTime(v.getCancelledAt()), clinicTime(v.getCreatedAt()), v.getPatientId(),
                 v.getPatientName(), owned, personKey(owned, v.getPatientId(), v.getPatientName()),
                 owned && Boolean.TRUE.equals(v.getHasRecord()), cancellable, deadline,
-                v.getWorkShiftId(), v.getSpecialtyId(), v.getDoctorUserId(), count, cancellable && count < MAX_RESCHEDULES);
+                v.getWorkShiftId(), v.getSpecialtyId(), v.getDoctorUserId(), count, cancellable && count < MAX_RESCHEDULES,
+                clinicTime(v.getConfirmedAt()), v.getConfirmNote());
     }
 
     /** Đổi bác sĩ cùng buổi hôm nay cho bệnh nhân đang CHECKED_IN; cấp STT mới ở cuối hàng đợi bác sĩ đích (AC-19, AC-20). */
@@ -1757,7 +1815,8 @@ public class AppointmentService implements ShiftAppointmentStatsProvider, Doctor
                 v.getDoctorUserId(), v.getDoctorName(), v.getSpecialtyId(), v.getSpecialtyName(), v.getRoomName(),
                 v.getQueueNumber(), clinicTime(v.getCheckedInAt()), v.getCreatedByName(), v.getCancelReason(),
                 clinicTime(v.getCreatedAt()), v.getSymptoms(),
-                v.getRescheduleCount() == null ? 0 : v.getRescheduleCount());
+                v.getRescheduleCount() == null ? 0 : v.getRescheduleCount(),
+                clinicTime(v.getConfirmedAt()), v.getConfirmedByName(), v.getConfirmNote());
     }
 
     /** Giờ phòng khám (+07:00) cho JSON, không phụ thuộc múi giờ của server. */

@@ -130,4 +130,13 @@ public class Appointment {
     /** Thời điểm đặt lịch. */
     @CreationTimestamp
     private OffsetDateTime createdAt;
+
+    /** Thời điểm lễ tân gọi điện / xác nhận lịch hẹn; NULL = chưa xác nhận. */
+    private OffsetDateTime confirmedAt;
+
+    /** users.id nhân viên đã xác nhận lịch hẹn. */
+    private Long confirmedByUserId;
+
+    /** Ghi chú xác nhận của lễ tân (tối đa 255 ký tự). */
+    private String confirmNote;
 }

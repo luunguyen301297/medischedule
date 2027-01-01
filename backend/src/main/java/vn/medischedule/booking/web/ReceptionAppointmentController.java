@@ -20,6 +20,7 @@ import vn.medischedule.auth.security.AuthUser;
 import vn.medischedule.booking.dto.AppointmentDtos.AppointmentRow;
 import vn.medischedule.booking.dto.AppointmentDtos.CancelRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.CheckInRequest;
+import vn.medischedule.booking.dto.AppointmentDtos.ConfirmAppointmentRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.DoctorQueueCard;
 import vn.medischedule.booking.dto.AppointmentDtos.ReassignRequest;
 import vn.medischedule.booking.dto.AppointmentDtos.ReorderQueueRequest;
@@ -65,10 +66,17 @@ public class ReceptionAppointmentController {
                                      @RequestParam(required = false) Long workShiftId,
                                      @RequestParam(required = false) Long doctorUserId,
                                      @RequestParam(required = false) String status,
+                                     @RequestParam(required = false) Boolean confirmed,
                                      @RequestParam(required = false) String q,
                                      @RequestParam(defaultValue = "0") int page,
                                      @RequestParam(defaultValue = "20") int size) {
-        return service.list(from, to, workShiftId, doctorUserId, status, q, page, size);
+        return service.list(from, to, workShiftId, doctorUserId, status, confirmed, q, page, size);
+    }
+
+    @PostMapping("/appointments/{id}/confirm")
+    public AppointmentRow confirm(@AuthenticationPrincipal AuthUser me, @PathVariable Long id,
+                                  @Valid @RequestBody(required = false) ConfirmAppointmentRequest req) {
+        return service.confirm(id, me.id(), req);
     }
 
     @PostMapping("/appointments")
