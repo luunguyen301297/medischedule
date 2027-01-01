@@ -2040,3 +2040,61 @@ AI và bảng quy tắc soát đơn trước khi ký; cách uống theo bữa ă
 ## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
 
 ## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### B — Toi uu chieu ngang khung Lich hen (/admin/bookings) (`booking-table-width`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-28).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| dev | 0p | 0p | 0p |
+| **Cộng** | 0p | 0p | 0p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/booking-table-width-ba-spec.md |
+| Tech Design | ⬜ | docs/design/booking-table-width-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-booking-table-width.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/booking-table-width-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/booking-table-width-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/booking-table-width-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)
+
+---
+
+### C — Le tan xac nhan lich dat truoc va dong bo thong bao ve App (`appointment-reception-confirm`)
+
+**Phase**: `idle` ✅ ĐÓNG (2026-12-28).
+
+**Thời gian**:
+
+| Phase | Tổng | Chờ user | Làm việc |
+|---|---|---|---|
+| ba | 20p | 0p | 20p |
+| **Cộng** | 20p | 0p | 20p |
+
+## Artifacts Registry (⬜ chưa có · ✅ đã có — tác giả artifact đổi khi ghi xong, điền đường dẫn)
+
+| Artifact | Trạng thái | Đường dẫn |
+|---|---|---|
+| BA Spec | ⬜ | docs/tasks/appointment-reception-confirm-ba-spec.md |
+| Tech Design | ⬜ | docs/design/appointment-reception-confirm-tech-design.md (Full / G nhiều hướng fix) |
+| TL Review | ⬜ | docs/reviews/design-review-appointment-reception-confirm.md (chỉ khi có action item; không thì ghi "inline") |
+| API Spec | ⬜ | docs/api/appointment-reception-confirm-api-spec.md (khi needs_api_detail) |
+| DB Migration | ⬜ | backend/alembic/versions/… (khi needs_db_detail) |
+| UX Spec | ⬜ | docs/design/appointment-reception-confirm-ux-spec.md (không bắt buộc) |
+| Test cases | ⬜ | docs/tests/appointment-reception-confirm-test-cases.md |
+
+## Báo cáo (phiên con append cuối mỗi mốc: phase, việc xong, commit, test)
+
+## Câu hỏi mở / Lệch spec (phiên con ghi vào đây VÀ báo điều phối — chưa giải quyết thì không đi tiếp)

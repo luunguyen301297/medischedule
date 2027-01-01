@@ -64,6 +64,8 @@ class MyAppointmentModel {
     this.workShiftId,
     this.specialtyId,
     this.doctorUserId,
+    this.confirmedAt,
+    this.confirmNote,
   });
 
   final int id;
@@ -98,6 +100,10 @@ class MyAppointmentModel {
   final int? doctorUserId;
   final int rescheduleCount;
   final bool reschedulable;
+  final String? confirmedAt;
+  final String? confirmNote;
+
+  bool get isConfirmed => confirmedAt != null && confirmedAt!.isNotEmpty;
 
   bool get isUpcoming =>
       status == 'BOOKED' || status == 'CHECKED_IN' || status == 'IN_PROGRESS';
@@ -175,6 +181,8 @@ class MyAppointmentModel {
       doctorUserId: (json['doctorUserId'] as num?)?.toInt(),
       rescheduleCount: (json['rescheduleCount'] as num?)?.toInt() ?? 0,
       reschedulable: json['reschedulable'] as bool? ?? false,
+      confirmedAt: json['confirmedAt']?.toString(),
+      confirmNote: json['confirmNote']?.toString(),
     );
   }
 }

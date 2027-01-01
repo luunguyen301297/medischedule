@@ -77,6 +77,10 @@ export interface AppointmentRow {
   symptoms: string | null
   /** Số lần bệnh nhân đã tự đổi lịch (0–2) */
   rescheduleCount: number
+  /** Thời điểm lễ tân gọi điện / xác nhận lịch hẹn */
+  confirmedAt: string | null
+  confirmedByName: string | null
+  confirmNote: string | null
 }
 
 export interface AppointmentFilter {
@@ -86,6 +90,7 @@ export interface AppointmentFilter {
   workShiftId?: number
   doctorUserId?: number
   status?: AppointmentStatus
+  confirmed?: boolean
   q?: string
   page: number
   size: number
@@ -147,6 +152,8 @@ export const receptionApi = {
   create: (body: StaffBookingRequest) => http.post<AppointmentRow>('/reception/appointments', body).then((r) => r.data),
   cancel: (id: number, reason: string) =>
     http.post<AppointmentRow>(`/reception/appointments/${id}/cancel`, { reason }).then((r) => r.data),
+  confirm: (id: number, note?: string) =>
+    http.post<AppointmentRow>(`/reception/appointments/${id}/confirm`, { note: note?.trim() || undefined }).then((r) => r.data),
   reschedule: (id: number, body: StaffRescheduleRequest) =>
     http.post<AppointmentRow>(`/reception/appointments/${id}/reschedule`, body).then((r) => r.data),
   slots: (date: string, workShiftId: number, doctorUserId: number, includeCurrent = false) =>

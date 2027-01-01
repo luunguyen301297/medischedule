@@ -29,7 +29,22 @@ public final class AppointmentDtos {
                                  String patientName, String phone, String allergyNote, Long doctorUserId, String doctorName,
                                  Long specialtyId, String specialtyName, String roomName, Short queueNumber,
                                  OffsetDateTime checkedInAt, String createdByName, String cancelReason,
-                                 OffsetDateTime createdAt, String symptoms, short rescheduleCount) {}
+                                 OffsetDateTime createdAt, String symptoms, short rescheduleCount,
+                                 OffsetDateTime confirmedAt, String confirmedByName, String confirmNote) {
+
+        public AppointmentRow(Long id, String bookingCode, LocalDate visitDate, Long workShiftId, String workShiftName,
+                              String workShiftStart, String workShiftEnd, OffsetDateTime startAt, OffsetDateTime endAt,
+                              String status, String channel, boolean designated, Long patientId, String patientCode,
+                              String patientName, String phone, String allergyNote, Long doctorUserId, String doctorName,
+                              Long specialtyId, String specialtyName, String roomName, Short queueNumber,
+                              OffsetDateTime checkedInAt, String createdByName, String cancelReason,
+                              OffsetDateTime createdAt, String symptoms, short rescheduleCount) {
+            this(id, bookingCode, visitDate, workShiftId, workShiftName, workShiftStart, workShiftEnd, startAt, endAt,
+                    status, channel, designated, patientId, patientCode, patientName, phone, allergyNote, doctorUserId,
+                    doctorName, specialtyId, specialtyName, roomName, queueNumber, checkedInAt, createdByName,
+                    cancelReason, createdAt, symptoms, rescheduleCount, null, null, null);
+        }
+    }
 
     /**
      * Nhân viên đặt hộ: chọn hồ sơ có sẵn (patientId) hoặc tạo mới (newPatient). doctorUserId null = khách không chỉ định,
@@ -60,6 +75,9 @@ public final class AppointmentDtos {
 
     public record CancelRequest(
             @NotBlank(message = "Nhập lý do hủy") @Size(max = 255, message = "Lý do tối đa 255 ký tự") String reason) {}
+
+    public record ConfirmAppointmentRequest(
+            @Size(max = 255, message = "Ghi chú xác nhận tối đa 255 ký tự") String note) {}
 
     /**
      * Lễ tân đổi lịch hẹn hộ khách (trạng thái BOOKED): đổi ngày, buổi, chuyên khoa, bác sĩ + giờ hẹn cụ thể (hoặc bỏ
@@ -204,7 +222,24 @@ public final class AppointmentDtos {
                                 OffsetDateTime createdAt, Long patientId, String patientName, boolean forSelf,
                                 String personKey, boolean hasRecord, boolean cancellable, OffsetDateTime cancelDeadline,
                                 Long workShiftId, Long specialtyId, Long doctorUserId, short rescheduleCount,
-                                boolean reschedulable) {}
+                                boolean reschedulable, OffsetDateTime confirmedAt, String confirmNote) {
+
+        public MyAppointment(Long id, String bookingCode, LocalDate visitDate, String workShiftName,
+                             String workShiftStart, String workShiftEnd, OffsetDateTime startAt, String status,
+                             String channel, boolean designated, BigDecimal designationFee, String doctorName,
+                             String specialtyName, String roomName, Short queueNumber, OffsetDateTime checkedInAt,
+                             String symptoms, String cancelReason, OffsetDateTime cancelledAt,
+                             OffsetDateTime createdAt, Long patientId, String patientName, boolean forSelf,
+                             String personKey, boolean hasRecord, boolean cancellable, OffsetDateTime cancelDeadline,
+                             Long workShiftId, Long specialtyId, Long doctorUserId, short rescheduleCount,
+                             boolean reschedulable) {
+            this(id, bookingCode, visitDate, workShiftName, workShiftStart, workShiftEnd, startAt, status, channel,
+                    designated, designationFee, doctorName, specialtyName, roomName, queueNumber, checkedInAt, symptoms,
+                    cancelReason, cancelledAt, createdAt, patientId, patientName, forSelf, personKey, hasRecord,
+                    cancellable, cancelDeadline, workShiftId, specialtyId, doctorUserId, rescheduleCount, reschedulable,
+                    null, null);
+        }
+    }
 
     /** Người khám trong bộ lọc "Lịch hẹn của tôi": bản thân (key "self") trước, rồi từng người được đặt hộ. */
     public record MyPerson(String key, String fullName, boolean forSelf) {}
